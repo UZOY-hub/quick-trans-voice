@@ -11,7 +11,7 @@
       width: 320px;
       max-height: 580px;
       margin: 0;
-      padding: 14px;
+      padding: 14px 14px 16px;
       font-family: system-ui, -apple-system, sans-serif;
       background: #0f172a;
       color: #f8fafc;
@@ -109,6 +109,10 @@
       margin-top: 8px;
       align-items: center;
       flex-wrap: wrap;
+    }
+    .bottom-spacer {
+      height: 14px;
+      flex-shrink: 0;
     }
     button {
       padding: 7px 10px;
@@ -222,6 +226,7 @@
     <button id="testBtn" class="btn-secondary" type="button">🔊 テスト再生</button>
     <button id="saveBtn" class="btn-primary" type="button">保存</button>
   </div>
+  <div class="bottom-spacer" aria-hidden="true"></div>
 
   <script src="popup.js"></script>
 </body>
