@@ -1,12 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Quick Translate & Voice",
-  "version": "1.0",
-  "description": "選択した英語テキストをすぐに日本語翻訳し、発音を読み上げます。",
-  "permissions": [],
+  "version": "1.1",
+  "description": "選択したテキストをすぐに翻訳し、発音を読み上げます。",
+  "permissions": [
+    "storage"
+  ],
   "host_permissions": [
     "https://translate.googleapis.com/*"
   ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "音声設定"
+  },
   "background": {
     "service_worker": "background.js"
   },

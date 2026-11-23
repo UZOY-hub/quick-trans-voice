@@ -1,12 +1,77 @@
 let popupEl = null;
 let cachedVoices = [];
+let lastSelectedVoiceLabel = "Default";
 
-function loadVoices() {
-  const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-  if (voices && voices.length > 0) {
-    cachedVoices = voices;
+let voicePrefs = {
+  customVoiceEn: "",
+  customVoiceJa: "",
+  speechRate: 0.98
+};
+
+function isExtensionContextValid() {
+  try {
+    return Boolean(chrome && chrome.runtime && chrome.runtime.id);
+  } catch (_) {
+    return false;
   }
 }
+
+function clampRate(rate) {
+  const num = Number(rate);
+  if (!Number.isFinite(num)) return 0.98;
+  return Math.min(2.0, Math.max(0.5, num));
+}
+
+function loadVoices() {
+  try {
+    const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+    if (voices && voices.length > 0) {
+      cachedVoices = voices;
+    }
+  } catch (_) {
+    // 音声一覧取得時の例外を無視
+  }
+}
+
+function loadVoicePrefs() {
+  if (!isExtensionContextValid() || !chrome.storage || !chrome.storage.local) return;
+
+  try {
+    chrome.storage.local.get(voicePrefs, (items) => {
+      if (!isExtensionContextValid() || (chrome.runtime && chrome.runtime.lastError) || !items) {
+        return;
+      }
+      voicePrefs = {
+        customVoiceEn: items.customVoiceEn || "",
+        customVoiceJa: items.customVoiceJa || "",
+        speechRate: clampRate(items.speechRate)
+      };
+    });
+  } catch (_) {
+    // コンテキスト無効化時の例外を無視
+  }
+}
+
+if (isExtensionContextValid() && chrome.storage && chrome.storage.onChanged) {
+  try {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (!isExtensionContextValid() || areaName !== "local" || !changes) return;
+      if (changes.customVoiceEn) {
+        voicePrefs.customVoiceEn = changes.customVoiceEn.newValue || "";
+      }
+      if (changes.customVoiceJa) {
+        voicePrefs.customVoiceJa = changes.customVoiceJa.newValue || "";
+      }
+      if (changes.speechRate) {
+        voicePrefs.speechRate = clampRate(changes.speechRate.newValue);
+      }
+    });
+  } catch (_) {
+    // コンテキスト無効化時の例外を無視
+  }
+}
+
+loadVoicePrefs();
 
 if (window.speechSynthesis) {
   loadVoices();
@@ -19,7 +84,11 @@ function removePopup() {
     popupEl = null;
   }
   if (window.speechSynthesis) {
-    window.speechSynthesis.cancel();
+    try {
+      window.speechSynthesis.cancel();
+    } catch (_) {
+      // 再生停止時の例外を無視
+    }
   }
 }
 
@@ -29,7 +98,7 @@ function detectLanguage(text) {
   return hasJapanese ? "ja-JP" : "en-US";
 }
 
-// 言語に応じて優先度の高い音声を選択
+// 保存済みのカスタム音声を優先し、未設定または見つからない場合は自動スコア選択へフォールバック
 function pickVoice(targetLang) {
   if (!cachedVoices || cachedVoices.length === 0) {
     loadVoices();
@@ -37,7 +106,19 @@ function pickVoice(targetLang) {
   const voices = cachedVoices;
   if (!voices || voices.length === 0) return null;
 
-  if (targetLang.startsWith("en")) {
+  const isEnglish = targetLang.toLowerCase().startsWith("en");
+  const customVoiceName = isEnglish
+    ? voicePrefs.customVoiceEn
+    : voicePrefs.customVoiceJa;
+
+  if (customVoiceName) {
+    const exactMatch = voices.find((v) => v.name === customVoiceName);
+    if (exactMatch) {
+      return exactMatch;
+    }
+  }
+
+  if (isEnglish) {
     const enVoices = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith("en"));
     if (enVoices.length === 0) return null;
 
@@ -87,9 +168,32 @@ function pickVoice(targetLang) {
   return null;
 }
 
+function updateVoiceInfoDisplay(voice, resolvedLang) {
+  const label = voice ? `${voice.name} (${voice.lang})` : `Browser Default (${resolvedLang})`;
+  lastSelectedVoiceLabel = label;
+
+  console.log("[Quick Translate & Voice] Selected voice:", {
+    name: voice ? voice.name : null,
+    lang: voice ? voice.lang : resolvedLang,
+    localService: voice ? voice.localService : null,
+    rate: clampRate(voicePrefs.speechRate)
+  });
+
+  if (popupEl) {
+    const voiceInfoEl = popupEl.querySelector("[data-voice-info]");
+    if (voiceInfoEl) {
+      voiceInfoEl.textContent = `Voice: ${label}`;
+    }
+  }
+}
+
 function speakText(text, lang) {
   if (!window.speechSynthesis) return;
-  window.speechSynthesis.cancel();
+  try {
+    window.speechSynthesis.cancel();
+  } catch (_) {
+    // 再生停止時の例外を無視
+  }
 
   const resolvedLang = lang || detectLanguage(text);
   const utter = new SpeechSynthesisUtterance(text);
@@ -100,7 +204,9 @@ function speakText(text, lang) {
     utter.voice = selectedVoice;
   }
 
-  utter.rate = 0.98;
+  updateVoiceInfoDisplay(selectedVoice, resolvedLang);
+
+  utter.rate = clampRate(voicePrefs.speechRate);
   window.speechSynthesis.speak(utter);
 }
 
@@ -128,7 +234,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   popupEl.style.cssText = `
     position: fixed;
     left: ${Math.min(x, window.innerWidth - 330)}px;
-    top: ${Math.min(y + 12, window.innerHeight - 150)}px;
+    top: ${Math.min(y + 12, window.innerHeight - 165)}px;
     z-index: 2147483647;
     background: #1e293b;
     color: #f8fafc;
@@ -184,8 +290,14 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   resultDiv.textContent = translatedText;
   resultDiv.style.cssText = "word-break: break-word; font-weight: 500;";
 
+  const voiceInfoDiv = document.createElement("div");
+  voiceInfoDiv.setAttribute("data-voice-info", "true");
+  voiceInfoDiv.textContent = `Voice: ${lastSelectedVoiceLabel}`;
+  voiceInfoDiv.style.cssText = "margin-top:8px; font-size:11px; color:#94a3b8; word-break:break-word;";
+
   popupEl.appendChild(header);
   popupEl.appendChild(resultDiv);
+  popupEl.appendChild(voiceInfoDiv);
   document.body.appendChild(popupEl);
 
   // ポップアップ表示時に自動で1回発音（日本語選択時は英語訳をen-US、英語選択時は原文をen-US）
@@ -203,6 +315,8 @@ document.addEventListener("mouseup", (e) => {
   if (popupEl && popupEl.contains(e.target)) return;
 
   setTimeout(() => {
+    if (!isExtensionContextValid()) return;
+
     const selection = window.getSelection();
     const text = selection ? selection.toString().trim() : "";
 
@@ -213,17 +327,22 @@ document.addEventListener("mouseup", (e) => {
     const range = selection.getRangeAt(0);
     const rect = range.getBoundingClientRect();
 
-    chrome.runtime.sendMessage({ type: "TRANSLATE", text }, (response) => {
-      if (chrome.runtime.lastError || !response || !response.success) return;
-      showPopup(
-        rect.left,
-        rect.bottom,
-        text,
-        response.translated,
-        Boolean(response.sourceIsJa),
-        true
-      );
-    });
+    try {
+      chrome.runtime.sendMessage({ type: "TRANSLATE", text }, (response) => {
+        if (!isExtensionContextValid()) return;
+        if (chrome.runtime.lastError || !response || !response.success) return;
+        showPopup(
+          rect.left,
+          rect.bottom,
+          text,
+          response.translated,
+          Boolean(response.sourceIsJa),
+          true
+        );
+      });
+    } catch (_) {
+      // 拡張機能更新直後の古いコンテキストでの呼び出し例外を無視
+    }
   }, 50);
 });
 
