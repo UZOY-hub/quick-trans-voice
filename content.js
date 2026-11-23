@@ -3,9 +3,11 @@ let cachedVoices = [];
 let lastSelectedVoiceLabel = "Default";
 
 let voicePrefs = {
+  popupEnabled: true,
   customVoiceEn: "",
   customVoiceJa: "",
-  speechRate: 0.98
+  speechRate: 0.98,
+  autoSpeak: true
 };
 
 function isExtensionContextValid() {
@@ -42,10 +44,15 @@ function loadVoicePrefs() {
         return;
       }
       voicePrefs = {
+        popupEnabled: items.popupEnabled !== false,
         customVoiceEn: items.customVoiceEn || "",
         customVoiceJa: items.customVoiceJa || "",
-        speechRate: clampRate(items.speechRate)
+        speechRate: clampRate(items.speechRate),
+        autoSpeak: items.autoSpeak !== false
       };
+      if (!voicePrefs.popupEnabled) {
+        removePopup();
+      }
     });
   } catch (_) {
     // コンテキスト無効化時の例外を無視
@@ -56,6 +63,12 @@ if (isExtensionContextValid() && chrome.storage && chrome.storage.onChanged) {
   try {
     chrome.storage.onChanged.addListener((changes, areaName) => {
       if (!isExtensionContextValid() || areaName !== "local" || !changes) return;
+      if (changes.popupEnabled) {
+        voicePrefs.popupEnabled = changes.popupEnabled.newValue !== false;
+        if (!voicePrefs.popupEnabled) {
+          removePopup();
+        }
+      }
       if (changes.customVoiceEn) {
         voicePrefs.customVoiceEn = changes.customVoiceEn.newValue || "";
       }
@@ -64,6 +77,9 @@ if (isExtensionContextValid() && chrome.storage && chrome.storage.onChanged) {
       }
       if (changes.speechRate) {
         voicePrefs.speechRate = clampRate(changes.speechRate.newValue);
+      }
+      if (changes.autoSpeak) {
+        voicePrefs.autoSpeak = changes.autoSpeak.newValue !== false;
       }
     });
   } catch (_) {
@@ -176,7 +192,9 @@ function updateVoiceInfoDisplay(voice, resolvedLang) {
     name: voice ? voice.name : null,
     lang: voice ? voice.lang : resolvedLang,
     localService: voice ? voice.localService : null,
-    rate: clampRate(voicePrefs.speechRate)
+    rate: clampRate(voicePrefs.speechRate),
+    autoSpeak: voicePrefs.autoSpeak,
+    popupEnabled: voicePrefs.popupEnabled
   });
 
   if (popupEl) {
@@ -228,6 +246,10 @@ function createButton(label, bgColor, onClick) {
 }
 
 function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = true) {
+  if (!voicePrefs.popupEnabled) {
+    removePopup();
+    return;
+  }
   removePopup();
 
   popupEl = document.createElement("div");
@@ -300,8 +322,8 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   popupEl.appendChild(voiceInfoDiv);
   document.body.appendChild(popupEl);
 
-  // ポップアップ表示時に自動で1回発音（日本語選択時は英語訳をen-US、英語選択時は原文をen-US）
-  if (autoSpeak) {
+  // ポップアップ表示時に自動で1回発音（autoSpeakが有効な場合のみ）
+  if (autoSpeak && voicePrefs.autoSpeak) {
     if (sourceIsJa) {
       speakText(translatedText, "en-US");
     } else {
@@ -312,10 +334,14 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
 
 // テキスト選択完了時（mouseup）に動作
 document.addEventListener("mouseup", (e) => {
+  if (!voicePrefs.popupEnabled) {
+    removePopup();
+    return;
+  }
   if (popupEl && popupEl.contains(e.target)) return;
 
   setTimeout(() => {
-    if (!isExtensionContextValid()) return;
+    if (!isExtensionContextValid() || !voicePrefs.popupEnabled) return;
 
     const selection = window.getSelection();
     const text = selection ? selection.toString().trim() : "";
@@ -329,7 +355,7 @@ document.addEventListener("mouseup", (e) => {
 
     try {
       chrome.runtime.sendMessage({ type: "TRANSLATE", text }, (response) => {
-        if (!isExtensionContextValid()) return;
+        if (!isExtensionContextValid() || !voicePrefs.popupEnabled) return;
         if (chrome.runtime.lastError || !response || !response.success) return;
         showPopup(
           rect.left,

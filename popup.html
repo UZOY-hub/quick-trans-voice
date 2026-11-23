@@ -32,6 +32,22 @@
       color: #f8fafc;
       font-size: 12px;
     }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      border-radius: 6px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      font-size: 12px;
+    }
+    .toggle-row label {
+      margin: 0;
+      color: #f8fafc;
+      cursor: pointer;
+    }
     .rate-row {
       display: flex;
       align-items: center;
@@ -79,6 +95,16 @@
 </head>
 <body>
   <h1>発音ボイスの設定</h1>
+
+  <div class="toggle-row">
+    <label for="popupEnabledCheckbox">翻訳ポップアップを表示</label>
+    <input id="popupEnabledCheckbox" type="checkbox" checked />
+  </div>
+
+  <div class="toggle-row">
+    <label for="autoSpeakCheckbox">選択時の自動発音</label>
+    <input id="autoSpeakCheckbox" type="checkbox" checked />
+  </div>
 
   <label for="enVoiceSelect">英語（en-*）の音声</label>
   <select id="enVoiceSelect"></select>

@@ -1,3 +1,5 @@
+const popupEnabledCheckbox = document.getElementById("popupEnabledCheckbox");
+const autoSpeakCheckbox = document.getElementById("autoSpeakCheckbox");
 const enSelect = document.getElementById("enVoiceSelect");
 const jaSelect = document.getElementById("jaVoiceSelect");
 const rateRange = document.getElementById("rateRange");
@@ -40,8 +42,11 @@ function updateRateLabel() {
 
 function init() {
   chrome.storage.local.get(
-    { customVoiceEn: "", customVoiceJa: "", speechRate: 0.98 },
+    { popupEnabled: true, customVoiceEn: "", customVoiceJa: "", speechRate: 0.98, autoSpeak: true },
     (prefs) => {
+      popupEnabledCheckbox.checked = prefs.popupEnabled !== false;
+      autoSpeakCheckbox.checked = prefs.autoSpeak !== false;
+
       const rate = Number.isFinite(Number(prefs.speechRate)) ? Number(prefs.speechRate) : 0.98;
       rateRange.value = String(rate);
       updateRateLabel();
@@ -63,11 +68,13 @@ function init() {
 rateRange.addEventListener("input", updateRateLabel);
 
 saveBtn.addEventListener("click", () => {
+  const popupEnabled = Boolean(popupEnabledCheckbox.checked);
+  const autoSpeak = Boolean(autoSpeakCheckbox.checked);
   const customVoiceEn = enSelect.value;
   const customVoiceJa = jaSelect.value;
   const speechRate = Number(rateRange.value);
 
-  chrome.storage.local.set({ customVoiceEn, customVoiceJa, speechRate }, () => {
+  chrome.storage.local.set({ popupEnabled, autoSpeak, customVoiceEn, customVoiceJa, speechRate }, () => {
     statusEl.textContent = "設定を保存しました。";
     setTimeout(() => {
       statusEl.textContent = "";
