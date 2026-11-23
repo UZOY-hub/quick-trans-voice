@@ -117,6 +117,7 @@ function runAutoTranslateAndSpeak(rawText) {
   if (!text) {
     manualActionBtns.innerHTML = "";
     manualTranslationBox.style.display = "none";
+    manualTranslationBox.scrollTop = 0;
     return;
   }
 
@@ -141,8 +142,10 @@ function runAutoTranslateAndSpeak(rawText) {
         : "日本語訳文 (JA)";
       manualTranslationText.textContent = translated;
       manualTranslationBox.style.display = "block";
+      manualTranslationBox.scrollTop = 0;
     } else {
       manualTranslationBox.style.display = "none";
+      manualTranslationBox.scrollTop = 0;
     }
 
     renderManualButtons(text, translated, sourceIsJa);
