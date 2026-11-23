@@ -1,4 +1,5 @@
 const popupEnabledCheckbox = document.getElementById("popupEnabledCheckbox");
+const autoSpeakRow = document.getElementById("autoSpeakRow");
 const autoSpeakCheckbox = document.getElementById("autoSpeakCheckbox");
 const enSelect = document.getElementById("enVoiceSelect");
 const jaSelect = document.getElementById("jaVoiceSelect");
@@ -14,6 +15,13 @@ const manualTranslationText = document.getElementById("manualTranslationText");
 const statusEl = document.getElementById("status");
 
 let cachedVoices = [];
+
+function syncAutoSpeakAvailability() {
+  const popupOn = Boolean(popupEnabledCheckbox.checked);
+
+  autoSpeakCheckbox.disabled = !popupOn;
+  autoSpeakRow.classList.toggle("is-disabled", !popupOn);
+}
 
 function clampRate(rate) {
   const num = Number(rate);
@@ -187,8 +195,10 @@ function init() {
   chrome.storage.local.get(
     { popupEnabled: true, customVoiceEn: "", customVoiceJa: "", speechRate: 0.98, autoSpeak: true },
     (prefs) => {
-      popupEnabledCheckbox.checked = prefs.popupEnabled !== false;
+      const popupEnabled = prefs.popupEnabled !== false;
+      popupEnabledCheckbox.checked = popupEnabled;
       autoSpeakCheckbox.checked = prefs.autoSpeak !== false;
+      syncAutoSpeakAvailability();
 
       const rate = clampRate(prefs.speechRate);
       rateRange.value = String(rate);
@@ -207,6 +217,10 @@ function init() {
     }
   );
 }
+
+popupEnabledCheckbox.addEventListener("change", () => {
+  syncAutoSpeakAvailability();
+});
 
 rateRange.addEventListener("input", updateRateLabel);
 

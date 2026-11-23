@@ -62,11 +62,24 @@
       background: #1e293b;
       border: 1px solid #334155;
       font-size: 12px;
+      transition: opacity 0.15s ease;
     }
     .toggle-row label {
       margin: 0;
       color: #f8fafc;
       cursor: pointer;
+    }
+    .toggle-row input[type="checkbox"] {
+      cursor: pointer;
+    }
+    .toggle-row.is-disabled {
+      opacity: 0.45;
+      background: #131c2e;
+      border-color: #263248;
+    }
+    .toggle-row.is-disabled label,
+    .toggle-row.is-disabled input[type="checkbox"] {
+      cursor: not-allowed;
     }
     .rate-row {
       display: flex;
@@ -160,7 +173,7 @@
     <input id="popupEnabledCheckbox" type="checkbox" checked />
   </div>
 
-  <div class="toggle-row">
+  <div id="autoSpeakRow" class="toggle-row">
     <label for="autoSpeakCheckbox">選択時の自動発音</label>
     <input id="autoSpeakCheckbox" type="checkbox" checked />
   </div>
