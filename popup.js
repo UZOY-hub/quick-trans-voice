@@ -6,7 +6,150 @@ const rateRange = document.getElementById("rateRange");
 const rateValue = document.getElementById("rateValue");
 const saveBtn = document.getElementById("saveBtn");
 const testBtn = document.getElementById("testBtn");
+const manualTextInput = document.getElementById("manualTextInput");
+const manualActionBtns = document.getElementById("manualActionBtns");
+const manualTranslationBox = document.getElementById("manualTranslationBox");
+const manualTranslationLabel = document.getElementById("manualTranslationLabel");
+const manualTranslationText = document.getElementById("manualTranslationText");
 const statusEl = document.getElementById("status");
+
+let cachedVoices = [];
+
+function clampRate(rate) {
+  const num = Number(rate);
+  if (!Number.isFinite(num)) return 0.98;
+  return Math.min(2.0, Math.max(0.5, num));
+}
+
+function hasJapaneseText(text) {
+  return /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(text);
+}
+
+function detectLanguage(text) {
+  return hasJapaneseText(text) ? "ja-JP" : "en-US";
+}
+
+function loadVoices() {
+  const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+  if (voices && voices.length > 0) {
+    cachedVoices = voices;
+  }
+  return cachedVoices;
+}
+
+function pickVoiceForPopup(targetLang, selectedVoiceName) {
+  const voices = loadVoices();
+  if (!voices || voices.length === 0) return null;
+
+  if (selectedVoiceName) {
+    const exact = voices.find((v) => v.name === selectedVoiceName);
+    if (exact) return exact;
+  }
+
+  const prefix = targetLang.split("-")[0].toLowerCase();
+  const matched = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
+  if (matched.length === 0) return null;
+
+  const googleMatch = matched.find((v) => v.name.toLowerCase().includes("google"));
+  return googleMatch || matched[0];
+}
+
+function speakWithCurrentSettings(text, lang) {
+  if (!window.speechSynthesis || !text) return;
+  window.speechSynthesis.cancel();
+
+  const resolvedLang = lang || detectLanguage(text);
+  const voiceName = resolvedLang.toLowerCase().startsWith("en")
+    ? enSelect.value
+    : jaSelect.value;
+
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = resolvedLang;
+  utter.rate = clampRate(rateRange.value);
+
+  const voice = pickVoiceForPopup(resolvedLang, voiceName);
+  if (voice) {
+    utter.voice = voice;
+  }
+
+  window.speechSynthesis.speak(utter);
+}
+
+function createActionButton(label, className, onClick) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = label;
+  btn.className = className;
+  btn.addEventListener("click", onClick);
+  return btn;
+}
+
+function renderManualButtons(originalText, translatedText, sourceIsJa) {
+  manualActionBtns.innerHTML = "";
+
+  if (sourceIsJa) {
+    const jaBtn = createActionButton("🔊 原文 (JA)", "btn-primary", () => {
+      speakWithCurrentSettings(originalText, "ja-JP");
+    });
+    const enBtn = createActionButton("🔊 訳文 (EN)", "btn-accent", () => {
+      speakWithCurrentSettings(translatedText, "en-US");
+    });
+    manualActionBtns.appendChild(jaBtn);
+    manualActionBtns.appendChild(enBtn);
+  } else {
+    const enBtn = createActionButton("🔊 発音 (EN)", "btn-primary", () => {
+      speakWithCurrentSettings(originalText, "en-US");
+    });
+    manualActionBtns.appendChild(enBtn);
+  }
+}
+
+function runAutoTranslateAndSpeak(rawText) {
+  const text = (rawText || "").trim();
+  if (!text) {
+    manualActionBtns.innerHTML = "";
+    manualTranslationBox.style.display = "none";
+    return;
+  }
+
+  const fallbackSourceIsJa = hasJapaneseText(text);
+  statusEl.textContent = "翻訳中...";
+
+  chrome.runtime.sendMessage({ type: "TRANSLATE", text }, (response) => {
+    if (chrome.runtime.lastError || !response || !response.success) {
+      statusEl.textContent = "翻訳に失敗しました。";
+      return;
+    }
+
+    statusEl.textContent = "";
+    const translated = (response.translated || "").trim();
+    const sourceIsJa = typeof response.sourceIsJa === "boolean"
+      ? response.sourceIsJa
+      : fallbackSourceIsJa;
+
+    if (translated) {
+      manualTranslationLabel.textContent = sourceIsJa
+        ? "英翻訳文 (EN)"
+        : "日本語訳文 (JA)";
+      manualTranslationText.textContent = translated;
+      manualTranslationBox.style.display = "block";
+    } else {
+      manualTranslationBox.style.display = "none";
+    }
+
+    renderManualButtons(text, translated, sourceIsJa);
+
+    if (autoSpeakCheckbox.checked) {
+      if (sourceIsJa) {
+        if (translated) {
+          speakWithCurrentSettings(translated, "en-US");
+        }
+      } else {
+        speakWithCurrentSettings(text, "en-US");
+      }
+    }
+  });
+}
 
 function populateSelect(selectEl, voices, langPrefix, savedVoiceName) {
   selectEl.innerHTML = "";
@@ -36,7 +179,7 @@ function populateSelect(selectEl, voices, langPrefix, savedVoiceName) {
 }
 
 function updateRateLabel() {
-  const val = Number(rateRange.value).toFixed(2);
+  const val = clampRate(rateRange.value).toFixed(2);
   rateValue.textContent = `${val}x`;
 }
 
@@ -47,12 +190,12 @@ function init() {
       popupEnabledCheckbox.checked = prefs.popupEnabled !== false;
       autoSpeakCheckbox.checked = prefs.autoSpeak !== false;
 
-      const rate = Number.isFinite(Number(prefs.speechRate)) ? Number(prefs.speechRate) : 0.98;
+      const rate = clampRate(prefs.speechRate);
       rateRange.value = String(rate);
       updateRateLabel();
 
       const renderVoices = () => {
-        const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+        const voices = loadVoices();
         populateSelect(enSelect, voices, "en", prefs.customVoiceEn);
         populateSelect(jaSelect, voices, "ja", prefs.customVoiceJa);
       };
@@ -72,7 +215,7 @@ saveBtn.addEventListener("click", () => {
   const autoSpeak = Boolean(autoSpeakCheckbox.checked);
   const customVoiceEn = enSelect.value;
   const customVoiceJa = jaSelect.value;
-  const speechRate = Number(rateRange.value);
+  const speechRate = clampRate(rateRange.value);
 
   chrome.storage.local.set({ popupEnabled, autoSpeak, customVoiceEn, customVoiceJa, speechRate }, () => {
     statusEl.textContent = "設定を保存しました。";
@@ -83,21 +226,13 @@ saveBtn.addEventListener("click", () => {
 });
 
 testBtn.addEventListener("click", () => {
-  if (!window.speechSynthesis) return;
-  window.speechSynthesis.cancel();
+  speakWithCurrentSettings("Hello, this is a voice test.", "en-US");
+});
 
-  const voices = window.speechSynthesis.getVoices();
-  const chosenEnName = enSelect.value;
-  const utter = new SpeechSynthesisUtterance("Hello, this is a voice test.");
-  utter.lang = "en-US";
-  utter.rate = Number(rateRange.value);
-
-  if (chosenEnName) {
-    const matched = voices.find((v) => v.name === chosenEnName);
-    if (matched) utter.voice = matched;
-  }
-
-  window.speechSynthesis.speak(utter);
+manualTextInput.addEventListener("paste", () => {
+  setTimeout(() => {
+    runAutoTranslateAndSpeak(manualTextInput.value);
+  }, 30);
 });
 
 init();
