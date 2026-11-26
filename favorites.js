@@ -135,6 +135,13 @@ function formatDateJa(isoStr) {
   }
 }
 
+function resolveIsJapanese(item) {
+  if (item && typeof item.sourceIsJa === "boolean") {
+    return item.sourceIsJa;
+  }
+  return /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test((item && item.originalText) || "");
+}
+
 /**
  * Gemini / NotebookLM 向けに読みやすい Markdown を生成
  */
@@ -148,7 +155,7 @@ function buildFavoritesMarkdown(items) {
   ];
 
   items.forEach((item, index) => {
-    const direction = item.sourceIsJa ? "日本語 → 英語" : "英語 → 日本語";
+    const direction = resolveIsJapanese(item) ? "日本語 → 英語" : "英語 → 日本語";
     const original = String(item.originalText || "").replace(/\r?\n/g, " ");
     const translated = String(item.translatedText || "").replace(/\r?\n/g, " ");
     lines.push(`## ${index + 1}. ${direction}`);
@@ -179,7 +186,7 @@ function buildFavoritesCsv(items) {
   const rows = [headers.map(escapeCsvCell).join(",")];
 
   items.forEach((item, index) => {
-    const isJaSource = Boolean(item.sourceIsJa);
+    const isJaSource = resolveIsJapanese(item);
     const englishText = isJaSource ? item.translatedText : item.originalText;
     const japaneseText = isJaSource ? item.originalText : item.translatedText;
 
@@ -283,7 +290,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       meta.className = "meta";
       const badge = document.createElement("span");
       badge.className = "badge";
-      badge.textContent = item.sourceIsJa ? "JA → EN" : "EN → JA";
+      badge.textContent = resolveIsJapanese(item) ? "JA → EN" : "EN → JA";
 
       const dateSpan = document.createElement("span");
       dateSpan.textContent = formatDateJa(item.createdAt);
