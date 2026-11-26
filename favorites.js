@@ -172,21 +172,23 @@ function escapeCsvCell(value) {
 
 /**
  * 表計算や NotebookLM ソース向けに UTF-8 BOM 付き CSV を生成
+ * 列構成: No., 英文, 日本文, 登録日時
  */
 function buildFavoritesCsv(items) {
-  const headers = ["No", "方向", "原文", "訳文", "登録日時", "出典URL"];
+  const headers = ["No.", "英文", "日本文", "登録日時"];
   const rows = [headers.map(escapeCsvCell).join(",")];
 
   items.forEach((item, index) => {
-    const direction = item.sourceIsJa ? "JA->EN" : "EN->JA";
+    const isJaSource = Boolean(item.sourceIsJa);
+    const englishText = isJaSource ? item.translatedText : item.originalText;
+    const japaneseText = isJaSource ? item.originalText : item.translatedText;
+
     rows.push(
       [
         index + 1,
-        direction,
-        item.originalText,
-        item.translatedText,
-        formatDateJa(item.createdAt),
-        item.pageUrl || ""
+        englishText || "",
+        japaneseText || "",
+        formatDateJa(item.createdAt)
       ]
         .map(escapeCsvCell)
         .join(",")
