@@ -293,6 +293,23 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     btnGroup.appendChild(enBtn);
   }
 
+  if (typeof addFavoriteItem === "function") {
+    const favBtn = createButton("☆ 保存", "#16a34a", async () => {
+      const res = await addFavoriteItem({
+        originalText,
+        translatedText,
+        sourceIsJa,
+        pageUrl: window.location.href,
+        pageTitle: document.title || ""
+      });
+      if (res.ok) {
+        favBtn.textContent = res.status === "updated" ? "★ 更新済" : "★ 保存済";
+        favBtn.style.background = "#15803d";
+      }
+    });
+    btnGroup.appendChild(favBtn);
+  }
+
   const closeBtn = document.createElement("button");
   closeBtn.textContent = "✕";
   closeBtn.style.cssText = `

@@ -26,6 +26,20 @@
       margin: 0 0 8px;
       color: #e2e8f0;
     }
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .header-row h2 {
+      margin: 0;
+    }
+    #openFavoritesBtn {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
     hr {
       border: none;
       border-top: 1px solid #334155;
@@ -183,7 +197,10 @@
   </style>
 </head>
 <body>
-  <h2>手動入力・コピペ発音</h2>
+  <div class="header-row">
+    <h2>手動入力・コピペ発音</h2>
+    <button id="openFavoritesBtn" class="btn-secondary" type="button">★ 一覧</button>
+  </div>
   <label for="manualTextInput">英文または日本文を貼り付け</label>
   <textarea id="manualTextInput" placeholder="貼り付けると自動で翻訳・発音されます"></textarea>
 
@@ -228,6 +245,7 @@
   </div>
   <div class="bottom-spacer" aria-hidden="true"></div>
 
+  <script src="favorites.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

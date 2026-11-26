@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>お気に入り一覧 - Quick Translate & Voice</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 20px;
+      margin: 0;
+    }
+    .export-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    .btn-md { background: #3b82f6; color: #fff; }
+    .btn-csv { background: #0ea5e9; color: #fff; }
+    .btn-sub { background: #334155; color: #f8fafc; }
+    .btn-danger { background: #dc2626; color: #fff; padding: 5px 10px; font-size: 11px; }
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    #searchInput {
+      flex: 1;
+      min-width: 220px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 13px;
+    }
+    #countLabel {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    #toast {
+      min-height: 20px;
+      font-size: 13px;
+      color: #38bdf8;
+      margin-bottom: 12px;
+    }
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+    .meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 8px;
+    }
+    .badge {
+      background: #0f172a;
+      border: 1px solid #475569;
+      color: #38bdf8;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: bold;
+    }
+    .orig {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .trans {
+      font-size: 14px;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #334155;
+      font-size: 12px;
+    }
+    .card-footer a {
+      color: #60a5fa;
+      text-decoration: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 70%;
+    }
+    .empty-state {
+      background: #1e293b;
+      border: 1px dashed #475569;
+      border-radius: 10px;
+      padding: 32px;
+      text-align: center;
+      color: #94a3b8;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-bar">
+      <h1>★ 翻訳お気に入り一覧</h1>
+      <div class="export-group">
+        <button id="copyMdBtn" class="btn-md" type="button">MD コピー</button>
+        <button id="downloadMdBtn" class="btn-md" type="button">MD ダウンロード</button>
+        <button id="copyCsvBtn" class="btn-csv" type="button">CSV コピー</button>
+        <button id="downloadCsvBtn" class="btn-csv" type="button">CSV ダウンロード</button>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input id="searchInput" type="search" placeholder="原文・訳文・出典で検索..." />
+      <span id="countLabel"></span>
+    </div>
+
+    <div id="toast"></div>
+    <div id="favoritesList"></div>
+  </div>
+
+  <script src="favorites.js"></script>
+</body>
+</html>

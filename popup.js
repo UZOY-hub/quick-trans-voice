@@ -13,6 +13,7 @@ const manualTranslationBox = document.getElementById("manualTranslationBox");
 const manualTranslationLabel = document.getElementById("manualTranslationLabel");
 const manualTranslationText = document.getElementById("manualTranslationText");
 const statusEl = document.getElementById("status");
+const openFavoritesBtn = document.getElementById("openFavoritesBtn");
 
 let cachedVoices = [];
 
@@ -109,6 +110,25 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
       speakWithCurrentSettings(originalText, "en-US");
     });
     manualActionBtns.appendChild(enBtn);
+  }
+
+  if (typeof addFavoriteItem === "function" && translatedText) {
+    const favBtn = createActionButton("☆ 保存", "btn-secondary", async () => {
+      const res = await addFavoriteItem({
+        originalText,
+        translatedText,
+        sourceIsJa,
+        pageUrl: "",
+        pageTitle: "手動入力・コピペ"
+      });
+      if (res.ok) {
+        favBtn.textContent = res.status === "updated" ? "★ 更新済" : "★ 保存済";
+        statusEl.textContent = res.status === "updated"
+          ? "既存のお気に入りを更新しました。"
+          : "お気に入りに保存しました。";
+      }
+    });
+    manualActionBtns.appendChild(favBtn);
   }
 }
 
@@ -251,5 +271,11 @@ manualTextInput.addEventListener("paste", () => {
     runAutoTranslateAndSpeak(manualTextInput.value);
   }, 30);
 });
+
+if (openFavoritesBtn) {
+  openFavoritesBtn.addEventListener("click", () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL("favorites.html") });
+  });
+}
 
 init();
