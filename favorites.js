@@ -591,6 +591,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   }
   if (newTagInput) {
     newTagInput.addEventListener("keydown", (e) => {
+      if (e.isComposing || e.keyCode === 229) {
+        return;
+      }
       if (e.key === "Enter") {
         e.preventDefault();
         handleCreateTag();
