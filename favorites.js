@@ -1,4 +1,5 @@
 const FAVORITES_STORAGE_KEY = "qtvFavorites";
+const CUSTOM_TAGS_STORAGE_KEY = "qtvCustomTags";
 
 function isFavoritesContextValid() {
   try {
@@ -16,6 +17,13 @@ function normalizeText(text) {
   return (text || "").replace(/\s+/g, " ").trim();
 }
 
+function normalizeTagName(raw) {
+  return (raw || "")
+    .replace(/^#+/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function getFavorites() {
   return new Promise((resolve) => {
     if (!isFavoritesContextValid()) {
@@ -29,7 +37,12 @@ function getFavorites() {
           return;
         }
         const list = Array.isArray(items[FAVORITES_STORAGE_KEY]) ? items[FAVORITES_STORAGE_KEY] : [];
-        resolve(list);
+        resolve(
+          list.map((item) => ({
+            ...item,
+            tags: Array.isArray(item.tags) ? item.tags : []
+          }))
+        );
       });
     } catch (_) {
       resolve([]);
@@ -55,6 +68,91 @@ function saveFavoritesList(list) {
       resolve(false);
     }
   });
+}
+
+function getCustomTags() {
+  return new Promise((resolve) => {
+    if (!isFavoritesContextValid()) {
+      resolve([]);
+      return;
+    }
+    try {
+      chrome.storage.local.get({ [CUSTOM_TAGS_STORAGE_KEY]: [] }, (items) => {
+        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+          resolve([]);
+          return;
+        }
+        const tags = Array.isArray(items[CUSTOM_TAGS_STORAGE_KEY]) ? items[CUSTOM_TAGS_STORAGE_KEY] : [];
+        resolve(tags);
+      });
+    } catch (_) {
+      resolve([]);
+    }
+  });
+}
+
+function saveCustomTags(tags) {
+  return new Promise((resolve) => {
+    if (!isFavoritesContextValid()) {
+      resolve(false);
+      return;
+    }
+    try {
+      chrome.storage.local.set({ [CUSTOM_TAGS_STORAGE_KEY]: tags }, () => {
+        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+          resolve(false);
+          return;
+        }
+        resolve(true);
+      });
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+async function createCustomTag(rawName) {
+  const name = normalizeTagName(rawName);
+  if (!name) return { ok: false, reason: "empty" };
+
+  const current = await getCustomTags();
+  if (current.includes(name)) {
+    return { ok: false, reason: "duplicate", tag: name };
+  }
+
+  const next = [...current, name];
+  const saved = await saveCustomTags(next);
+  return { ok: saved, tag: name };
+}
+
+async function deleteCustomTag(tagName) {
+  const currentTags = await getCustomTags();
+  const nextTags = currentTags.filter((t) => t !== tagName);
+  await saveCustomTags(nextTags);
+
+  const currentItems = await getFavorites();
+  const nextItems = currentItems.map((item) => ({
+    ...item,
+    tags: (item.tags || []).filter((t) => t !== tagName)
+  }));
+  return saveFavoritesList(nextItems);
+}
+
+async function toggleItemTag(itemId, tagName, shouldAttach) {
+  const currentItems = await getFavorites();
+  const nextItems = currentItems.map((item) => {
+    if (item.id !== itemId) return item;
+    const prevTags = Array.isArray(item.tags) ? item.tags : [];
+    const nextTags = shouldAttach
+      ? Array.from(new Set([...prevTags, tagName]))
+      : prevTags.filter((t) => t !== tagName);
+    return {
+      ...item,
+      tags: nextTags,
+      updatedAt: new Date().toISOString()
+    };
+  });
+  return saveFavoritesList(nextItems);
 }
 
 /**
@@ -87,6 +185,7 @@ async function addFavoriteItem({ originalText, translatedText, sourceIsJa, pageU
       sourceIsJa: Boolean(sourceIsJa),
       pageUrl: pageUrl || currentList[existingIndex].pageUrl || "",
       pageTitle: pageTitle || currentList[existingIndex].pageTitle || "",
+      tags: Array.isArray(currentList[existingIndex].tags) ? currentList[existingIndex].tags : [],
       updatedAt: nowIso
     };
     const nextList = [
@@ -104,6 +203,7 @@ async function addFavoriteItem({ originalText, translatedText, sourceIsJa, pageU
     sourceIsJa: Boolean(sourceIsJa),
     pageUrl: pageUrl || "",
     pageTitle: pageTitle || "",
+    tags: [],
     createdAt: nowIso,
     updatedAt: nowIso
   };
@@ -241,8 +341,13 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   const downloadMdBtn = document.getElementById("downloadMdBtn");
   const copyCsvBtn = document.getElementById("copyCsvBtn");
   const downloadCsvBtn = document.getElementById("downloadCsvBtn");
+  const newTagInput = document.getElementById("newTagInput");
+  const addTagBtn = document.getElementById("addTagBtn");
+  const tagFilterList = document.getElementById("tagFilterList");
 
   let allItems = [];
+  let customTags = [];
+  let selectedTagFilter = "__ALL__"; // "__ALL__" | "__UNTAGGED__" | "<tagName>"
 
   function showToast(msg) {
     if (!toastEl) return;
@@ -252,20 +357,87 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     }, 2500);
   }
 
+  function getAllAvailableTags() {
+    const fromItems = allItems.flatMap((item) => (Array.isArray(item.tags) ? item.tags : []));
+    return Array.from(new Set([...customTags, ...fromItems]));
+  }
+
   function getFilteredItems() {
     const q = (searchInput.value || "").trim().toLowerCase();
-    if (!q) return allItems;
+
     return allItems.filter((item) => {
+      const itemTags = Array.isArray(item.tags) ? item.tags : [];
+
+      if (selectedTagFilter === "__UNTAGGED__") {
+        if (itemTags.length > 0) return false;
+      } else if (selectedTagFilter !== "__ALL__") {
+        if (!itemTags.includes(selectedTagFilter)) return false;
+      }
+
+      if (!q) return true;
       return (
         (item.originalText || "").toLowerCase().includes(q) ||
         (item.translatedText || "").toLowerCase().includes(q) ||
-        (item.pageTitle || "").toLowerCase().includes(q)
+        itemTags.some((t) => t.toLowerCase().includes(q))
       );
+    });
+  }
+
+  function renderTagFilters() {
+    if (!tagFilterList) return;
+    tagFilterList.innerHTML = "";
+
+    const availableTags = getAllAvailableTags();
+    if (
+      selectedTagFilter !== "__ALL__" &&
+      selectedTagFilter !== "__UNTAGGED__" &&
+      !availableTags.includes(selectedTagFilter)
+    ) {
+      selectedTagFilter = "__ALL__";
+    }
+
+    const createFilterChip = (label, filterKey, removableTagName = null) => {
+      const chip = document.createElement("span");
+      chip.className = "filter-chip" + (selectedTagFilter === filterKey ? " active" : "");
+      chip.textContent = label;
+      chip.addEventListener("click", () => {
+        selectedTagFilter = filterKey;
+        renderTagFilters();
+        renderList();
+      });
+
+      if (removableTagName) {
+        const delX = document.createElement("span");
+        delX.className = "tag-del-x";
+        delX.textContent = "✕";
+        delX.title = `タグ「${removableTagName}」を削除`;
+        delX.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          await deleteCustomTag(removableTagName);
+          if (selectedTagFilter === removableTagName) {
+            selectedTagFilter = "__ALL__";
+          }
+          await refreshAndRender();
+          showToast(`タグ「#${removableTagName}」を削除しました。`);
+        });
+        chip.appendChild(delX);
+      }
+
+      return chip;
+    };
+
+    tagFilterList.appendChild(createFilterChip("すべて", "__ALL__"));
+    tagFilterList.appendChild(createFilterChip("タグ未設定", "__UNTAGGED__"));
+
+    availableTags.forEach((tag) => {
+      tagFilterList.appendChild(createFilterChip(`#${tag}`, tag, tag));
     });
   }
 
   function renderList() {
     const filtered = getFilteredItems();
+    const availableTags = getAllAvailableTags();
+
     countLabel.textContent = `表示: ${filtered.length}件 / 全${allItems.length}件`;
     listContainer.innerHTML = "";
 
@@ -274,7 +446,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       empty.className = "empty-state";
       empty.textContent = allItems.length === 0
         ? "まだお気に入りが登録されていません。翻訳ポップアップや手動翻訳の「☆ 保存」から追加できます。"
-        : "検索条件に一致する項目がありません。";
+        : "条件に一致する項目がありません。";
       listContainer.appendChild(empty);
       return;
     }
@@ -303,6 +475,56 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       transEl.className = "trans";
       transEl.textContent = item.translatedText;
 
+      // カード内のタグ表示・付け外し行
+      const tagsRow = document.createElement("div");
+      tagsRow.className = "card-tags-row";
+
+      const itemTags = Array.isArray(item.tags) ? item.tags : [];
+      itemTags.forEach((tag) => {
+        const tagBadge = document.createElement("span");
+        tagBadge.className = "item-tag";
+        tagBadge.textContent = `#${tag}`;
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.textContent = "✕";
+        removeBtn.title = "タグを外す";
+        removeBtn.addEventListener("click", async () => {
+          await toggleItemTag(item.id, tag, false);
+          await refreshAndRender();
+        });
+
+        tagBadge.appendChild(removeBtn);
+        tagsRow.appendChild(tagBadge);
+      });
+
+      const unassignedTags = availableTags.filter((t) => !itemTags.includes(t));
+      if (unassignedTags.length > 0) {
+        const select = document.createElement("select");
+        select.className = "tag-assign-select";
+
+        const placeholderOpt = document.createElement("option");
+        placeholderOpt.value = "";
+        placeholderOpt.textContent = "＋ タグを付ける...";
+        select.appendChild(placeholderOpt);
+
+        unassignedTags.forEach((t) => {
+          const opt = document.createElement("option");
+          opt.value = t;
+          opt.textContent = `#${t}`;
+          select.appendChild(opt);
+        });
+
+        select.addEventListener("change", async () => {
+          const chosen = select.value;
+          if (!chosen) return;
+          await toggleItemTag(item.id, chosen, true);
+          await refreshAndRender();
+        });
+
+        tagsRow.appendChild(select);
+      }
+
       const footer = document.createElement("div");
       footer.className = "card-footer";
 
@@ -324,8 +546,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       delBtn.addEventListener("click", async () => {
         const ok = await deleteFavoriteItem(item.id);
         if (ok) {
-          allItems = await getFavorites();
-          renderList();
+          await refreshAndRender();
           showToast("削除しました。");
         } else {
           showToast("削除に失敗しました。");
@@ -337,14 +558,44 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       card.appendChild(meta);
       card.appendChild(origEl);
       card.appendChild(transEl);
+      card.appendChild(tagsRow);
       card.appendChild(footer);
       listContainer.appendChild(card);
     });
   }
 
   async function refreshAndRender() {
-    allItems = await getFavorites();
+    [allItems, customTags] = await Promise.all([getFavorites(), getCustomTags()]);
+    renderTagFilters();
     renderList();
+  }
+
+  async function handleCreateTag() {
+    if (!newTagInput) return;
+    const res = await createCustomTag(newTagInput.value);
+    if (!res.ok) {
+      if (res.reason === "duplicate") {
+        showToast(`タグ「#${res.tag}」は既に存在します。`);
+      } else {
+        showToast("タグ名を入力してください。");
+      }
+      return;
+    }
+    newTagInput.value = "";
+    await refreshAndRender();
+    showToast(`タグ「#${res.tag}」を追加しました。`);
+  }
+
+  if (addTagBtn) {
+    addTagBtn.addEventListener("click", handleCreateTag);
+  }
+  if (newTagInput) {
+    newTagInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleCreateTag();
+      }
+    });
   }
 
   function getDateStamp() {
@@ -393,7 +644,10 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName === "local" && changes[FAVORITES_STORAGE_KEY]) {
+      if (
+        areaName === "local" &&
+        (changes[FAVORITES_STORAGE_KEY] || changes[CUSTOM_TAGS_STORAGE_KEY])
+      ) {
         refreshAndRender();
       }
     });

@@ -45,12 +45,71 @@
     .btn-csv { background: #0ea5e9; color: #fff; }
     .btn-sub { background: #334155; color: #f8fafc; }
     .btn-danger { background: #dc2626; color: #fff; padding: 5px 10px; font-size: 11px; }
+
+    /* タグ管理・フィルタエリア */
+    .tag-panel {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+    .tag-create-row {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    #newTagInput {
+      flex: 1;
+      min-width: 180px;
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 12px;
+    }
+    .tag-filter-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #cbd5e1;
+      font-size: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .filter-chip.active {
+      background: #2563eb;
+      border-color: #3b82f6;
+      color: #fff;
+    }
+    .filter-chip .tag-del-x {
+      font-size: 11px;
+      color: #94a3b8;
+      padding: 0 2px;
+      border-radius: 50%;
+    }
+    .filter-chip .tag-del-x:hover {
+      color: #f87171;
+    }
+
     .toolbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 16px;
+      margin-bottom: 12px;
       flex-wrap: wrap;
     }
     #searchInput {
@@ -71,7 +130,7 @@
       min-height: 20px;
       font-size: 13px;
       color: #38bdf8;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .card {
       background: #1e293b;
@@ -109,6 +168,45 @@
       white-space: pre-wrap;
       word-break: break-word;
     }
+
+    /* カード内タグ操作 */
+    .card-tags-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+    }
+    .item-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      color: #7dd3fc;
+      font-size: 11px;
+    }
+    .item-tag button {
+      background: transparent;
+      color: #94a3b8;
+      padding: 0 2px;
+      font-size: 11px;
+      line-height: 1;
+    }
+    .item-tag button:hover {
+      color: #f87171;
+    }
+    .tag-assign-select {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #cbd5e1;
+      font-size: 11px;
+    }
+
     .card-footer {
       display: flex;
       align-items: center;
@@ -150,8 +248,16 @@
       </div>
     </div>
 
+    <div class="tag-panel">
+      <div class="tag-create-row">
+        <input id="newTagInput" type="text" maxlength="30" placeholder="新しいタグ名を入力（例: ゲーム, ビジネス, イディオム）" />
+        <button id="addTagBtn" class="btn-sub" type="button">＋ タグ追加</button>
+      </div>
+      <div id="tagFilterList" class="tag-filter-list"></div>
+    </div>
+
     <div class="toolbar">
-      <input id="searchInput" type="search" placeholder="原文・訳文・出典で検索..." />
+      <input id="searchInput" type="search" placeholder="原文・訳文・タグで検索..." />
       <span id="countLabel"></span>
     </div>
 
