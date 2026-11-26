@@ -156,15 +156,26 @@ async function toggleItemTag(itemId, tagName, shouldAttach) {
 }
 
 /**
- * お気に入りを追加する（同一原文＋同一訳文がある場合は最新日時に更新して重複防止）
- * @returns {Promise<{ok: boolean, status: "added"|"updated"|"error", item?: object}>}
+ * お気に入りを追加する（同一原文＋同一訳文がある場合は最新日時に更新し、指定タグがあればマージ）
+ * @returns {Promise<{ok: boolean, status: "added"|"updated"|"error", item?: object, appliedTags?: string[]}>}
  */
-async function addFavoriteItem({ originalText, translatedText, sourceIsJa, pageUrl = "", pageTitle = "" }) {
+async function addFavoriteItem({
+  originalText,
+  translatedText,
+  sourceIsJa,
+  pageUrl = "",
+  pageTitle = "",
+  tags = []
+}) {
   const original = (originalText || "").trim();
   const translated = (translatedText || "").trim();
   if (!original || !translated) {
     return { ok: false, status: "error" };
   }
+
+  const normalizedIncomingTags = Array.isArray(tags)
+    ? Array.from(new Set(tags.map((t) => normalizeTagName(t)).filter(Boolean)))
+    : [];
 
   const currentList = await getFavorites();
   const nowIso = new Date().toISOString();
@@ -178,6 +189,11 @@ async function addFavoriteItem({ originalText, translatedText, sourceIsJa, pageU
   );
 
   if (existingIndex >= 0) {
+    const prevTags = Array.isArray(currentList[existingIndex].tags)
+      ? currentList[existingIndex].tags
+      : [];
+    const mergedTags = Array.from(new Set([...prevTags, ...normalizedIncomingTags]));
+
     const updatedItem = {
       ...currentList[existingIndex],
       originalText: original,
@@ -185,7 +201,7 @@ async function addFavoriteItem({ originalText, translatedText, sourceIsJa, pageU
       sourceIsJa: Boolean(sourceIsJa),
       pageUrl: pageUrl || currentList[existingIndex].pageUrl || "",
       pageTitle: pageTitle || currentList[existingIndex].pageTitle || "",
-      tags: Array.isArray(currentList[existingIndex].tags) ? currentList[existingIndex].tags : [],
+      tags: mergedTags,
       updatedAt: nowIso
     };
     const nextList = [
@@ -193,7 +209,12 @@ async function addFavoriteItem({ originalText, translatedText, sourceIsJa, pageU
       ...currentList.filter((_, idx) => idx !== existingIndex)
     ];
     const saved = await saveFavoritesList(nextList);
-    return { ok: saved, status: saved ? "updated" : "error", item: updatedItem };
+    return {
+      ok: saved,
+      status: saved ? "updated" : "error",
+      item: updatedItem,
+      appliedTags: mergedTags
+    };
   }
 
   const newItem = {
@@ -203,14 +224,19 @@ async function addFavoriteItem({ originalText, translatedText, sourceIsJa, pageU
     sourceIsJa: Boolean(sourceIsJa),
     pageUrl: pageUrl || "",
     pageTitle: pageTitle || "",
-    tags: [],
+    tags: normalizedIncomingTags,
     createdAt: nowIso,
     updatedAt: nowIso
   };
 
   const nextList = [newItem, ...currentList];
   const saved = await saveFavoritesList(nextList);
-  return { ok: saved, status: saved ? "added" : "error", item: newItem };
+  return {
+    ok: saved,
+    status: saved ? "added" : "error",
+    item: newItem,
+    appliedTags: normalizedIncomingTags
+  };
 }
 
 async function deleteFavoriteItem(id) {

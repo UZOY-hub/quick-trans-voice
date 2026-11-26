@@ -95,6 +95,11 @@ function createActionButton(label, className, onClick) {
 
 function renderManualButtons(originalText, translatedText, sourceIsJa) {
   manualActionBtns.innerHTML = "";
+  const manualTagBar = document.getElementById("manualTagBar");
+  if (manualTagBar) {
+    manualTagBar.innerHTML = "";
+    manualTagBar.style.display = "none";
+  }
 
   if (sourceIsJa) {
     const jaBtn = createActionButton("🔊 原文 (JA)", "btn-primary", () => {
@@ -119,7 +124,8 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
         translatedText,
         sourceIsJa,
         pageUrl: "",
-        pageTitle: "手動入力・コピペ"
+        pageTitle: "手動入力・コピペ",
+        tags: []
       });
       if (res.ok) {
         favBtn.textContent = res.status === "updated" ? "★ 更新済" : "★ 保存済";
@@ -128,7 +134,64 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
           : "お気に入りに保存しました。";
       }
     });
+
+    const tagToggleBtn = createActionButton("🏷", "btn-secondary", async () => {
+      if (!manualTagBar) return;
+      const willOpen = manualTagBar.style.display === "none";
+      if (!willOpen) {
+        manualTagBar.style.display = "none";
+        return;
+      }
+
+      manualTagBar.innerHTML = "";
+      manualTagBar.style.display = "flex";
+
+      const availableTags = typeof getCustomTags === "function" ? await getCustomTags() : [];
+      if (!availableTags || availableTags.length === 0) {
+        const emptyNote = document.createElement("span");
+        emptyNote.textContent = "タグなし（一覧ページで作成できます）";
+        emptyNote.style.cssText = "font-size:11px; color:#94a3b8;";
+        manualTagBar.appendChild(emptyNote);
+        return;
+      }
+
+      availableTags.forEach((tagName) => {
+        const chipBtn = document.createElement("button");
+        chipBtn.type = "button";
+        chipBtn.textContent = `#${tagName}`;
+        chipBtn.style.cssText = `
+          background: #1e293b;
+          color: #7dd3fc;
+          border: 1px solid #38bdf8;
+          border-radius: 999px;
+          padding: 3px 8px;
+          font-size: 11px;
+          font-weight: 600;
+          cursor: pointer;
+        `;
+        chipBtn.addEventListener("click", async () => {
+          const res = await addFavoriteItem({
+            originalText,
+            translatedText,
+            sourceIsJa,
+            pageUrl: "",
+            pageTitle: "手動入力・コピペ",
+            tags: [tagName]
+          });
+          if (res.ok) {
+            chipBtn.style.background = "#0284c7";
+            chipBtn.style.color = "#ffffff";
+            chipBtn.textContent = `✓ #${tagName}`;
+            favBtn.textContent = "★ 保存済";
+            statusEl.textContent = `「#${tagName}」を付けて保存しました。`;
+          }
+        });
+        manualTagBar.appendChild(chipBtn);
+      });
+    });
+
     manualActionBtns.appendChild(favBtn);
+    manualActionBtns.appendChild(tagToggleBtn);
   }
 }
 
@@ -136,6 +199,11 @@ function runAutoTranslateAndSpeak(rawText) {
   const text = (rawText || "").trim();
   if (!text) {
     manualActionBtns.innerHTML = "";
+    const manualTagBar = document.getElementById("manualTagBar");
+    if (manualTagBar) {
+      manualTagBar.innerHTML = "";
+      manualTagBar.style.display = "none";
+    }
     manualTranslationBox.style.display = "none";
     manualTranslationBox.scrollTop = 0;
     return;

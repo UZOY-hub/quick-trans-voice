@@ -293,22 +293,79 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     btnGroup.appendChild(enBtn);
   }
 
-  if (typeof addFavoriteItem === "function") {
-    const favBtn = createButton("☆ 保存", "#16a34a", async () => {
-      const res = await addFavoriteItem({
-        originalText,
-        translatedText,
-        sourceIsJa,
-        pageUrl: window.location.href,
-        pageTitle: document.title || ""
-      });
-      if (res.ok) {
-        favBtn.textContent = res.status === "updated" ? "★ 更新済" : "★ 保存済";
-        favBtn.style.background = "#15803d";
-      }
+  const favBtn = createButton("☆ 保存", "#16a34a", async () => {
+    if (typeof addFavoriteItem !== "function") return;
+    const res = await addFavoriteItem({
+      originalText,
+      translatedText,
+      sourceIsJa,
+      pageUrl: window.location.href,
+      pageTitle: document.title || "",
+      tags: []
     });
-    btnGroup.appendChild(favBtn);
-  }
+    if (res.ok) {
+      favBtn.textContent = res.status === "updated" ? "★ 更新済" : "★ 保存済";
+      favBtn.style.background = "#15803d";
+    }
+  });
+  btnGroup.appendChild(favBtn);
+
+  const tagToggleBtn = createButton("🏷", "#334155", async () => {
+    if (!tagBarEl) return;
+    const willOpen = tagBarEl.style.display === "none";
+    if (!willOpen) {
+      tagBarEl.style.display = "none";
+      return;
+    }
+
+    tagBarEl.innerHTML = "";
+    tagBarEl.style.display = "flex";
+
+    const availableTags = typeof getCustomTags === "function" ? await getCustomTags() : [];
+    if (!availableTags || availableTags.length === 0) {
+      const emptyNote = document.createElement("span");
+      emptyNote.textContent = "タグなし（一覧ページで作成できます）";
+      emptyNote.style.cssText = "font-size:11px; color:#94a3b8;";
+      tagBarEl.appendChild(emptyNote);
+      return;
+    }
+
+    availableTags.forEach((tagName) => {
+      const chipBtn = document.createElement("button");
+      chipBtn.type = "button";
+      chipBtn.textContent = `#${tagName}`;
+      chipBtn.style.cssText = `
+        background: #0f172a;
+        color: #7dd3fc;
+        border: 1px solid #38bdf8;
+        border-radius: 999px;
+        padding: 3px 8px;
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+      `;
+      chipBtn.addEventListener("click", async () => {
+        if (typeof addFavoriteItem !== "function") return;
+        const res = await addFavoriteItem({
+          originalText,
+          translatedText,
+          sourceIsJa,
+          pageUrl: window.location.href,
+          pageTitle: document.title || "",
+          tags: [tagName]
+        });
+        if (res.ok) {
+          chipBtn.style.background = "#0284c7";
+          chipBtn.style.color = "#ffffff";
+          chipBtn.textContent = `✓ #${tagName}`;
+          favBtn.textContent = "★ 保存済";
+          favBtn.style.background = "#15803d";
+        }
+      });
+      tagBarEl.appendChild(chipBtn);
+    });
+  });
+  btnGroup.appendChild(tagToggleBtn);
 
   const closeBtn = document.createElement("button");
   closeBtn.textContent = "✕";
@@ -325,6 +382,18 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   header.appendChild(btnGroup);
   header.appendChild(closeBtn);
 
+  const tagBarEl = document.createElement("div");
+  tagBarEl.style.cssText = `
+    display: none;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
+    padding: 6px 8px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 7px;
+  `;
+
   const resultDiv = document.createElement("div");
   resultDiv.textContent = translatedText;
   resultDiv.style.cssText = "word-break: break-word; font-weight: 500;";
@@ -335,6 +404,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   voiceInfoDiv.style.cssText = "margin-top:8px; font-size:11px; color:#94a3b8; word-break:break-word;";
 
   popupEl.appendChild(header);
+  popupEl.appendChild(tagBarEl);
   popupEl.appendChild(resultDiv);
   popupEl.appendChild(voiceInfoDiv);
   document.body.appendChild(popupEl);
