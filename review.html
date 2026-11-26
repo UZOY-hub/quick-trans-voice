@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>復習モード - Quick Translate & Voice</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+    }
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 20px;
+      margin: 0;
+    }
+    button {
+      padding: 8px 14px;
+      border: none;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-sub {
+      background: #334155;
+      color: #f8fafc;
+    }
+    .btn-primary {
+      background: #3b82f6;
+      color: #ffffff;
+    }
+    .btn-accent {
+      background: #0ea5e9;
+      color: #ffffff;
+    }
+    .controls-panel {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 16px;
+      align-items: center;
+    }
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+    }
+    .control-group label {
+      color: #cbd5e1;
+      font-weight: 600;
+    }
+    select {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 13px;
+    }
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      color: #e2e8f0;
+      font-size: 13px;
+    }
+    .progress-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 12px;
+    }
+    .flashcard {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 24px 22px;
+      min-height: 290px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tag-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      color: #7dd3fc;
+      font-size: 12px;
+    }
+    .srs-badge {
+      font-size: 12px;
+      color: #94a3b8;
+      background: #0f172a;
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+    }
+    .side-section {
+      padding: 12px 0;
+    }
+    .side-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #94a3b8;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .main-text {
+      font-size: 21px;
+      font-weight: 600;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .sub-text {
+      font-size: 18px;
+      line-height: 1.55;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .speak-mini-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+    .divider {
+      border: none;
+      border-top: 1px solid #334155;
+      margin: 14px 0;
+    }
+    .card-actions {
+      margin-top: 20px;
+    }
+    .reveal-btn {
+      width: 100%;
+      padding: 13px;
+      font-size: 15px;
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .rating-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .rate-btn {
+      padding: 11px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      color: #ffffff;
+    }
+    .rate-btn small {
+      font-size: 11px;
+      font-weight: 400;
+      opacity: 0.9;
+    }
+    .rate-again { background: #dc2626; }
+    .rate-good  { background: #0284c7; }
+    .rate-easy  { background: #16a34a; }
+    .shortcut-hint {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 12px;
+      color: #64748b;
+    }
+    .empty-box {
+      background: #1e293b;
+      border: 1px dashed #475569;
+      border-radius: 14px;
+      padding: 36px 24px;
+      text-align: center;
+    }
+    .empty-box p {
+      color: #cbd5e1;
+      font-size: 15px;
+      margin: 0 0 16px;
+      line-height: 1.6;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="top-bar">
+      <h1>🧠 フラッシュカード復習</h1>
+      <button id="backToListBtn" class="btn-sub" type="button">★ お気に入り一覧へ戻る</button>
+    </div>
+
+    <div class="controls-panel">
+      <div class="control-group">
+        <label for="studyModeSelect">モード</label>
+        <select id="studyModeSelect">
+          <option value="srs">間隔反復（今日の復習分）</option>
+          <option value="manual">手動復習（対象すべて）</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="tagFilterSelect">タグ</label>
+        <select id="tagFilterSelect">
+          <option value="__ALL__">すべて</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="directionSelect">出題方向</label>
+        <select id="directionSelect">
+          <option value="en-to-ja">英文 → 日本文</option>
+          <option value="ja-to-en">日本文 → 英文</option>
+        </select>
+      </div>
+
+      <label class="checkbox-label">
+        <input id="autoSpeakEnCheckbox" type="checkbox" checked />
+        表面表示時に英語を自動再生
+      </label>
+    </div>
+
+    <div class="progress-row">
+      <span id="progressText">準備中...</span>
+      <span id="dueSummaryText"></span>
+    </div>
+
+    <div id="cardStage"></div>
+
+    <div class="shortcut-hint">
+      ショートカット: [Space] 答えを表示 / [1] もう一度 / [2] 普通 / [3] 簡単 / [R] 英語を再再生
+    </div>
+  </div>
+
+  <script src="favorites.js"></script>
+  <script src="review.js"></script>
+</body>
+</html>

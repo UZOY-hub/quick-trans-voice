@@ -684,3 +684,88 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
   refreshAndRender();
 }
+
+/**
+ * 間隔反復（SRS）の次回スケジュール計算
+ * rating: "again"（もう一度） | "good"（普通） | "easy"（簡単）
+ */
+function computeNextSrsState(prevSrs, rating) {
+  const now = Date.now();
+  const prev = prevSrs || {};
+  let repetitions = typeof prev.repetitions === "number" ? prev.repetitions : 0;
+  let intervalDays = typeof prev.intervalDays === "number" ? prev.intervalDays : 0;
+  let easeFactor = typeof prev.easeFactor === "number" ? prev.easeFactor : 2.5;
+
+  if (rating === "again") {
+    repetitions = 0;
+    intervalDays = 10 / (24 * 60); // 約10分後
+    easeFactor = Math.max(1.3, easeFactor - 0.2);
+  } else if (rating === "good") {
+    if (repetitions === 0) {
+      intervalDays = 1;
+    } else if (repetitions === 1) {
+      intervalDays = 3;
+    } else {
+      intervalDays = Math.max(1, Math.round(intervalDays * easeFactor));
+    }
+    repetitions += 1;
+  } else if (rating === "easy") {
+    if (repetitions === 0) {
+      intervalDays = 3;
+    } else if (repetitions === 1) {
+      intervalDays = 6;
+    } else {
+      intervalDays = Math.max(2, Math.round(intervalDays * easeFactor * 1.3));
+    }
+    repetitions += 1;
+    easeFactor = Math.min(3.0, easeFactor + 0.15);
+  }
+
+  const nextReviewAt = new Date(now + intervalDays * 24 * 60 * 60 * 1000).toISOString();
+  return {
+    repetitions,
+    intervalDays,
+    easeFactor,
+    lastReviewedAt: new Date(now).toISOString(),
+    nextReviewAt
+  };
+}
+
+async function updateFavoriteSrs(itemId, rating) {
+  const currentList = await getFavorites();
+  let updatedItem = null;
+
+  const nextList = currentList.map((item) => {
+    if (item.id !== itemId) return item;
+    updatedItem = {
+      ...item,
+      srs: computeNextSrsState(item.srs, rating),
+      updatedAt: new Date().toISOString()
+    };
+    return updatedItem;
+  });
+
+  const ok = await saveFavoritesList(nextList);
+  return ok ? updatedItem : null;
+}
+
+// favorites.html 上の「🧠 復習を始める」ボタン連携
+if (window.location.protocol === "chrome-extension:") {
+  const openReviewFromListBtn = document.getElementById("openReviewFromListBtn");
+  if (openReviewFromListBtn) {
+    openReviewFromListBtn.addEventListener("click", () => {
+      const activeChip = document.querySelector("#tagFilterList .filter-chip.active");
+      let tagParam = "__ALL__";
+      if (activeChip) {
+        const text = activeChip.textContent.replace(/✕$/, "").trim();
+        if (text === "タグ未設定") {
+          tagParam = "__UNTAGGED__";
+        } else if (text.startsWith("#")) {
+          tagParam = text.slice(1);
+        }
+      }
+      const url = chrome.runtime.getURL(`review.html?tag=${encodeURIComponent(tagParam)}`);
+      window.open(url, "_blank");
+    });
+  }
+}

@@ -346,4 +346,11 @@ if (openFavoritesBtn) {
   });
 }
 
+const openReviewBtn = document.getElementById("openReviewBtn");
+if (openReviewBtn) {
+  openReviewBtn.addEventListener("click", () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL("review.html") });
+  });
+}
+
 init();

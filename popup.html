@@ -36,9 +36,15 @@
     .header-row h2 {
       margin: 0;
     }
-    #openFavoritesBtn {
+    #openFavoritesBtn,
+    #openReviewBtn {
       padding: 4px 8px;
       font-size: 11px;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
     hr {
       border: none;
@@ -199,7 +205,10 @@
 <body>
   <div class="header-row">
     <h2>手動入力・コピペ発音</h2>
-    <button id="openFavoritesBtn" class="btn-secondary" type="button">★ 一覧</button>
+    <div class="header-actions">
+      <button id="openReviewBtn" class="btn-secondary" type="button">🧠 復習</button>
+      <button id="openFavoritesBtn" class="btn-secondary" type="button">★ 一覧</button>
+    </div>
   </div>
   <label for="manualTextInput">英文または日本文を貼り付け</label>
   <textarea id="manualTextInput" placeholder="貼り付けると自動で翻訳・発音されます"></textarea>
