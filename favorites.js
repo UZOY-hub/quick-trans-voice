@@ -150,22 +150,19 @@ function buildFavoritesMarkdown(items) {
     "# 翻訳お気に入り復習リスト",
     "",
     `- 出力日時: ${formatDateJa(new Date().toISOString())}`,
-    `- 件数: ${items.length}件`,
     ""
   ];
 
   items.forEach((item, index) => {
-    const direction = resolveIsJapanese(item) ? "日本語 → 英語" : "英語 → 日本語";
-    const original = String(item.originalText || "").replace(/\r?\n/g, " ");
-    const translated = String(item.translatedText || "").replace(/\r?\n/g, " ");
-    lines.push(`## ${index + 1}. ${direction}`);
+    const isJaSource = resolveIsJapanese(item);
+    const englishText = String((isJaSource ? item.translatedText : item.originalText) || "").replace(/\r?\n/g, " ");
+    const japaneseText = String((isJaSource ? item.originalText : item.translatedText) || "").replace(/\r?\n/g, " ");
+
+    lines.push(`## ${index + 1}.`);
     lines.push("");
-    lines.push(`- **原文**: ${original}`);
-    lines.push(`- **訳文**: ${translated}`);
+    lines.push(`- **英文**: ${englishText}`);
+    lines.push(`- **日本文**: ${japaneseText}`);
     lines.push(`- **登録日時**: ${formatDateJa(item.createdAt)}`);
-    if (item.pageUrl) {
-      lines.push(`- **出典**: ${item.pageTitle ? `${item.pageTitle} (${item.pageUrl})` : item.pageUrl}`);
-    }
     lines.push("");
   });
 
