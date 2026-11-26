@@ -52,38 +52,53 @@
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 12px;
-      padding: 14px 16px;
+      padding: 16px 18px;
       margin-bottom: 16px;
       display: flex;
       flex-wrap: wrap;
-      gap: 12px 16px;
+      gap: 14px 20px;
       align-items: center;
     }
     .control-group {
       display: flex;
       align-items: center;
       gap: 8px;
-      font-size: 13px;
+      font-size: 15px;
     }
     .control-group label {
       color: #cbd5e1;
       font-weight: 600;
+      font-size: 15px;
     }
     select {
-      padding: 6px 10px;
+      padding: 7px 12px;
       border-radius: 6px;
       border: 1px solid #475569;
       background: #0f172a;
       color: #f8fafc;
-      font-size: 13px;
+      font-size: 15px;
+    }
+    .auto-speak-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+      width: 100%;
+      padding-top: 4px;
     }
     .checkbox-label {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       cursor: pointer;
       color: #e2e8f0;
-      font-size: 13px;
+      font-size: 15px;
+      font-weight: 500;
+    }
+    .checkbox-label input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      cursor: pointer;
+      accent-color: #3b82f6;
     }
     .progress-row {
       display: flex;
@@ -137,11 +152,11 @@
       padding: 12px 0;
     }
     .side-label {
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 700;
       letter-spacing: 0.04em;
       color: #94a3b8;
-      margin-bottom: 8px;
+      margin-bottom: 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -162,9 +177,9 @@
       word-break: break-word;
     }
     .speak-mini-btn {
-      padding: 5px 10px;
-      font-size: 12px;
-      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 14px;
+      border-radius: 8px;
     }
     .divider {
       border: none;
@@ -254,10 +269,16 @@
         </select>
       </div>
 
-      <label class="checkbox-label">
-        <input id="autoSpeakEnCheckbox" type="checkbox" checked />
-        表面表示時に英語を自動再生
-      </label>
+      <div class="auto-speak-group">
+        <label class="checkbox-label">
+          <input id="autoSpeakEnCheckbox" type="checkbox" checked />
+          表面表示時に英語を自動再生
+        </label>
+        <label class="checkbox-label">
+          <input id="autoSpeakJaCheckbox" type="checkbox" />
+          表面表示時に日本語を自動再生
+        </label>
+      </div>
     </div>
 
     <div class="progress-row">
@@ -268,7 +289,7 @@
     <div id="cardStage"></div>
 
     <div class="shortcut-hint">
-      ショートカット: [Space] 答えを表示 / [1] もう一度 / [2] 普通 / [3] 簡単 / [R] 英語を再再生
+      ショートカット: [Space] 答えを表示 / [1] もう一度 / [2] 普通 / [3] 簡単 / [R] 表面を再再生
     </div>
   </div>
 

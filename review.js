@@ -1,7 +1,11 @@
+const REVIEW_AUTO_SPEAK_EN_KEY = "qtvReviewAutoSpeakEn";
+const REVIEW_AUTO_SPEAK_JA_KEY = "qtvReviewAutoSpeakJa";
+
 const studyModeSelect = document.getElementById("studyModeSelect");
 const tagFilterSelect = document.getElementById("tagFilterSelect");
 const directionSelect = document.getElementById("directionSelect");
 const autoSpeakEnCheckbox = document.getElementById("autoSpeakEnCheckbox");
+const autoSpeakJaCheckbox = document.getElementById("autoSpeakJaCheckbox");
 const progressText = document.getElementById("progressText");
 const dueSummaryText = document.getElementById("dueSummaryText");
 const cardStage = document.getElementById("cardStage");
@@ -47,6 +51,34 @@ function loadVoiceSettings() {
       }
     );
   });
+}
+
+function loadAutoSpeakPrefs() {
+  return new Promise((resolve) => {
+    if (!chrome || !chrome.storage || !chrome.storage.local) {
+      resolve({ en: true, ja: false });
+      return;
+    }
+    chrome.storage.local.get(
+      {
+        [REVIEW_AUTO_SPEAK_EN_KEY]: true,
+        [REVIEW_AUTO_SPEAK_JA_KEY]: false
+      },
+      (prefs) => {
+        resolve({
+          en: Boolean(prefs[REVIEW_AUTO_SPEAK_EN_KEY]),
+          ja: Boolean(prefs[REVIEW_AUTO_SPEAK_JA_KEY])
+        });
+      }
+    );
+  });
+}
+
+function saveAutoSpeakPref(key, value) {
+  if (!chrome || !chrome.storage || !chrome.storage.local) return;
+  try {
+    chrome.storage.local.set({ [key]: Boolean(value) });
+  } catch (_) {}
 }
 
 function pickVoice(targetLang) {
@@ -261,7 +293,7 @@ function renderCurrentCard() {
   header.appendChild(tagsWrap);
   header.appendChild(srsBadge);
 
-  // 表面エリア
+  // 表面エリア（見出し行の右側に再生ボタンを配置）
   const frontSection = document.createElement("div");
   frontSection.className = "side-section";
 
@@ -288,7 +320,7 @@ function renderCurrentCard() {
   bodyWrap.appendChild(header);
   bodyWrap.appendChild(frontSection);
 
-  // 裏面エリア（答え表示後）
+  // 裏面エリア（答え表示後・見出し行の右側に再生ボタンを配置）
   if (isAnswerRevealed) {
     const hr = document.createElement("hr");
     hr.className = "divider";
@@ -366,9 +398,13 @@ function renderCurrentCard() {
   card.appendChild(actionsDiv);
   cardStage.appendChild(card);
 
-  // 表面表示時に英語を自動再生（出題方向が「英文 → 日本文」かつチェックONのとき）
-  if (!isAnswerRevealed && isEnToJa && autoSpeakEnCheckbox.checked) {
-    speakText(englishText, "en-US");
+  // 表面表示時の自動再生（英→日なら英語自動再生ON時、日→英なら日本語自動再生ON時）
+  if (!isAnswerRevealed) {
+    if (isEnToJa && autoSpeakEnCheckbox.checked) {
+      speakText(englishText, "en-US");
+    } else if (!isEnToJa && autoSpeakJaCheckbox.checked) {
+      speakText(japaneseText, "ja-JP");
+    }
   }
 }
 
@@ -378,7 +414,6 @@ async function handleRateCard(rating) {
 
   const updated = await updateFavoriteSrs(item.id, rating);
   if (updated) {
-    // メモリ上のアイテムも最新SRS状態に更新
     const idx = allItems.findIndex((i) => i.id === item.id);
     if (idx >= 0) {
       allItems[idx] = updated;
@@ -386,7 +421,6 @@ async function handleRateCard(rating) {
     sessionQueue[currentIndex] = updated;
   }
 
-  // 「もう一度」の場合は現在のセッション末尾にもう一度積んで再練習できるようにする
   if (rating === "again") {
     sessionQueue.push(sessionQueue[currentIndex]);
   } else {
@@ -403,6 +437,14 @@ tagFilterSelect.addEventListener("change", rebuildSession);
 directionSelect.addEventListener("change", () => {
   isAnswerRevealed = false;
   renderCurrentCard();
+});
+
+autoSpeakEnCheckbox.addEventListener("change", () => {
+  saveAutoSpeakPref(REVIEW_AUTO_SPEAK_EN_KEY, autoSpeakEnCheckbox.checked);
+});
+
+autoSpeakJaCheckbox.addEventListener("change", () => {
+  saveAutoSpeakPref(REVIEW_AUTO_SPEAK_JA_KEY, autoSpeakJaCheckbox.checked);
 });
 
 backToListBtn.addEventListener("click", () => {
@@ -423,8 +465,9 @@ document.addEventListener("keydown", (e) => {
       renderCurrentCard();
     }
   } else if (e.key === "r" || e.key === "R") {
-    const { englishText } = getCardTexts(currentItem);
-    speakText(englishText, "en-US");
+    const { englishText, japaneseText } = getCardTexts(currentItem);
+    const isEnToJa = directionSelect.value === "en-to-ja";
+    speakText(isEnToJa ? englishText : japaneseText, isEnToJa ? "en-US" : "ja-JP");
   } else if (isAnswerRevealed && e.key === "1") {
     handleRateCard("again");
   } else if (isAnswerRevealed && e.key === "2") {
@@ -440,7 +483,13 @@ async function initReviewPage() {
     window.speechSynthesis.onvoiceschanged = loadVoices;
   }
 
-  await loadVoiceSettings();
+  const [autoSpeakPrefs] = await Promise.all([
+    loadAutoSpeakPrefs(),
+    loadVoiceSettings()
+  ]);
+  autoSpeakEnCheckbox.checked = autoSpeakPrefs.en;
+  autoSpeakJaCheckbox.checked = autoSpeakPrefs.ja;
+
   [allItems, customTags] = await Promise.all([getFavorites(), getCustomTags()]);
 
   const params = new URLSearchParams(window.location.search);
