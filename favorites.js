@@ -774,7 +774,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 }
 
 const HALL_OF_FAME_KEY = "qtvHallOfFame";
-const HALL_OF_FAME_NOTIFY_THRESHOLD = 2;
+const HALL_OF_FAME_NOTIFY_THRESHOLD = 30;
 
 function getHallOfFameList() {
   return new Promise((resolve) => {
