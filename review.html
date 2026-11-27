@@ -51,6 +51,66 @@
       background: #0ea5e9;
       color: #ffffff;
     }
+    .daily-goal-box {
+      background: linear-gradient(135deg, rgba(251, 146, 60, 0.16), rgba(245, 158, 11, 0.10));
+      border: 1px solid #f59e0b;
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .daily-goal-main {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      color: #ffedd5;
+    }
+    .daily-goal-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fdba74;
+    }
+    .daily-goal-count {
+      font-size: 20px;
+      font-weight: 700;
+      color: #fff7ed;
+    }
+    .daily-goal-target-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      color: #fed7aa;
+    }
+    .daily-goal-target-input {
+      width: 64px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid #fb923c;
+      background: #291d14;
+      color: #fff7ed;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .daily-goal-progress {
+      flex: 1 0 100%;
+      height: 8px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: rgba(124, 45, 18, 0.45);
+    }
+    .daily-goal-progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #f97316, #facc15);
+      transition: width 0.25s ease;
+    }
     .controls-panel {
       background: #1e293b;
       border: 1px solid #334155;
@@ -94,7 +154,7 @@
       gap: 8px;
       cursor: pointer;
       color: #e2e8f0;
-      font-size: 15px;
+      font-size: 12px;
       font-weight: 500;
     }
     .checkbox-label input[type="checkbox"] {
@@ -255,6 +315,30 @@
       id="reviewHallOfFameNotifyBanner"
       style="display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 10px; background: rgba(234, 179, 8, 0.2); border: 1px solid #facc15; color: #fef08a; font-size: 13px; font-weight: 700;"
     ></div>
+
+    <div class="daily-goal-box">
+      <div class="daily-goal-main">
+        <span class="daily-goal-title">🔥 今日学んだ単語</span>
+        <span id="todayLearnedCountText" class="daily-goal-count">0</span>
+        <span id="todayGoalStatusText" style="font-size: 13px; color: #fed7aa;">/ 目標 15 語</span>
+      </div>
+      <label class="daily-goal-target-wrap" for="dailyGoalInput">
+        <span>1日の目標:</span>
+        <input id="dailyGoalInput" class="daily-goal-target-input" type="number" min="1" max="500" value="15" />
+        <span>語</span>
+      </label>
+      <div
+        id="dailyGoalProgress"
+        class="daily-goal-progress"
+        role="progressbar"
+        aria-label="今日の目標進捗"
+        aria-valuemin="0"
+        aria-valuemax="15"
+        aria-valuenow="0"
+      >
+        <div id="dailyGoalProgressFill" class="daily-goal-progress-fill"></div>
+      </div>
+    </div>
 
     <div class="controls-panel">
       <div class="control-group">

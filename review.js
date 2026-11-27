@@ -1,5 +1,8 @@
 const REVIEW_AUTO_SPEAK_EN_KEY = "qtvReviewAutoSpeakEn";
 const REVIEW_AUTO_SPEAK_JA_KEY = "qtvReviewAutoSpeakJa";
+const REVIEW_DAILY_LEARNED_KEY = "qtvReviewDailyLearned";
+const REVIEW_DAILY_GOAL_KEY = "qtvReviewDailyGoal";
+const DEFAULT_DAILY_GOAL = 15;
 
 const studyModeSelect = document.getElementById("studyModeSelect");
 const tagFilterSelect = document.getElementById("tagFilterSelect");
@@ -11,6 +14,11 @@ const todayAddedSummaryText = document.getElementById("todayAddedSummaryText");
 const dueSummaryText = document.getElementById("dueSummaryText");
 const cardStage = document.getElementById("cardStage");
 const backToListBtn = document.getElementById("backToListBtn");
+const todayLearnedCountText = document.getElementById("todayLearnedCountText");
+const todayGoalStatusText = document.getElementById("todayGoalStatusText");
+const dailyGoalInput = document.getElementById("dailyGoalInput");
+const dailyGoalProgress = document.getElementById("dailyGoalProgress");
+const dailyGoalProgressFill = document.getElementById("dailyGoalProgressFill");
 
 let voiceSettings = {
   customVoiceEn: "",
@@ -25,6 +33,175 @@ let sessionQueue = [];
 let currentIndex = 0;
 let isAnswerRevealed = false;
 let completedCount = 0;
+let todayLearnedCount = 0;
+let todayLearnedDateKey = "";
+let dailyGoalTarget = DEFAULT_DAILY_GOAL;
+let dailyResetTimer = null;
+
+function getLocalDateKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function hasReviewLocalStorage() {
+  return typeof chrome !== "undefined" && Boolean(chrome.storage && chrome.storage.local);
+}
+
+function getReviewStorage(defaults) {
+  return new Promise((resolve, reject) => {
+    chrome.storage.local.get(defaults, (prefs) => {
+      const error = chrome.runtime && chrome.runtime.lastError;
+      if (error) {
+        reject(new Error(error.message));
+        return;
+      }
+      resolve(prefs);
+    });
+  });
+}
+
+function setReviewStorage(values) {
+  return new Promise((resolve, reject) => {
+    chrome.storage.local.set(values, () => {
+      const error = chrome.runtime && chrome.runtime.lastError;
+      if (error) {
+        reject(new Error(error.message));
+        return;
+      }
+      resolve();
+    });
+  });
+}
+
+function renderDailyGoalBox() {
+  if (todayLearnedCountText) {
+    todayLearnedCountText.textContent = String(todayLearnedCount);
+  }
+  if (todayGoalStatusText) {
+    const achievedMark = todayLearnedCount >= dailyGoalTarget ? " 🎉 達成！" : "";
+    todayGoalStatusText.textContent = `/ 目標 ${dailyGoalTarget} 語${achievedMark}`;
+  }
+  if (dailyGoalInput && document.activeElement !== dailyGoalInput) {
+    dailyGoalInput.value = String(dailyGoalTarget);
+  }
+  if (dailyGoalProgress) {
+    dailyGoalProgress.setAttribute("aria-valuemax", String(dailyGoalTarget));
+    dailyGoalProgress.setAttribute("aria-valuenow", String(Math.min(todayLearnedCount, dailyGoalTarget)));
+  }
+  if (dailyGoalProgressFill) {
+    const progress = Math.min(100, (todayLearnedCount / dailyGoalTarget) * 100);
+    dailyGoalProgressFill.style.width = `${progress}%`;
+  }
+}
+
+async function persistTodayLearnedCount() {
+  if (!hasReviewLocalStorage()) return;
+  try {
+    await setReviewStorage({
+      [REVIEW_DAILY_LEARNED_KEY]: {
+        date: todayLearnedDateKey,
+        count: todayLearnedCount
+      }
+    });
+  } catch (error) {
+    console.error("Failed to save today's learned count.", error);
+  }
+}
+
+function scheduleDailyLearnedReset() {
+  if (dailyResetTimer !== null) {
+    window.clearTimeout(dailyResetTimer);
+  }
+
+  const now = new Date();
+  const nextLocalDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  dailyResetTimer = window.setTimeout(async () => {
+    const currentDateKey = getLocalDateKey();
+    if (todayLearnedDateKey !== currentDateKey) {
+      todayLearnedDateKey = currentDateKey;
+      todayLearnedCount = 0;
+      renderDailyGoalBox();
+      await persistTodayLearnedCount();
+    }
+    scheduleDailyLearnedReset();
+  }, Math.max(0, nextLocalDay.getTime() - now.getTime()));
+}
+
+async function loadDailyGoalAndLearned() {
+  const todayKey = getLocalDateKey();
+  todayLearnedDateKey = todayKey;
+
+  if (!hasReviewLocalStorage()) {
+    renderDailyGoalBox();
+    scheduleDailyLearnedReset();
+    return;
+  }
+
+  try {
+    const prefs = await getReviewStorage({
+      [REVIEW_DAILY_LEARNED_KEY]: { date: todayKey, count: 0 },
+      [REVIEW_DAILY_GOAL_KEY]: DEFAULT_DAILY_GOAL
+    });
+    const rawGoal = Number(prefs[REVIEW_DAILY_GOAL_KEY]);
+    dailyGoalTarget =
+      Number.isFinite(rawGoal) && rawGoal >= 1
+        ? Math.min(500, Math.round(rawGoal))
+        : DEFAULT_DAILY_GOAL;
+
+    const savedLearned = prefs[REVIEW_DAILY_LEARNED_KEY];
+    if (
+      savedLearned &&
+      savedLearned.date === todayKey &&
+      typeof savedLearned.count === "number" &&
+      Number.isFinite(savedLearned.count) &&
+      savedLearned.count >= 0
+    ) {
+      todayLearnedCount = Math.floor(savedLearned.count);
+    } else {
+      todayLearnedCount = 0;
+      await setReviewStorage({
+        [REVIEW_DAILY_LEARNED_KEY]: { date: todayKey, count: 0 }
+      });
+    }
+  } catch (error) {
+    console.error("Failed to load daily learning settings.", error);
+  }
+
+  renderDailyGoalBox();
+  scheduleDailyLearnedReset();
+}
+
+async function incrementTodayLearnedCount() {
+  const todayKey = getLocalDateKey();
+  if (todayLearnedDateKey !== todayKey) {
+    todayLearnedDateKey = todayKey;
+    todayLearnedCount = 0;
+  }
+  todayLearnedCount += 1;
+  renderDailyGoalBox();
+  await persistTodayLearnedCount();
+}
+
+if (dailyGoalInput) {
+  dailyGoalInput.addEventListener("change", async () => {
+    const num = Number(dailyGoalInput.value);
+    dailyGoalTarget =
+      Number.isFinite(num) && num >= 1
+        ? Math.min(500, Math.round(num))
+        : DEFAULT_DAILY_GOAL;
+    dailyGoalInput.value = String(dailyGoalTarget);
+    renderDailyGoalBox();
+
+    if (!hasReviewLocalStorage()) return;
+    try {
+      await setReviewStorage({ [REVIEW_DAILY_GOAL_KEY]: dailyGoalTarget });
+    } catch (error) {
+      console.error("Failed to save the daily learning goal.", error);
+    }
+  });
+}
 
 function loadVoices() {
   const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
@@ -432,6 +609,7 @@ async function handleRateCard(rating) {
   if (!item) return;
 
   const res = await updateFavoriteSrs(item.id, rating);
+  await incrementTodayLearnedCount();
 
   if (res && res.hallOfFameMoved) {
     allItems = allItems.filter((i) => i.id !== item.id);
@@ -537,6 +715,7 @@ async function initReviewPage() {
   }
 
   populateTagSelect(initialTag);
+  await loadDailyGoalAndLearned();
   if (todayAddedSummaryText && typeof getTodayAddedCount === "function") {
     const todayCount = await getTodayAddedCount();
     todayAddedSummaryText.textContent = `本日の新規追加: ${todayCount} / ${DAILY_ADD_LIMIT}件`;
