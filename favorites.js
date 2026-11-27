@@ -317,63 +317,103 @@ function resolveIsJapanese(item) {
 }
 
 /**
- * Gemini / NotebookLM 向けに読みやすい Markdown を生成
+ * ISO日時文字列（または Date）を "YYYY/MM/DD HH:mm" に整形する
  */
-function buildFavoritesMarkdown(items) {
-  const lines = [
-    "# 翻訳お気に入り復習リスト",
-    "",
-    `- 出力日時: ${formatDateJa(new Date().toISOString())}`,
-    ""
-  ];
+function formatDateTimeJp(dateInput) {
+  if (!dateInput) return "";
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return String(dateInput);
 
-  items.forEach((item, index) => {
-    const isJaSource = resolveIsJapanese(item);
-    const englishText = String((isJaSource ? item.translatedText : item.originalText) || "").replace(/\r?\n/g, " ");
-    const japaneseText = String((isJaSource ? item.originalText : item.translatedText) || "").replace(/\r?\n/g, " ");
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const min = String(d.getMinutes()).padStart(2, "0");
+  return `${yyyy}/${mm}/${dd} ${hh}:${min}`;
+}
 
-    lines.push(`## ${index + 1}.`);
-    lines.push("");
-    lines.push(`- **英文**: ${englishText}`);
-    lines.push(`- **日本文**: ${japaneseText}`);
-    lines.push(`- **登録日時**: ${formatDateJa(item.createdAt)}`);
+function getItemEnJa(item) {
+  const isJa = resolveIsJapanese(item);
+  return {
+    enText: String((isJa ? item.translatedText : item.originalText) || "").trim(),
+    jaText: String((isJa ? item.originalText : item.translatedText) || "").trim()
+  };
+}
+
+function getItemTagsArray(item) {
+  if (!item || !Array.isArray(item.tags)) return [];
+  return item.tags.map((t) => String(t || "").trim()).filter(Boolean);
+}
+
+/**
+ * MD 文字列生成（殿堂入り・お気に入り一覧 共通形式）
+ * - タグが1つ以上ある場合のみ `- **タグ**: ...` 行を出力し、未設定時は行自体を省略
+ */
+function buildPhraseMarkdown(items, options = {}) {
+  const title = options.title || "殿堂入りフレーズ一覧";
+  const exportedAtStr = formatDateTimeJp(options.exportedAt || new Date());
+  const lines = [`# ${title}`, "", `- 出力日時: ${exportedAtStr}`, ""];
+
+  items.forEach((item, idx) => {
+    const { enText, jaText } = getItemEnJa(item);
+    const tags = getItemTagsArray(item);
+    const createdStr = formatDateTimeJp(item.createdAt || item.hallOfFameAt || "");
+
+    lines.push(`## ${idx + 1}.`);
+    lines.push(`- **英文**: ${enText.replace(/\r?\n/g, " ")}`);
+    lines.push(`- **日本文**: ${jaText.replace(/\r?\n/g, " ")}`);
+    if (tags.length > 0) {
+      lines.push(`- **タグ**: ${tags.join(", ")}`);
+    }
+    if (createdStr) {
+      lines.push(`- **登録日時**: ${createdStr}`);
+    }
     lines.push("");
   });
 
-  return lines.join("\n");
+  return lines.join("\n").trimEnd() + "\n";
 }
 
-function escapeCsvCell(value) {
-  const str = String(value ?? "").replace(/\r?\n/g, " ");
-  return `"${str.replace(/"/g, '""')}"`;
+function escapeCsvCell(val) {
+  const s = String(val ?? "");
+  if (/[",\n\r]/.test(s)) {
+    return `"${s.replace(/"/g, '""')}"`;
+  }
+  return s;
+}
+
+/**
+ * CSV 文字列生成（殿堂入り・お気に入り一覧 共通形式）
+ * - 日時は "YYYY/MM/DD HH:mm"
+ * - タグ未設定時は空文字 ""
+ */
+function buildPhraseCsv(items) {
+  const header = ["No.", "英文", "日本文", "タグ", "登録日時"].map(escapeCsvCell).join(",");
+  const rows = items.map((item, idx) => {
+    const { enText, jaText } = getItemEnJa(item);
+    const tags = getItemTagsArray(item);
+    const tagsCell = tags.length > 0 ? tags.join(" ") : "";
+    const createdStr = formatDateTimeJp(item.createdAt || item.hallOfFameAt || "");
+    return [idx + 1, enText, jaText, tagsCell, createdStr].map(escapeCsvCell).join(",");
+  });
+  return "\uFEFF" + [header, ...rows].join("\n");
+}
+
+/**
+ * Gemini / NotebookLM 向けに読みやすい Markdown を生成
+ */
+function buildFavoritesMarkdown(items) {
+  return buildPhraseMarkdown(items, {
+    title: "翻訳お気に入り復習リスト",
+    exportedAt: new Date()
+  });
 }
 
 /**
  * 表計算や NotebookLM ソース向けに UTF-8 BOM 付き CSV を生成
- * 列構成: No., 英文, 日本文, 登録日時
  */
 function buildFavoritesCsv(items) {
-  const headers = ["No.", "英文", "日本文", "登録日時"];
-  const rows = [headers.map(escapeCsvCell).join(",")];
-
-  items.forEach((item, index) => {
-    const isJaSource = resolveIsJapanese(item);
-    const englishText = isJaSource ? item.translatedText : item.originalText;
-    const japaneseText = isJaSource ? item.originalText : item.translatedText;
-
-    rows.push(
-      [
-        index + 1,
-        englishText || "",
-        japaneseText || "",
-        formatDateJa(item.createdAt)
-      ]
-        .map(escapeCsvCell)
-        .join(",")
-    );
-  });
-
-  return "\uFEFF" + rows.join("\r\n");
+  return buildPhraseCsv(items);
 }
 
 async function copyTextToClipboard(text) {
@@ -929,36 +969,14 @@ async function updateListDailyCountBadge() {
 
 // --- 殿堂入りUI・MD/CSVダウンロード＆ダウンロード後確認消去 ---
 function buildHallOfFameMarkdown(items) {
-  const lines = ["# 殿堂入りフレーズ一覧", ""];
-  items.forEach((item, idx) => {
-    const isJa = resolveIsJapanese(item);
-    const enText = String((isJa ? item.translatedText : item.originalText) || "");
-    const jaText = String((isJa ? item.originalText : item.translatedText) || "");
-    const dateStr = item.hallOfFameAt || item.createdAt || "";
-    lines.push(`## ${idx + 1}. ${enText}`);
-    lines.push(`- 日本語: ${jaText}`);
-    if (Array.isArray(item.tags) && item.tags.length > 0) {
-      lines.push(`- タグ: ${item.tags.map((t) => `#${t}`).join(" ")}`);
-    }
-    if (dateStr) {
-      lines.push(`- 日時: ${dateStr}`);
-    }
-    lines.push("");
+  return buildPhraseMarkdown(items, {
+    title: "殿堂入りフレーズ一覧",
+    exportedAt: new Date()
   });
-  return lines.join("\n");
 }
 
 function buildHallOfFameCsv(items) {
-  const header = ["No.", "英文", "日本文", "タグ", "登録日時"].map(escapeCsvCell).join(",");
-  const rows = items.map((item, idx) => {
-    const isJa = resolveIsJapanese(item);
-    const enText = String((isJa ? item.translatedText : item.originalText) || "");
-    const jaText = String((isJa ? item.originalText : item.translatedText) || "");
-    const tagsStr = Array.isArray(item.tags) ? item.tags.join(" ") : "";
-    const dateStr = item.hallOfFameAt || item.createdAt || "";
-    return [idx + 1, enText, jaText, tagsStr, dateStr].map(escapeCsvCell).join(",");
-  });
-  return "\uFEFF" + [header, ...rows].join("\r\n");
+  return buildPhraseCsv(items);
 }
 
 async function handleHallOfFameExport(format) {
