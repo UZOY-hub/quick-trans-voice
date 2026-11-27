@@ -196,13 +196,6 @@ function updateVoiceInfoDisplay(voice, resolvedLang) {
     autoSpeak: voicePrefs.autoSpeak,
     popupEnabled: voicePrefs.popupEnabled
   });
-
-  if (popupEl) {
-    const voiceInfoEl = popupEl.querySelector("[data-voice-info]");
-    if (voiceInfoEl) {
-      voiceInfoEl.textContent = `Voice: ${label}`;
-    }
-  }
 }
 
 function speakText(text, lang) {
@@ -235,11 +228,14 @@ function createButton(label, bgColor, onClick) {
     background: ${bgColor};
     color: white;
     border: none;
-    border-radius: 6px;
-    padding: 4px 9px;
-    font-size: 12px;
+    border-radius: 7px;
+    padding: 6px 11px;
+    font-size: 14px;
     font-weight: bold;
     cursor: pointer;
+    line-height: 1.2;
+    white-space: nowrap;
+    flex-shrink: 0;
   `;
   btn.onclick = onClick;
   return btn;
@@ -252,20 +248,25 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   }
   removePopup();
 
+  const estimatedWidth = sourceIsJa ? 470 : 360;
+  const safeLeft = Math.max(8, Math.min(x, window.innerWidth - estimatedWidth - 12));
+  const safeTop = Math.max(8, Math.min(y + 12, window.innerHeight - 175));
+
   popupEl = document.createElement("div");
   popupEl.style.cssText = `
     position: fixed;
-    left: ${Math.min(x, window.innerWidth - 330)}px;
-    top: ${Math.min(y + 12, window.innerHeight - 165)}px;
+    left: ${safeLeft}px;
+    top: ${safeTop}px;
     z-index: 2147483647;
     background: #1e293b;
     color: #f8fafc;
-    padding: 12px 14px;
+    padding: 13px 15px;
     border-radius: 10px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     font-family: system-ui, -apple-system, sans-serif;
     font-size: 14px;
-    max-width: 310px;
+    width: max-content;
+    max-width: calc(100vw - 16px);
     line-height: 1.5;
     border: 1px solid #334155;
   `;
@@ -276,10 +277,10 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   });
 
   const header = document.createElement("div");
-  header.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px;";
+  header.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;";
 
   const btnGroup = document.createElement("div");
-  btnGroup.style.cssText = "display:flex; align-items:center; gap:6px; flex-wrap:wrap;";
+  btnGroup.style.cssText = "display:flex; align-items:center; gap:6px; flex-wrap:nowrap;";
 
   if (sourceIsJa) {
     // 日本語選択時：選択した日本語（ja-JP）と英語訳（en-US）の両方を選べる
@@ -396,9 +397,12 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     background: transparent;
     color: #94a3b8;
     border: none;
-    font-size: 14px;
+    font-size: 16px;
     cursor: pointer;
-    padding: 0 4px;
+    padding: 2px 6px;
+    line-height: 1;
+    white-space: nowrap;
+    flex-shrink: 0;
   `;
   closeBtn.onclick = removePopup;
 
@@ -419,18 +423,18 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
 
   const resultDiv = document.createElement("div");
   resultDiv.textContent = translatedText;
-  resultDiv.style.cssText = "word-break: break-word; font-weight: 500;";
-
-  const voiceInfoDiv = document.createElement("div");
-  voiceInfoDiv.setAttribute("data-voice-info", "true");
-  voiceInfoDiv.textContent = `Voice: ${lastSelectedVoiceLabel}`;
-  voiceInfoDiv.style.cssText = "margin-top:8px; font-size:11px; color:#94a3b8; word-break:break-word;";
+  resultDiv.style.cssText = `
+    font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
+    font-size: 18px;
+    line-height: 1.55;
+    word-break: break-word;
+    font-weight: 500;
+  `;
 
   popupEl.appendChild(header);
   popupEl.appendChild(dailyWarnEl);
   popupEl.appendChild(tagBarEl);
   popupEl.appendChild(resultDiv);
-  popupEl.appendChild(voiceInfoDiv);
   document.body.appendChild(popupEl);
 
   // ポップアップ表示時に自動で1回発音（autoSpeakが有効な場合のみ）
