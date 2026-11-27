@@ -446,6 +446,9 @@ function downloadTextFile(content, filename, mimeType) {
 }
 
 // favorites.html から開かれた場合の一覧画面UI初期化
+let filterTodayOnly = false;
+let currentTodayCount = 0;
+
 if (window.location.protocol === "chrome-extension:" && document.getElementById("favoritesList")) {
   const searchInput = document.getElementById("searchInput");
   const countLabel = document.getElementById("countLabel");
@@ -478,8 +481,13 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
   function getFilteredItems() {
     const q = (searchInput.value || "").trim().toLowerCase();
+    const nowDate = new Date();
 
     return allItems.filter((item) => {
+      if (filterTodayOnly && !isSameLocalDate(item.createdAt, nowDate)) {
+        return false;
+      }
+
       const itemTags = Array.isArray(item.tags) ? item.tags : [];
 
       if (selectedTagFilter === "__UNTAGGED__") {
@@ -577,13 +585,15 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
       meta.appendChild(dateSpan);
 
+      const { enText, jaText } = getItemEnJa(item);
+
       const origEl = document.createElement("div");
       origEl.className = "orig";
-      origEl.textContent = item.originalText;
+      origEl.textContent = enText;
 
       const transEl = document.createElement("div");
       transEl.className = "trans";
-      transEl.textContent = item.translatedText;
+      transEl.textContent = jaText;
 
       // カード内のタグ表示・付け外し行
       const tagsRow = document.createElement("div");
@@ -673,6 +683,8 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       listContainer.appendChild(card);
     });
   }
+
+  window.__qtvRenderList = renderList;
 
   async function refreshAndRender() {
     [allItems, customTags] = await Promise.all([getFavorites(), getCustomTags()]);
@@ -945,19 +957,40 @@ async function updateListDailyCountBadge() {
   const countAnchor = document.getElementById("countBadge") || document.getElementById("countLabel");
   if (!countAnchor) return;
   const todayCount = await getTodayAddedCount();
+  currentTodayCount = todayCount;
   let dailyBadge = document.getElementById("dailyAddedBadge");
   if (!dailyBadge) {
-    dailyBadge = document.createElement("span");
+    dailyBadge = document.createElement("button");
     dailyBadge.id = "dailyAddedBadge";
+    dailyBadge.type = "button";
+    dailyBadge.title = "クリックで本日追加分のみ絞り込み";
     dailyBadge.style.cssText =
-      "margin-left:8px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#1e293b; border:1px solid #334155; color:#cbd5e1;";
+      "margin-left:8px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#1e293b; border:1px solid #334155; color:#cbd5e1; cursor:pointer;";
+    dailyBadge.addEventListener("click", () => {
+      filterTodayOnly = !filterTodayOnly;
+      syncDailyBadgeStyle(dailyBadge, currentTodayCount);
+      if (typeof window.__qtvRenderList === "function") {
+        window.__qtvRenderList();
+      }
+    });
     countAnchor.insertAdjacentElement("afterend", dailyBadge);
   }
   dailyBadge.textContent = `本日の新規追加: ${todayCount} / ${DAILY_ADD_LIMIT}件`;
-  if (todayCount > DAILY_ADD_LIMIT) {
+  syncDailyBadgeStyle(dailyBadge, todayCount);
+}
+
+function syncDailyBadgeStyle(dailyBadge, todayCount) {
+  if (!dailyBadge) return;
+  if (filterTodayOnly) {
+    dailyBadge.style.background = "#2563eb";
+    dailyBadge.style.borderColor = "#60a5fa";
+    dailyBadge.style.color = "#ffffff";
+  } else if (todayCount > DAILY_ADD_LIMIT) {
+    dailyBadge.style.background = "#1e293b";
     dailyBadge.style.borderColor = "#f59e0b";
     dailyBadge.style.color = "#fcd34d";
   } else {
+    dailyBadge.style.background = "#1e293b";
     dailyBadge.style.borderColor = "#334155";
     dailyBadge.style.color = "#cbd5e1";
   }
