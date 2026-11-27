@@ -672,11 +672,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
           } catch (_) {}
         });
 
-        const saveMemoBtn = document.createElement("button");
-        saveMemoBtn.type = "button";
-        saveMemoBtn.className = "memo-save-btn";
-        saveMemoBtn.textContent = "保存";
-        saveMemoBtn.addEventListener("click", async () => {
+        async function saveMemo() {
           const nextVal = textarea.value.trim();
           try {
             const ok = await saveItemMemo(item.id, nextVal);
@@ -691,7 +687,21 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
             console.error("Failed to save favorite memo.", error);
             showToast("メモの保存に失敗しました。");
           }
+        }
+
+        textarea.addEventListener("keydown", (event) => {
+          if (event.isComposing || event.keyCode === 229) return;
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            saveMemo();
+          }
         });
+
+        const saveMemoBtn = document.createElement("button");
+        saveMemoBtn.type = "button";
+        saveMemoBtn.className = "memo-save-btn";
+        saveMemoBtn.textContent = "保存";
+        saveMemoBtn.addEventListener("click", saveMemo);
 
         memoEditorEl.appendChild(textarea);
         memoEditorEl.appendChild(saveMemoBtn);
