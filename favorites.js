@@ -293,6 +293,28 @@ async function deleteFavoriteItem(id) {
   return saveFavoritesList(nextList);
 }
 
+async function saveItemMemo(itemId, rawMemo) {
+  const trimmed = String(rawMemo || "").trim();
+  const currentList = await getFavorites();
+  const nowIso = new Date().toISOString();
+
+  const nextList = currentList.map((item) => {
+    if (item.id !== itemId) return item;
+    const nextItem = {
+      ...item,
+      updatedAt: nowIso
+    };
+    if (trimmed) {
+      nextItem.memo = trimmed;
+    } else {
+      delete nextItem.memo;
+    }
+    return nextItem;
+  });
+
+  return saveFavoritesList(nextList);
+}
+
 function formatDateJa(isoStr) {
   try {
     const d = new Date(isoStr);
@@ -357,6 +379,7 @@ function buildPhraseMarkdown(items, options = {}) {
   items.forEach((item, idx) => {
     const { enText, jaText } = getItemEnJa(item);
     const tags = getItemTagsArray(item);
+    const memoText = String((item && item.memo) || "").trim();
     const createdStr = formatDateTimeJp(item.createdAt || item.hallOfFameAt || "");
 
     lines.push(`## ${idx + 1}.`);
@@ -364,6 +387,9 @@ function buildPhraseMarkdown(items, options = {}) {
     lines.push(`- **日本文**: ${jaText.replace(/\r?\n/g, " ")}`);
     if (tags.length > 0) {
       lines.push(`- **タグ**: ${tags.join(", ")}`);
+    }
+    if (memoText) {
+      lines.push(`- **メモ**: ${memoText.replace(/\r?\n/g, " ")}`);
     }
     if (createdStr) {
       lines.push(`- **登録日時**: ${createdStr}`);
@@ -465,6 +491,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   let allItems = [];
   let customTags = [];
   let selectedTagFilter = "__ALL__"; // "__ALL__" | "__UNTAGGED__" | "<tagName>"
+  const openMemoCardIds = new Set();
 
   function showToast(msg) {
     if (!toastEl) return;
@@ -586,14 +613,81 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       meta.appendChild(dateSpan);
 
       const { enText, jaText } = getItemEnJa(item);
+      const hasMemo = Boolean(item.memo && String(item.memo).trim());
+      const isMemoOpen = openMemoCardIds.has(item.id);
+
+      const wordRow = document.createElement("div");
+      wordRow.className = "word-row";
 
       const origEl = document.createElement("div");
       origEl.className = "orig";
       origEl.textContent = enText;
 
+      const memoSideArea = document.createElement("div");
+      memoSideArea.className = "memo-side-area";
+
+      const memoToggleBtn = document.createElement("button");
+      memoToggleBtn.type = "button";
+      memoToggleBtn.className = "memo-toggle-btn" + (hasMemo ? " has-memo" : "");
+      memoToggleBtn.textContent = hasMemo ? "📝 メモ編集" : "📝 メモ";
+      memoToggleBtn.addEventListener("click", () => {
+        if (openMemoCardIds.has(item.id)) {
+          openMemoCardIds.delete(item.id);
+        } else {
+          openMemoCardIds.add(item.id);
+        }
+        renderList();
+      });
+
+      memoSideArea.appendChild(memoToggleBtn);
+      wordRow.appendChild(origEl);
+      wordRow.appendChild(memoSideArea);
+
       const transEl = document.createElement("div");
       transEl.className = "trans";
       transEl.textContent = jaText;
+
+      let memoDisplayEl = null;
+      if (hasMemo) {
+        memoDisplayEl = document.createElement("div");
+        memoDisplayEl.className = "memo-display-text memo-preview-badge";
+        memoDisplayEl.textContent = `📝 ${String(item.memo).trim()}`;
+      }
+
+      let memoEditorEl = null;
+      if (isMemoOpen) {
+        memoEditorEl = document.createElement("div");
+        memoEditorEl.className = "memo-editor-box";
+
+        const textarea = document.createElement("textarea");
+        textarea.className = "memo-textarea";
+        textarea.placeholder = "メモを入力（空のまま保存すると削除されます）";
+        textarea.value = String(item.memo || "");
+
+        const saveMemoBtn = document.createElement("button");
+        saveMemoBtn.type = "button";
+        saveMemoBtn.className = "memo-save-btn";
+        saveMemoBtn.textContent = "保存";
+        saveMemoBtn.addEventListener("click", async () => {
+          const nextVal = textarea.value.trim();
+          try {
+            const ok = await saveItemMemo(item.id, nextVal);
+            if (ok) {
+              openMemoCardIds.delete(item.id);
+              await refreshAndRender();
+              showToast(nextVal ? "メモを保存しました。" : "メモを削除しました。");
+            } else {
+              showToast("メモの保存に失敗しました。");
+            }
+          } catch (error) {
+            console.error("Failed to save favorite memo.", error);
+            showToast("メモの保存に失敗しました。");
+          }
+        });
+
+        memoEditorEl.appendChild(textarea);
+        memoEditorEl.appendChild(saveMemoBtn);
+      }
 
       // カード内のタグ表示・付け外し行
       const tagsRow = document.createElement("div");
@@ -676,8 +770,13 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       footer.appendChild(delBtn);
 
       card.appendChild(meta);
-      card.appendChild(origEl);
+      card.appendChild(wordRow);
       card.appendChild(transEl);
+      if (memoEditorEl) {
+        card.appendChild(memoEditorEl);
+      } else if (memoDisplayEl) {
+        card.appendChild(memoDisplayEl);
+      }
       card.appendChild(tagsRow);
       card.appendChild(footer);
       listContainer.appendChild(card);

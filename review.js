@@ -525,6 +525,13 @@ function renderCurrentCard() {
 
     backSection.appendChild(backLabelRow);
     backSection.appendChild(backTextDiv);
+    const memoText = String((item && item.memo) || "").trim();
+    if (memoText) {
+      const memoBox = document.createElement("div");
+      memoBox.className = "memo-back-box";
+      memoBox.textContent = `📝 メモ: ${memoText}`;
+      backSection.appendChild(memoBox);
+    }
     bodyWrap.appendChild(backSection);
   }
 

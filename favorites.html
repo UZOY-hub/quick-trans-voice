@@ -146,7 +146,7 @@
       display: flex;
       align-items: center;
       justify-content: flex-end;
-      font-size: 11px;
+      font-size: 12px;
       color: #94a3b8;
       margin-bottom: 6px;
     }
@@ -164,6 +164,84 @@
       font-weight: 700;
       line-height: 1.5;
       margin-bottom: 6px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .word-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 6px;
+    }
+    .word-row .orig {
+      flex: 1;
+      min-width: 0;
+      margin-bottom: 0;
+    }
+    .memo-side-area {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .memo-toggle-btn {
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #fde68a;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .memo-toggle-btn.has-memo {
+      border-color: #f59e0b;
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+    }
+    .memo-editor-box {
+      margin-top: 8px;
+      margin-bottom: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid #475569;
+    }
+    .memo-textarea {
+      width: 100%;
+      min-height: 58px;
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f8fafc;
+      font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      resize: vertical;
+      margin-bottom: 8px;
+    }
+    .memo-save-btn {
+      padding: 5px 12px;
+      border-radius: 6px;
+      background: #f59e0b;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .memo-display-text,
+    .memo-preview-badge {
+      margin-top: 8px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: rgba(245, 158, 11, 0.1);
+      border-left: 3px solid #f59e0b;
+      color: #fde68a;
+      font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
       white-space: pre-wrap;
       word-break: break-word;
     }
