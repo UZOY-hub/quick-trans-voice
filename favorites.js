@@ -571,14 +571,10 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
       const meta = document.createElement("div");
       meta.className = "meta";
-      const badge = document.createElement("span");
-      badge.className = "badge";
-      badge.textContent = resolveIsJapanese(item) ? "JA → EN" : "EN → JA";
 
       const dateSpan = document.createElement("span");
       dateSpan.textContent = formatDateJa(item.createdAt);
 
-      meta.appendChild(badge);
       meta.appendChild(dateSpan);
 
       const origEl = document.createElement("div");
