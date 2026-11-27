@@ -1052,12 +1052,14 @@ async function renderHallOfFameSection() {
       "padding:10px 12px; border-radius:8px; background:#0f172a; border:1px solid #334155; margin-bottom:8px;";
 
     const topLine = document.createElement("div");
+    topLine.className = "hof-phrase-text";
     topLine.style.cssText =
-      "font-weight:600; font-size:14px; color:#f8fafc; margin-bottom:4px;";
+      "font-weight:700; font-size:15px; color:#f8fafc; margin-bottom:4px;";
     topLine.textContent = `${idx + 1}. ${enText}`;
 
     const subLine = document.createElement("div");
-    subLine.style.cssText = "font-size:13px; color:#cbd5e1;";
+    subLine.className = "hof-phrase-text";
+    subLine.style.cssText = "font-weight:500; font-size:14px; color:#cbd5e1;";
     subLine.textContent = jaText;
 
     row.appendChild(topLine);
