@@ -250,6 +250,51 @@
       </div>
     </div>
 
+    <div style="margin-bottom: 14px;">
+      <button
+        id="toggleHallOfFameBtn"
+        type="button"
+        style="padding: 8px 14px; border: 1px solid #eab308; border-radius: 8px; background: rgba(234, 179, 8, 0.14); color: #fde047; font-size: 13px; font-weight: 700; cursor: pointer;"
+      >
+        🏆 殿堂入り（0件）
+      </button>
+    </div>
+
+    <div
+      id="hallOfFameSection"
+      style="display: none; margin-bottom: 18px; padding: 16px; border-radius: 12px; background: #1e293b; border: 1px solid #eab308;"
+    >
+      <div
+        id="hallOfFameNotifyBanner"
+        style="display: none; margin-bottom: 12px; padding: 10px 12px; border-radius: 8px; background: rgba(234, 179, 8, 0.2); border: 1px solid #facc15; color: #fef08a; font-size: 13px; font-weight: 700;"
+      ></div>
+
+      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
+        <strong style="font-size: 15px; color: #fde047;">🏆 殿堂入り一覧</strong>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button
+            id="hofExportMdBtn"
+            type="button"
+            style="padding: 7px 12px; border: none; border-radius: 7px; background: #3b82f6; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;"
+          >
+            MD ダウンロード
+          </button>
+          <button
+            id="hofExportCsvBtn"
+            type="button"
+            style="padding: 7px 12px; border: none; border-radius: 7px; background: #0ea5e9; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;"
+          >
+            CSV ダウンロード
+          </button>
+        </div>
+      </div>
+
+      <p id="hallOfFameEmptyMsg" style="display: none; margin: 0; font-size: 13px; color: #94a3b8;">
+        まだ殿堂入りしたカードはありません（復習モードで「簡単」を2回連続で選ぶと移動します）。
+      </p>
+      <div id="hallOfFameList"></div>
+    </div>
+
     <div class="tag-panel">
       <div class="tag-create-row">
         <input id="newTagInput" type="text" maxlength="30" placeholder="新しいタグ名を入力（例: ゲーム, ビジネス, イディオム）" />

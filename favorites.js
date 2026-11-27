@@ -733,6 +733,53 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   refreshAndRender();
 }
 
+const HALL_OF_FAME_KEY = "qtvHallOfFame";
+const HALL_OF_FAME_NOTIFY_THRESHOLD = 2;
+
+function getHallOfFameList() {
+  return new Promise((resolve) => {
+    if (!isFavoritesContextValid()) {
+      resolve([]);
+      return;
+    }
+    try {
+      chrome.storage.local.get({ [HALL_OF_FAME_KEY]: [] }, (res) => {
+        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+          resolve([]);
+          return;
+        }
+        resolve(Array.isArray(res && res[HALL_OF_FAME_KEY]) ? res[HALL_OF_FAME_KEY] : []);
+      });
+    } catch (_) {
+      resolve([]);
+    }
+  });
+}
+
+function saveHallOfFameList(list) {
+  return new Promise((resolve) => {
+    if (!isFavoritesContextValid()) {
+      resolve(false);
+      return;
+    }
+    try {
+      chrome.storage.local.set({ [HALL_OF_FAME_KEY]: list }, () => {
+        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+          resolve(false);
+          return;
+        }
+        resolve(true);
+      });
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+async function clearHallOfFameList() {
+  return saveHallOfFameList([]);
+}
+
 /**
  * 間隔反復（SRS）の次回スケジュール計算
  * rating: "again"（もう一度） | "good"（普通） | "easy"（簡単）
@@ -743,11 +790,13 @@ function computeNextSrsState(prevSrs, rating) {
   let repetitions = typeof prev.repetitions === "number" ? prev.repetitions : 0;
   let intervalDays = typeof prev.intervalDays === "number" ? prev.intervalDays : 0;
   let easeFactor = typeof prev.easeFactor === "number" ? prev.easeFactor : 2.5;
+  let consecutiveEasy = typeof prev.consecutiveEasy === "number" ? prev.consecutiveEasy : 0;
 
   if (rating === "again") {
     repetitions = 0;
     intervalDays = 10 / (24 * 60); // 約10分後
     easeFactor = Math.max(1.3, easeFactor - 0.2);
+    consecutiveEasy = 0;
   } else if (rating === "good") {
     if (repetitions === 0) {
       intervalDays = 1;
@@ -757,6 +806,7 @@ function computeNextSrsState(prevSrs, rating) {
       intervalDays = Math.max(1, Math.round(intervalDays * easeFactor));
     }
     repetitions += 1;
+    consecutiveEasy = 0;
   } else if (rating === "easy") {
     if (repetitions === 0) {
       intervalDays = 3;
@@ -767,6 +817,7 @@ function computeNextSrsState(prevSrs, rating) {
     }
     repetitions += 1;
     easeFactor = Math.min(3.0, easeFactor + 0.15);
+    consecutiveEasy += 1;
   }
 
   const nextReviewAt = new Date(now + intervalDays * 24 * 60 * 60 * 1000).toISOString();
@@ -774,27 +825,63 @@ function computeNextSrsState(prevSrs, rating) {
     repetitions,
     intervalDays,
     easeFactor,
+    consecutiveEasy,
     lastReviewedAt: new Date(now).toISOString(),
     nextReviewAt
   };
 }
 
+/**
+ * SRS更新。「簡単」2回連続で殿堂入りへ移動する。
+ * 戻り値: { ok, item, hallOfFameMoved }
+ */
 async function updateFavoriteSrs(itemId, rating) {
   const currentList = await getFavorites();
-  let updatedItem = null;
+  const target = currentList.find((item) => item.id === itemId);
+  if (!target) {
+    return { ok: false, item: null, hallOfFameMoved: false };
+  }
 
+  const nextSrs = computeNextSrsState(target.srs, rating);
+  const nowIso = new Date().toISOString();
+
+  if (rating === "easy" && nextSrs.consecutiveEasy >= 2) {
+    const remainingList = currentList.filter((item) => item.id !== itemId);
+    const hofList = await getHallOfFameList();
+    const hofItem = {
+      ...target,
+      srs: nextSrs,
+      hallOfFameAt: nowIso,
+      updatedAt: nowIso
+    };
+    const nextHofList = [hofItem, ...hofList];
+
+    const favSaved = await saveFavoritesList(remainingList);
+    const hofSaved = favSaved ? await saveHallOfFameList(nextHofList) : false;
+    return {
+      ok: favSaved && hofSaved,
+      item: hofItem,
+      hallOfFameMoved: favSaved && hofSaved
+    };
+  }
+
+  let updatedItem = null;
   const nextList = currentList.map((item) => {
     if (item.id !== itemId) return item;
     updatedItem = {
       ...item,
-      srs: computeNextSrsState(item.srs, rating),
-      updatedAt: new Date().toISOString()
+      srs: nextSrs,
+      updatedAt: nowIso
     };
     return updatedItem;
   });
 
   const ok = await saveFavoritesList(nextList);
-  return ok ? updatedItem : null;
+  return {
+    ok,
+    item: updatedItem,
+    hallOfFameMoved: false
+  };
 }
 
 // favorites.html 上の「🧠 復習を始める」ボタン連携
@@ -840,8 +927,163 @@ async function updateListDailyCountBadge() {
   }
 }
 
+// --- 殿堂入りUI・MD/CSVダウンロード＆ダウンロード後確認消去 ---
+function buildHallOfFameMarkdown(items) {
+  const lines = ["# 殿堂入りフレーズ一覧", ""];
+  items.forEach((item, idx) => {
+    const isJa = resolveIsJapanese(item);
+    const enText = String((isJa ? item.translatedText : item.originalText) || "");
+    const jaText = String((isJa ? item.originalText : item.translatedText) || "");
+    const dateStr = item.hallOfFameAt || item.createdAt || "";
+    lines.push(`## ${idx + 1}. ${enText}`);
+    lines.push(`- 日本語: ${jaText}`);
+    if (Array.isArray(item.tags) && item.tags.length > 0) {
+      lines.push(`- タグ: ${item.tags.map((t) => `#${t}`).join(" ")}`);
+    }
+    if (dateStr) {
+      lines.push(`- 日時: ${dateStr}`);
+    }
+    lines.push("");
+  });
+  return lines.join("\n");
+}
+
+function buildHallOfFameCsv(items) {
+  const header = ["No.", "英文", "日本文", "タグ", "登録日時"].map(escapeCsvCell).join(",");
+  const rows = items.map((item, idx) => {
+    const isJa = resolveIsJapanese(item);
+    const enText = String((isJa ? item.translatedText : item.originalText) || "");
+    const jaText = String((isJa ? item.originalText : item.translatedText) || "");
+    const tagsStr = Array.isArray(item.tags) ? item.tags.join(" ") : "";
+    const dateStr = item.hallOfFameAt || item.createdAt || "";
+    return [idx + 1, enText, jaText, tagsStr, dateStr].map(escapeCsvCell).join(",");
+  });
+  return "\uFEFF" + [header, ...rows].join("\r\n");
+}
+
+async function handleHallOfFameExport(format) {
+  const hofList = await getHallOfFameList();
+  if (!hofList || hofList.length === 0) {
+    alert("殿堂入りのデータはありません。");
+    return;
+  }
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  if (format === "md") {
+    downloadTextFile(
+      buildHallOfFameMarkdown(hofList),
+      `hall-of-fame-${stamp}.md`,
+      "text/markdown;charset=utf-8"
+    );
+  } else {
+    downloadTextFile(
+      buildHallOfFameCsv(hofList),
+      `hall-of-fame-${stamp}.csv`,
+      "text/csv;charset=utf-8"
+    );
+  }
+
+  const shouldDelete = window.confirm(
+    "ダウンロードが完了しました。殿堂入りの記録を消去しますか？"
+  );
+  if (shouldDelete) {
+    await clearHallOfFameList();
+    await renderHallOfFameSection();
+  }
+}
+
+async function renderHallOfFameSection() {
+  const toggleBtn = document.getElementById("toggleHallOfFameBtn");
+  const sectionEl = document.getElementById("hallOfFameSection");
+  const notifyBanner = document.getElementById("hallOfFameNotifyBanner");
+  const listContainer = document.getElementById("hallOfFameList");
+  const emptyMsg = document.getElementById("hallOfFameEmptyMsg");
+
+  if (!toggleBtn || !sectionEl) return;
+
+  const hofList = await getHallOfFameList();
+  const count = hofList.length;
+
+  toggleBtn.textContent = `🏆 殿堂入り（${count}件）`;
+
+  if (notifyBanner) {
+    if (count >= HALL_OF_FAME_NOTIFY_THRESHOLD) {
+      notifyBanner.textContent = "殿堂入りが2件以上貯まりました！データを出力して整理しましょう";
+      notifyBanner.style.display = "block";
+    } else {
+      notifyBanner.style.display = "none";
+    }
+  }
+
+  if (!listContainer || !emptyMsg) return;
+  listContainer.innerHTML = "";
+
+  if (count === 0) {
+    emptyMsg.style.display = "block";
+    return;
+  }
+  emptyMsg.style.display = "none";
+
+  hofList.forEach((item, idx) => {
+    const isJa = resolveIsJapanese(item);
+    const enText = String((isJa ? item.translatedText : item.originalText) || "");
+    const jaText = String((isJa ? item.originalText : item.translatedText) || "");
+
+    const row = document.createElement("div");
+    row.style.cssText =
+      "padding:10px 12px; border-radius:8px; background:#0f172a; border:1px solid #334155; margin-bottom:8px;";
+
+    const topLine = document.createElement("div");
+    topLine.style.cssText = "font-weight:600; font-size:14px; color:#f8fafc; margin-bottom:4px;";
+    topLine.textContent = `${idx + 1}. ${enText}`;
+
+    const subLine = document.createElement("div");
+    subLine.style.cssText = "font-size:13px; color:#cbd5e1;";
+    subLine.textContent = jaText;
+
+    row.appendChild(topLine);
+    row.appendChild(subLine);
+    listContainer.appendChild(row);
+  });
+}
+
+function initHallOfFameUI() {
+  const toggleBtn = document.getElementById("toggleHallOfFameBtn");
+  const sectionEl = document.getElementById("hallOfFameSection");
+  const mdBtn = document.getElementById("hofExportMdBtn");
+  const csvBtn = document.getElementById("hofExportCsvBtn");
+
+  if (!toggleBtn || !sectionEl) return;
+
+  toggleBtn.addEventListener("click", () => {
+    const isHidden = sectionEl.style.display === "none" || !sectionEl.style.display;
+    sectionEl.style.display = isHidden ? "block" : "none";
+    if (isHidden) {
+      renderHallOfFameSection();
+    }
+  });
+
+  if (mdBtn) {
+    mdBtn.addEventListener("click", () => handleHallOfFameExport("md"));
+  }
+  if (csvBtn) {
+    csvBtn.addEventListener("click", () => handleHallOfFameExport("csv"));
+  }
+
+  renderHallOfFameSection();
+
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName === "local" && changes[HALL_OF_FAME_KEY]) {
+        renderHallOfFameSection();
+      }
+    });
+  }
+}
+
 if (window.location.protocol === "chrome-extension:" && document.getElementById("favoritesList")) {
   updateListDailyCountBadge();
+  initHallOfFameUI();
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener((changes, areaName) => {
       if (areaName === "local" && (changes.qtvFavorites || changes.qtvHallOfFame)) {

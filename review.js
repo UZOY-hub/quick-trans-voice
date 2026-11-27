@@ -413,13 +413,30 @@ async function handleRateCard(rating) {
   const item = sessionQueue[currentIndex];
   if (!item) return;
 
-  const updated = await updateFavoriteSrs(item.id, rating);
-  if (updated) {
+  const res = await updateFavoriteSrs(item.id, rating);
+
+  if (res && res.hallOfFameMoved) {
+    allItems = allItems.filter((i) => i.id !== item.id);
+    completedCount += 1;
+    currentIndex += 1;
+    isAnswerRevealed = false;
+    renderCurrentCard();
+
+    const { englishText } = getCardTexts(item);
+    const notice = document.createElement("div");
+    notice.style.cssText =
+      "margin-bottom:12px; padding:10px 14px; border-radius:8px; background:rgba(234,179,8,0.18); border:1px solid #facc15; color:#fef08a; font-size:13px; font-weight:700;";
+    notice.textContent = `🏆「${englishText}」が殿堂入りしました！`;
+    cardStage.prepend(notice);
+    return;
+  }
+
+  if (res && res.ok && res.item) {
     const idx = allItems.findIndex((i) => i.id === item.id);
     if (idx >= 0) {
-      allItems[idx] = updated;
+      allItems[idx] = res.item;
     }
-    sessionQueue[currentIndex] = updated;
+    sessionQueue[currentIndex] = res.item;
   }
 
   if (rating === "again") {
