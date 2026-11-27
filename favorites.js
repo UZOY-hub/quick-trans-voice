@@ -1003,14 +1003,17 @@ async function renderHallOfFameSection() {
 
   const hofList = await getHallOfFameList();
   const count = hofList.length;
+  const threshold =
+    typeof HALL_OF_FAME_NOTIFY_THRESHOLD === "number" ? HALL_OF_FAME_NOTIFY_THRESHOLD : 30;
 
   toggleBtn.textContent = `🏆 殿堂入り（${count}件）`;
 
   if (notifyBanner) {
-    if (count >= HALL_OF_FAME_NOTIFY_THRESHOLD) {
-      notifyBanner.textContent = "殿堂入りが2件以上貯まりました！データを出力して整理しましょう";
-      notifyBanner.style.display = "block";
+    if (count >= threshold) {
+      notifyBanner.textContent = `殿堂入りが${threshold}件以上貯まりました！データを出力して整理しましょう`;
+      notifyBanner.style.display = "inline-block";
     } else {
+      notifyBanner.textContent = "";
       notifyBanner.style.display = "none";
     }
   }
@@ -1025,7 +1028,8 @@ async function renderHallOfFameSection() {
   emptyMsg.style.display = "none";
 
   hofList.forEach((item, idx) => {
-    const isJa = resolveIsJapanese(item);
+    const isJa =
+      typeof resolveIsJapanese === "function" ? resolveIsJapanese(item) : Boolean(item.sourceIsJa);
     const enText = String((isJa ? item.translatedText : item.originalText) || "");
     const jaText = String((isJa ? item.originalText : item.translatedText) || "");
 
@@ -1034,7 +1038,8 @@ async function renderHallOfFameSection() {
       "padding:10px 12px; border-radius:8px; background:#0f172a; border:1px solid #334155; margin-bottom:8px;";
 
     const topLine = document.createElement("div");
-    topLine.style.cssText = "font-weight:600; font-size:14px; color:#f8fafc; margin-bottom:4px;";
+    topLine.style.cssText =
+      "font-weight:600; font-size:14px; color:#f8fafc; margin-bottom:4px;";
     topLine.textContent = `${idx + 1}. ${enText}`;
 
     const subLine = document.createElement("div");

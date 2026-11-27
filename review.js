@@ -409,6 +409,24 @@ function renderCurrentCard() {
   }
 }
 
+async function updateReviewHallOfFameBanner() {
+  const banner = document.getElementById("reviewHallOfFameNotifyBanner");
+  if (!banner || typeof getHallOfFameList !== "function") return;
+
+  const hofList = await getHallOfFameList();
+  const count = Array.isArray(hofList) ? hofList.length : 0;
+  const threshold =
+    typeof HALL_OF_FAME_NOTIFY_THRESHOLD === "number" ? HALL_OF_FAME_NOTIFY_THRESHOLD : 30;
+
+  if (count >= threshold) {
+    banner.textContent = `殿堂入りが${threshold}件以上貯まりました！データを出力して整理しましょう`;
+    banner.style.display = "block";
+  } else {
+    banner.textContent = "";
+    banner.style.display = "none";
+  }
+}
+
 async function handleRateCard(rating) {
   const item = sessionQueue[currentIndex];
   if (!item) return;
@@ -421,6 +439,7 @@ async function handleRateCard(rating) {
     currentIndex += 1;
     isAnswerRevealed = false;
     renderCurrentCard();
+    await updateReviewHallOfFameBanner();
 
     const { englishText } = getCardTexts(item);
     const notice = document.createElement("div");
@@ -525,6 +544,7 @@ async function initReviewPage() {
       todayAddedSummaryText.style.color = "#fcd34d";
     }
   }
+  await updateReviewHallOfFameBanner();
   rebuildSession();
 }
 
