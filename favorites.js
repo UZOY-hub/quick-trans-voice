@@ -487,11 +487,15 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   const newTagInput = document.getElementById("newTagInput");
   const addTagBtn = document.getElementById("addTagBtn");
   const tagFilterList = document.getElementById("tagFilterList");
+  const selectAllCheckbox = document.getElementById("selectAllCheckbox");
+  const selectedCountLabel = document.getElementById("selectedCountLabel");
+  const deleteSelectedBtn = document.getElementById("deleteSelectedBtn");
 
   let allItems = [];
   let customTags = [];
   let selectedTagFilter = "__ALL__"; // "__ALL__" | "__UNTAGGED__" | "<tagName>"
   const openMemoCardIds = new Set();
+  const selectedItemIds = new Set();
 
   function showToast(msg) {
     if (!toastEl) return;
@@ -530,6 +534,50 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         itemTags.some((t) => t.toLowerCase().includes(q))
       );
     });
+  }
+
+  function getSelectAllScopeItems() {
+    if (selectedTagFilter === "__UNTAGGED__") {
+      return allItems.filter((item) => !Array.isArray(item.tags) || item.tags.length === 0);
+    }
+    if (selectedTagFilter !== "__ALL__") {
+      return allItems.filter((item) => Array.isArray(item.tags) && item.tags.includes(selectedTagFilter));
+    }
+    return allItems;
+  }
+
+  function syncBulkControlsState() {
+    const validIds = new Set(allItems.map((item) => item.id));
+    for (const id of Array.from(selectedItemIds)) {
+      if (!validIds.has(id)) {
+        selectedItemIds.delete(id);
+      }
+    }
+
+    const selectedCount = selectedItemIds.size;
+    if (selectedCountLabel) {
+      selectedCountLabel.textContent = `選択中: ${selectedCount}件`;
+    }
+    if (deleteSelectedBtn) {
+      deleteSelectedBtn.disabled = selectedCount === 0;
+      deleteSelectedBtn.textContent =
+        selectedCount > 0 ? `選択したものを削除 (${selectedCount}件)` : "選択したものを削除";
+    }
+
+    const scopeItems = getSelectAllScopeItems();
+    if (selectAllCheckbox) {
+      const allScopeSelected =
+        scopeItems.length > 0 && scopeItems.every((item) => selectedItemIds.has(item.id));
+      selectAllCheckbox.checked = allScopeSelected;
+      selectAllCheckbox.disabled = scopeItems.length === 0;
+    }
+  }
+
+  function getExportTargetItems() {
+    if (selectedItemIds.size > 0) {
+      return allItems.filter((item) => selectedItemIds.has(item.id));
+    }
+    return getFilteredItems();
   }
 
   function renderTagFilters() {
@@ -597,6 +645,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         ? "まだお気に入りが登録されていません。翻訳ポップアップや手動翻訳の「☆ 保存」から追加できます。"
         : "条件に一致する項目がありません。";
       listContainer.appendChild(empty);
+      syncBulkControlsState();
       return;
     }
 
@@ -615,6 +664,30 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       const { enText, jaText } = getItemEnJa(item);
       const hasMemo = Boolean(item.memo && String(item.memo).trim());
       const isMemoOpen = openMemoCardIds.has(item.id);
+
+      const cardTopRow = document.createElement("div");
+      cardTopRow.className = "card-top-row";
+
+      const cardTopLeft = document.createElement("div");
+      cardTopLeft.className = "card-top-left";
+
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.className = "card-select-checkbox";
+      checkbox.checked = selectedItemIds.has(item.id);
+      checkbox.setAttribute("aria-label", `${enText} を選択`);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) {
+          selectedItemIds.add(item.id);
+        } else {
+          selectedItemIds.delete(item.id);
+        }
+        syncBulkControlsState();
+      });
+
+      cardTopLeft.appendChild(checkbox);
+      cardTopRow.appendChild(cardTopLeft);
+      cardTopRow.appendChild(meta);
 
       const wordRow = document.createElement("div");
       wordRow.className = "word-row";
@@ -787,7 +860,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
       footer.appendChild(delBtn);
 
-      card.appendChild(meta);
+      card.appendChild(cardTopRow);
       card.appendChild(wordRow);
       card.appendChild(transEl);
       if (memoEditorEl) {
@@ -799,6 +872,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       card.appendChild(footer);
       listContainer.appendChild(card);
     });
+    syncBulkControlsState();
   }
 
   window.__qtvRenderList = renderList;
@@ -840,6 +914,48 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     });
   }
 
+  if (selectAllCheckbox) {
+    selectAllCheckbox.addEventListener("change", () => {
+      const scopeItems = getSelectAllScopeItems();
+      const shouldSelect = selectAllCheckbox.checked;
+      scopeItems.forEach((item) => {
+        if (shouldSelect) {
+          selectedItemIds.add(item.id);
+        } else {
+          selectedItemIds.delete(item.id);
+        }
+      });
+      syncBulkControlsState();
+      renderList();
+    });
+  }
+
+  if (deleteSelectedBtn) {
+    deleteSelectedBtn.addEventListener("click", async () => {
+      const idsToDelete = Array.from(selectedItemIds);
+      if (idsToDelete.length === 0) return;
+
+      const confirmed = window.confirm(
+        `選択した ${idsToDelete.length} 件のお気に入りを削除しますか？この操作は元に戻せません。`
+      );
+      if (!confirmed) return;
+
+      const idSet = new Set(idsToDelete);
+      const nextList = allItems.filter((item) => !idSet.has(item.id));
+      const ok = await saveFavoritesList(nextList);
+      if (ok) {
+        idsToDelete.forEach((id) => {
+          selectedItemIds.delete(id);
+          openMemoCardIds.delete(id);
+        });
+        await refreshAndRender();
+        showToast(`${idsToDelete.length}件を削除しました。`);
+      } else {
+        showToast("一括削除に失敗しました。");
+      }
+    });
+  }
+
   function getDateStamp() {
     const d = new Date();
     const pad = (n) => String(n).padStart(2, "0");
@@ -847,14 +963,14 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   }
 
   copyMdBtn.addEventListener("click", async () => {
-    const items = getFilteredItems();
+    const items = getExportTargetItems();
     if (items.length === 0) return showToast("出力する項目がありません。");
     const ok = await copyTextToClipboard(buildFavoritesMarkdown(items));
     showToast(ok ? "Markdownをクリップボードにコピーしました。" : "コピーに失敗しました。");
   });
 
   downloadMdBtn.addEventListener("click", () => {
-    const items = getFilteredItems();
+    const items = getExportTargetItems();
     if (items.length === 0) return showToast("出力する項目がありません。");
     downloadTextFile(
       buildFavoritesMarkdown(items),
@@ -865,14 +981,14 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   });
 
   copyCsvBtn.addEventListener("click", async () => {
-    const items = getFilteredItems();
+    const items = getExportTargetItems();
     if (items.length === 0) return showToast("出力する項目がありません。");
     const ok = await copyTextToClipboard(buildFavoritesCsv(items));
     showToast(ok ? "CSVをクリップボードにコピーしました。" : "コピーに失敗しました。");
   });
 
   downloadCsvBtn.addEventListener("click", () => {
-    const items = getFilteredItems();
+    const items = getExportTargetItems();
     if (items.length === 0) return showToast("出力する項目がありません。");
     downloadTextFile(
       buildFavoritesCsv(items),
