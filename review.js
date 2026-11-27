@@ -7,6 +7,7 @@ const directionSelect = document.getElementById("directionSelect");
 const autoSpeakEnCheckbox = document.getElementById("autoSpeakEnCheckbox");
 const autoSpeakJaCheckbox = document.getElementById("autoSpeakJaCheckbox");
 const progressText = document.getElementById("progressText");
+const todayAddedSummaryText = document.getElementById("todayAddedSummaryText");
 const dueSummaryText = document.getElementById("dueSummaryText");
 const cardStage = document.getElementById("cardStage");
 const backToListBtn = document.getElementById("backToListBtn");
@@ -500,6 +501,13 @@ async function initReviewPage() {
   }
 
   populateTagSelect(initialTag);
+  if (todayAddedSummaryText && typeof getTodayAddedCount === "function") {
+    const todayCount = await getTodayAddedCount();
+    todayAddedSummaryText.textContent = `本日の新規追加: ${todayCount} / ${DAILY_ADD_LIMIT}件`;
+    if (todayCount > DAILY_ADD_LIMIT) {
+      todayAddedSummaryText.style.color = "#fcd34d";
+    }
+  }
   rebuildSession();
 }
 

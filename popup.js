@@ -129,9 +129,12 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
       });
       if (res.ok) {
         favBtn.textContent = res.status === "updated" ? "★ 更新済" : "★ 保存済";
-        statusEl.textContent = res.status === "updated"
+        const baseMsg = res.status === "updated"
           ? "既存のお気に入りを更新しました。"
           : "お気に入りに保存しました。";
+        statusEl.textContent = res.isOverDailyLimit
+          ? `${baseMsg}（⚠️ 本日${res.todayAddedCount}件目：1日20件の目安を超えました）`
+          : baseMsg;
       }
     });
 
@@ -183,7 +186,10 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
             chipBtn.style.color = "#ffffff";
             chipBtn.textContent = `✓ #${tagName}`;
             favBtn.textContent = "★ 保存済";
-            statusEl.textContent = `「#${tagName}」を付けて保存しました。`;
+            const baseMsg = `「#${tagName}」を付けて保存しました。`;
+            statusEl.textContent = res.isOverDailyLimit
+              ? `${baseMsg}（⚠️ 本日${res.todayAddedCount}件目：1日20件の目安を超えました）`
+              : baseMsg;
           }
         });
         manualTagBar.appendChild(chipBtn);

@@ -1,5 +1,6 @@
 const FAVORITES_STORAGE_KEY = "qtvFavorites";
 const CUSTOM_TAGS_STORAGE_KEY = "qtvCustomTags";
+const DAILY_ADD_LIMIT = 20;
 
 function isFavoritesContextValid() {
   try {
@@ -155,9 +156,50 @@ async function toggleItemTag(itemId, tagName, shouldAttach) {
   return saveFavoritesList(nextItems);
 }
 
+function isSameLocalDate(isoString, nowDate = new Date()) {
+  if (!isoString) return false;
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return false;
+  return (
+    d.getFullYear() === nowDate.getFullYear() &&
+    d.getMonth() === nowDate.getMonth() &&
+    d.getDate() === nowDate.getDate()
+  );
+}
+
+/**
+ * 本日（ローカル日付）に新規追加された件数を返す
+ * ※ 将来の殿堂入り配列（qtvHallOfFame）が存在する場合も合算して正確にカウント
+ */
+async function getTodayAddedCount() {
+  const now = new Date();
+  const currentList = await getFavorites();
+  let count = currentList.filter((item) => isSameLocalDate(item.createdAt, now)).length;
+
+  if (isFavoritesContextValid()) {
+    const hofCount = await new Promise((resolve) => {
+      try {
+        chrome.storage.local.get({ qtvHallOfFame: [] }, (res) => {
+          if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+            resolve(0);
+            return;
+          }
+          const hofList = Array.isArray(res && res.qtvHallOfFame) ? res.qtvHallOfFame : [];
+          resolve(hofList.filter((item) => isSameLocalDate(item.createdAt, now)).length);
+        });
+      } catch (_) {
+        resolve(0);
+      }
+    });
+    count += hofCount;
+  }
+
+  return count;
+}
+
 /**
  * お気に入りを追加する（同一原文＋同一訳文がある場合は最新日時に更新し、指定タグがあればマージ）
- * @returns {Promise<{ok: boolean, status: "added"|"updated"|"error", item?: object, appliedTags?: string[]}>}
+ * @returns {Promise<{ok: boolean, status: "added"|"updated"|"error", item?: object, appliedTags?: string[], todayAddedCount?: number, isOverDailyLimit?: boolean}>}
  */
 async function addFavoriteItem({
   originalText,
@@ -209,11 +251,14 @@ async function addFavoriteItem({
       ...currentList.filter((_, idx) => idx !== existingIndex)
     ];
     const saved = await saveFavoritesList(nextList);
+    const todayAddedCount = saved ? await getTodayAddedCount() : 0;
     return {
       ok: saved,
       status: saved ? "updated" : "error",
       item: updatedItem,
-      appliedTags: mergedTags
+      appliedTags: mergedTags,
+      todayAddedCount,
+      isOverDailyLimit: false
     };
   }
 
@@ -231,11 +276,14 @@ async function addFavoriteItem({
 
   const nextList = [newItem, ...currentList];
   const saved = await saveFavoritesList(nextList);
+  const todayAddedCount = saved ? await getTodayAddedCount() : 0;
   return {
     ok: saved,
     status: saved ? "added" : "error",
     item: newItem,
-    appliedTags: normalizedIncomingTags
+    appliedTags: normalizedIncomingTags,
+    todayAddedCount,
+    isOverDailyLimit: saved && todayAddedCount > DAILY_ADD_LIMIT
   };
 }
 
@@ -766,6 +814,39 @@ if (window.location.protocol === "chrome-extension:") {
       }
       const url = chrome.runtime.getURL(`review.html?tag=${encodeURIComponent(tagParam)}`);
       window.open(url, "_blank");
+    });
+  }
+}
+
+async function updateListDailyCountBadge() {
+  const countAnchor = document.getElementById("countBadge") || document.getElementById("countLabel");
+  if (!countAnchor) return;
+  const todayCount = await getTodayAddedCount();
+  let dailyBadge = document.getElementById("dailyAddedBadge");
+  if (!dailyBadge) {
+    dailyBadge = document.createElement("span");
+    dailyBadge.id = "dailyAddedBadge";
+    dailyBadge.style.cssText =
+      "margin-left:8px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#1e293b; border:1px solid #334155; color:#cbd5e1;";
+    countAnchor.insertAdjacentElement("afterend", dailyBadge);
+  }
+  dailyBadge.textContent = `本日の新規追加: ${todayCount} / ${DAILY_ADD_LIMIT}件`;
+  if (todayCount > DAILY_ADD_LIMIT) {
+    dailyBadge.style.borderColor = "#f59e0b";
+    dailyBadge.style.color = "#fcd34d";
+  } else {
+    dailyBadge.style.borderColor = "#334155";
+    dailyBadge.style.color = "#cbd5e1";
+  }
+}
+
+if (window.location.protocol === "chrome-extension:" && document.getElementById("favoritesList")) {
+  updateListDailyCountBadge();
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName === "local" && (changes.qtvFavorites || changes.qtvHallOfFame)) {
+        updateListDailyCountBadge();
+      }
     });
   }
 }

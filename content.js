@@ -293,6 +293,27 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     btnGroup.appendChild(enBtn);
   }
 
+  const dailyWarnEl = document.createElement("div");
+  dailyWarnEl.style.cssText = `
+    display: none;
+    margin-bottom: 8px;
+    padding: 6px 9px;
+    border-radius: 6px;
+    background: rgba(245, 158, 11, 0.16);
+    border: 1px solid #f59e0b;
+    color: #fcd34d;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.4;
+  `;
+
+  function showDailyLimitWarningIfNeeded(res) {
+    if (res && res.isOverDailyLimit) {
+      dailyWarnEl.textContent = `⚠️ 本日${res.todayAddedCount}件目の追加です（1日20件の目安を超えました）`;
+      dailyWarnEl.style.display = "block";
+    }
+  }
+
   const favBtn = createButton("☆ 保存", "#16a34a", async () => {
     if (typeof addFavoriteItem !== "function") return;
     const res = await addFavoriteItem({
@@ -306,6 +327,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     if (res.ok) {
       favBtn.textContent = res.status === "updated" ? "★ 更新済" : "★ 保存済";
       favBtn.style.background = "#15803d";
+      showDailyLimitWarningIfNeeded(res);
     }
   });
   btnGroup.appendChild(favBtn);
@@ -360,6 +382,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
           chipBtn.textContent = `✓ #${tagName}`;
           favBtn.textContent = "★ 保存済";
           favBtn.style.background = "#15803d";
+          showDailyLimitWarningIfNeeded(res);
         }
       });
       tagBarEl.appendChild(chipBtn);
@@ -404,6 +427,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   voiceInfoDiv.style.cssText = "margin-top:8px; font-size:11px; color:#94a3b8; word-break:break-word;";
 
   popupEl.appendChild(header);
+  popupEl.appendChild(dailyWarnEl);
   popupEl.appendChild(tagBarEl);
   popupEl.appendChild(resultDiv);
   popupEl.appendChild(voiceInfoDiv);
