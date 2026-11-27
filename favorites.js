@@ -664,6 +664,14 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         textarea.placeholder = "メモを入力（空のまま保存すると削除されます）";
         textarea.value = String(item.memo || "");
 
+        requestAnimationFrame(() => {
+          textarea.focus();
+          const endPos = textarea.value.length;
+          try {
+            textarea.setSelectionRange(endPos, endPos);
+          } catch (_) {}
+        });
+
         const saveMemoBtn = document.createElement("button");
         saveMemoBtn.type = "button";
         saveMemoBtn.className = "memo-save-btn";
