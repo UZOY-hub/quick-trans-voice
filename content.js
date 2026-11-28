@@ -315,6 +315,115 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     }
   }
 
+  let savedTargetId = null;
+
+  const postSaveMemoBox = document.createElement("div");
+  postSaveMemoBox.style.cssText = `
+    display: none;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    background: #0f172a;
+    border: 1px solid #f59e0b;
+  `;
+
+  const postSaveMemoLabel = document.createElement("div");
+  postSaveMemoLabel.textContent = "📝 メモ（Enterで確定/空欄は削除）";
+  postSaveMemoLabel.style.cssText = `
+    font-size: 11px;
+    color: #fde68a;
+    margin-bottom: 5px;
+    font-weight: 600;
+  `;
+
+  const postSaveMemoTextarea = document.createElement("textarea");
+  postSaveMemoTextarea.rows = 2;
+  postSaveMemoTextarea.placeholder = "メモを入力...";
+  postSaveMemoTextarea.style.cssText = `
+    width: 100%;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #f8fafc;
+    font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
+    font-size: 12.5px;
+    line-height: 1.4;
+    resize: vertical;
+    margin-bottom: 6px;
+  `;
+
+  const postSaveMemoSaveBtn = document.createElement("button");
+  postSaveMemoSaveBtn.type = "button";
+  postSaveMemoSaveBtn.textContent = "保存";
+  postSaveMemoSaveBtn.style.cssText = `
+    padding: 4px 11px;
+    border-radius: 6px;
+    border: none;
+    background: #f59e0b;
+    color: #0f172a;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  `;
+
+  const postSaveMemoStatus = document.createElement("span");
+  postSaveMemoStatus.style.cssText = `
+    margin-left: 8px;
+    font-size: 11px;
+    color: #fcd34d;
+  `;
+
+  async function handlePostSaveMemoSubmit() {
+    if (!savedTargetId || typeof saveItemMemo !== "function") return;
+    const rawVal = postSaveMemoTextarea.value;
+    const trimmed = String(rawVal || "").trim();
+    const ok = await saveItemMemo(savedTargetId, rawVal);
+    if (ok) {
+      postSaveMemoTextarea.value = trimmed;
+      postSaveMemoStatus.textContent = trimmed ? "メモを保存しました" : "メモを削除しました";
+      setTimeout(() => {
+        postSaveMemoStatus.textContent = "";
+      }, 2000);
+    } else {
+      postSaveMemoStatus.textContent = "メモの保存に失敗しました";
+    }
+  }
+
+  postSaveMemoTextarea.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      handlePostSaveMemoSubmit();
+    }
+  });
+
+  postSaveMemoSaveBtn.addEventListener("click", handlePostSaveMemoSubmit);
+
+  const memoActionRow = document.createElement("div");
+  memoActionRow.style.cssText = "display:flex; align-items:center;";
+  memoActionRow.appendChild(postSaveMemoSaveBtn);
+  memoActionRow.appendChild(postSaveMemoStatus);
+
+  postSaveMemoBox.appendChild(postSaveMemoLabel);
+  postSaveMemoBox.appendChild(postSaveMemoTextarea);
+  postSaveMemoBox.appendChild(memoActionRow);
+
+  function openPostSaveMemoForItem(itemId, existingMemo = "") {
+    if (!itemId) return;
+    savedTargetId = itemId;
+    postSaveMemoTextarea.value = String(existingMemo || "");
+    postSaveMemoBox.style.display = "block";
+    requestAnimationFrame(() => {
+      postSaveMemoTextarea.focus();
+      const len = postSaveMemoTextarea.value.length;
+      try {
+        postSaveMemoTextarea.setSelectionRange(len, len);
+      } catch (_) {}
+    });
+  }
+
   const favBtn = createButton("☆ 保存", "#16a34a", async () => {
     if (typeof addFavoriteItem !== "function") return;
     const res = await addFavoriteItem({
@@ -329,6 +438,9 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
       favBtn.textContent = res.status === "updated" ? "★ 更新済" : "★ 保存済";
       favBtn.style.background = "#15803d";
       showDailyLimitWarningIfNeeded(res);
+      if (res.item && res.item.id) {
+        openPostSaveMemoForItem(res.item.id, res.item.memo || "");
+      }
     }
   });
   btnGroup.appendChild(favBtn);
@@ -384,6 +496,9 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
           favBtn.textContent = "★ 保存済";
           favBtn.style.background = "#15803d";
           showDailyLimitWarningIfNeeded(res);
+          if (res.item && res.item.id) {
+            openPostSaveMemoForItem(res.item.id, res.item.memo || "");
+          }
         }
       });
       tagBarEl.appendChild(chipBtn);
@@ -435,6 +550,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   popupEl.appendChild(dailyWarnEl);
   popupEl.appendChild(tagBarEl);
   popupEl.appendChild(resultDiv);
+  popupEl.appendChild(postSaveMemoBox);
   document.body.appendChild(popupEl);
 
   // ポップアップ表示時に自動で1回発音（autoSpeakが有効な場合のみ）

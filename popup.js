@@ -12,10 +12,62 @@ const manualActionBtns = document.getElementById("manualActionBtns");
 const manualTranslationBox = document.getElementById("manualTranslationBox");
 const manualTranslationLabel = document.getElementById("manualTranslationLabel");
 const manualTranslationText = document.getElementById("manualTranslationText");
+const manualMemoEditorBox = document.getElementById("manualMemoEditorBox");
+const manualMemoTextarea = document.getElementById("manualMemoTextarea");
+const manualMemoSaveBtn = document.getElementById("manualMemoSaveBtn");
+const manualMemoFeedback = document.getElementById("manualMemoFeedback");
 const statusEl = document.getElementById("status");
 const openFavoritesBtn = document.getElementById("openFavoritesBtn");
 
 let cachedVoices = [];
+let currentManualSavedItemId = null;
+
+function openManualPostSaveMemo(itemId, existingMemo = "") {
+  if (!itemId || !manualMemoEditorBox || !manualMemoTextarea) return;
+  currentManualSavedItemId = itemId;
+  manualMemoTextarea.value = String(existingMemo || "");
+  if (manualMemoFeedback) manualMemoFeedback.textContent = "";
+  manualMemoEditorBox.style.display = "block";
+  requestAnimationFrame(() => {
+    manualMemoTextarea.focus();
+    const len = manualMemoTextarea.value.length;
+    try {
+      manualMemoTextarea.setSelectionRange(len, len);
+    } catch (_) {}
+  });
+}
+
+async function handleManualMemoSave() {
+  if (!currentManualSavedItemId || typeof saveItemMemo !== "function" || !manualMemoTextarea) return;
+  const rawVal = manualMemoTextarea.value;
+  const trimmed = String(rawVal || "").trim();
+  const ok = await saveItemMemo(currentManualSavedItemId, rawVal);
+  if (ok) {
+    manualMemoTextarea.value = trimmed;
+    if (manualMemoFeedback) {
+      manualMemoFeedback.textContent = trimmed ? "メモを保存しました" : "メモを削除しました";
+      setTimeout(() => {
+        if (manualMemoFeedback) manualMemoFeedback.textContent = "";
+      }, 2000);
+    }
+  } else if (manualMemoFeedback) {
+    manualMemoFeedback.textContent = "メモの保存に失敗しました";
+  }
+}
+
+if (manualMemoTextarea) {
+  manualMemoTextarea.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      handleManualMemoSave();
+    }
+  });
+}
+
+if (manualMemoSaveBtn) {
+  manualMemoSaveBtn.addEventListener("click", handleManualMemoSave);
+}
 
 function syncAutoSpeakAvailability() {
   const popupOn = Boolean(popupEnabledCheckbox.checked);
@@ -135,6 +187,9 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
         statusEl.textContent = res.isOverDailyLimit
           ? `${baseMsg}（⚠️ 本日${res.todayAddedCount}件目：1日20件の目安を超えました）`
           : baseMsg;
+        if (res.item && res.item.id) {
+          openManualPostSaveMemo(res.item.id, res.item.memo || "");
+        }
       }
     });
 
@@ -190,6 +245,9 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
             statusEl.textContent = res.isOverDailyLimit
               ? `${baseMsg}（⚠️ 本日${res.todayAddedCount}件目：1日20件の目安を超えました）`
               : baseMsg;
+            if (res.item && res.item.id) {
+              openManualPostSaveMemo(res.item.id, res.item.memo || "");
+            }
           }
         });
         manualTagBar.appendChild(chipBtn);
@@ -203,6 +261,17 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
 
 function runAutoTranslateAndSpeak(rawText) {
   const text = (rawText || "").trim();
+  currentManualSavedItemId = null;
+  if (manualMemoEditorBox) {
+    manualMemoEditorBox.style.display = "none";
+  }
+  if (manualMemoTextarea) {
+    manualMemoTextarea.value = "";
+  }
+  if (manualMemoFeedback) {
+    manualMemoFeedback.textContent = "";
+  }
+
   if (!text) {
     manualActionBtns.innerHTML = "";
     const manualTagBar = document.getElementById("manualTagBar");
