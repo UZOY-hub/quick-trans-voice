@@ -19,6 +19,7 @@ const todayAddedSummaryText = document.getElementById("todayAddedSummaryText");
 const dueSummaryText = document.getElementById("dueSummaryText");
 const cardStage = document.getElementById("cardStage");
 const backToListBtn = document.getElementById("backToListBtn");
+const shortcutHint = document.getElementById("shortcutHint");
 const todayLearnedCountText = document.getElementById("todayLearnedCountText");
 const todayGoalStatusText = document.getElementById("todayGoalStatusText");
 const dailyGoalInput = document.getElementById("dailyGoalInput");
@@ -433,6 +434,15 @@ function syncReviewFormatButtons() {
     modeQuizBtn.classList.toggle("is-inactive", !isQuiz);
     modeQuizBtn.setAttribute("aria-pressed", String(isQuiz));
   }
+  updateShortcutHint();
+}
+
+function updateShortcutHint() {
+  if (!shortcutHint) return;
+  shortcutHint.textContent =
+    reviewFormat === "quiz"
+      ? "ショートカット: [1]〜[4] 回答 / [Enter]・[Space] 次へ / [R] 再生"
+      : "ショートカット: [Space] 答え表示 / [1]〜[3] 評価 / [R] 再生";
 }
 
 async function setReviewFormatMode(nextFormat) {
@@ -1334,6 +1344,7 @@ async function initReviewPage() {
     }
   }
   await updateReviewHallOfFameBanner();
+  updateShortcutHint();
   rebuildSession();
 }
 
