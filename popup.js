@@ -405,8 +405,16 @@ saveBtn.addEventListener("click", () => {
   });
 });
 
+let nextTestLang = "en";
+
 testBtn.addEventListener("click", () => {
-  speakWithCurrentSettings("Hello, this is a voice test.", "en-US");
+  if (nextTestLang === "en") {
+    speakWithCurrentSettings("Hello, this is a voice test.", "en-US");
+    nextTestLang = "ja";
+  } else {
+    speakWithCurrentSettings("こんにちは、これは音声テストです", "ja-JP");
+    nextTestLang = "en";
+  }
 });
 
 manualTextInput.addEventListener("paste", () => {
