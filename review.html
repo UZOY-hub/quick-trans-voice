@@ -78,11 +78,11 @@
       color: #ffffff;
     }
     .daily-goal-box {
-      background: linear-gradient(135deg, rgba(251, 146, 60, 0.16), rgba(245, 158, 11, 0.10));
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.1));
       border: 0px solid #f59e0b;
       border-radius: 12px;
       padding: 10px 16px 16px;
-      margin-bottom: 25px;
+      margin-bottom: 15px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -134,7 +134,7 @@
       width: 0;
       height: 100%;
       border-radius: inherit;
-      background: linear-gradient(90deg, #f97316, #facc15);
+      background: linear-gradient(90deg, #e5833d);
       transition: width 0.25s ease;
     }
     .quiz-cushion-box {
@@ -181,14 +181,33 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 14px;
       padding: 10px 14px;
       border-radius: 10px;
       background: #0f172a;
-      border: 1px solid #334155;
       margin-bottom: 14px;
       font-size: 14px;
       font-weight: 700;
+    }
+    .quiz-elapsed-track {
+      flex: 1 1 auto;
+      min-width: 80px;
+      height: 4px;
+      border-radius: 999px;
+      background: #1e293b;
+      overflow: hidden;
+    }
+    .quiz-elapsed-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: inherit;
+      background: #64748b;
+      will-change: width;
+    }
+    .quiz-timer-value {
+      flex: 0 0 auto;
+      white-space: nowrap;
+      color: #cbd5e1;
     }
     .quiz-timer-value.urgent { color: #fbbf24; }
     .quiz-timer-value.expired { color: #f87171; }
@@ -203,7 +222,7 @@
       text-align: left;
       padding: 13px 16px;
       border-radius: 10px;
-      border: 1px solid #475569;
+      border: 0px solid #475569;
       background: #0f172a;
       color: #f8fafc;
       font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
@@ -224,7 +243,7 @@
       height: 24px;
       border-radius: 6px;
       background: #1e293b;
-      border: 1px solid #475569;
+      border: 0px solid #475569;
       color: #94a3b8;
       font-size: 12px;
       font-weight: 700;
@@ -234,12 +253,11 @@
     }
     .quiz-option-btn.is-correct {
       background: rgba(22, 163, 74, 0.24);
-      border-color: #22c55e;
+      border: 1px solid #22c55e;;
       color: #dcfce7;
     }
     .quiz-option-btn.is-wrong {
       background: rgba(220, 38, 38, 0.24);
-      border-color: #ef4444;
       color: #fee2e2;
     }
     .quiz-option-btn:disabled {
@@ -248,10 +266,9 @@
     }
     .quiz-feedback-box {
       margin-top: 16px;
-      padding: 14px;
+      padding: 25px;
       border-radius: 10px;
       background: #0f172a;
-      border: 1px solid #334155;
     }
     .quiz-feedback-status {
       font-size: 15px;
@@ -273,7 +290,7 @@
       margin-bottom: 16px;
       display: flex;
       flex-wrap: wrap;
-      gap: 14px 20px;
+      gap: 5px 20px;
       align-items: center;
     }
     .control-group {
@@ -353,7 +370,6 @@
       padding: 3px 9px;
       border-radius: 999px;
       background: #0f172a;
-      border: 1px solid #38bdf8;
       color: #7dd3fc;
       font-size: 12px;
     }
@@ -363,7 +379,6 @@
       background: #0f172a;
       padding: 4px 10px;
       border-radius: 6px;
-      border: 1px solid #334155;
     }
     .side-section {
       padding: 12px 0;
@@ -478,7 +493,7 @@
         <button id="modeFlashcardBtn" class="mode-switch-btn" type="button">🃏フラッシュカード</button>
         <button id="modeQuizBtn" class="mode-switch-btn is-inactive" type="button">💡4択クイズ</button>
       </div>
-      <button id="backToListBtn" class="btn-sub" type="button">★ お気に入りへ戻る</button>
+      <button id="backToListBtn" class="btn-sub" type="button">★ お気に入り</button>
     </div>
 
     <div
@@ -529,8 +544,8 @@
       <div class="control-group">
         <label for="directionSelect">出題方向</label>
         <select id="directionSelect">
-          <option value="en-to-ja">英文 → 日本文</option>
-          <option value="ja-to-en">日本文 → 英文</option>
+          <option value="en-to-ja">英 → 日</option>
+          <option value="ja-to-en">日 → 英</option>
         </select>
       </div>
 

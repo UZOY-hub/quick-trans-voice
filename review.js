@@ -46,8 +46,12 @@ let reviewFormat = "flashcard";
 let quizTimeLimitSec = DEFAULT_QUIZ_TIME_LIMIT;
 let quizStarted = false;
 let quizTimerId = null;
+let quizRafId = null;
 let quizDeadlineMs = 0;
+let quizStartedAtMs = 0;
+let quizDurationMs = DEFAULT_QUIZ_TIME_LIMIT * 1000;
 let quizRemainingSec = DEFAULT_QUIZ_TIME_LIMIT;
+let quizProgressRatio = 0;
 let quizIsExpired = false;
 let quizAnsweredCurrent = false;
 let currentQuizOptions = [];
@@ -385,6 +389,10 @@ function clearQuizTimer() {
     window.clearInterval(quizTimerId);
     quizTimerId = null;
   }
+  if (quizRafId !== null) {
+    window.cancelAnimationFrame(quizRafId);
+    quizRafId = null;
+  }
 }
 
 async function loadQuizPrefs() {
@@ -531,7 +539,7 @@ function renderQuizCushion() {
   const scoped = getTagFilteredItems();
   const dueCount = scoped.filter((item) => isCardDue(item)).length;
   const targetCount = studyModeSelect.value === "srs" ? dueCount : scoped.length;
-  progressText.textContent = "4択クイズ準備画面";
+  progressText.textContent = "準備中";
   dueSummaryText.textContent = `対象内: 要復習 ${dueCount}件 / 全 ${scoped.length}件`;
 
   const box = document.createElement("div");
@@ -585,11 +593,16 @@ function renderQuizCushion() {
   cardStage.appendChild(box);
 }
 
-function startQuizCountdown(timerValue) {
+function startQuizCountdown(timerValue, elapsedFillEl) {
   clearQuizTimer();
   quizIsExpired = false;
   quizRemainingSec = quizTimeLimitSec;
-  quizDeadlineMs = Date.now() + quizTimeLimitSec * 1000;
+  quizDurationMs = Math.max(1000, quizTimeLimitSec * 1000);
+  quizStartedAtMs = Date.now();
+  quizDeadlineMs = quizStartedAtMs + quizDurationMs;
+  quizProgressRatio = 0;
+
+  if (elapsedFillEl) elapsedFillEl.style.width = "0%";
 
   const renderTime = () => {
     if (quizAnsweredCurrent) return;
@@ -597,19 +610,40 @@ function startQuizCountdown(timerValue) {
     timerValue.classList.remove("urgent", "expired");
     if (quizRemainingSec === 0) {
       quizIsExpired = true;
-      timerValue.textContent = "⏰ 時間切れ（回答できます）";
+      timerValue.textContent = "⏰ 時間切れ";
       timerValue.classList.add("expired");
-      clearQuizTimer();
+      if (quizTimerId !== null) {
+        window.clearInterval(quizTimerId);
+        quizTimerId = null;
+      }
       return;
     }
     timerValue.textContent = `⏱ 残り ${quizRemainingSec} 秒`;
     if (quizRemainingSec <= 3) timerValue.classList.add("urgent");
   };
 
+  const stepElapsedBar = () => {
+    if (quizAnsweredCurrent) {
+      quizRafId = null;
+      return;
+    }
+    const ratio = Math.min(1, Math.max(0, (Date.now() - quizStartedAtMs) / quizDurationMs));
+    quizProgressRatio = ratio;
+    if (elapsedFillEl) {
+      elapsedFillEl.style.width = `${(ratio * 100).toFixed(2)}%`;
+    }
+    if (ratio < 1) {
+      quizRafId = window.requestAnimationFrame(stepElapsedBar);
+    } else {
+      quizRafId = null;
+    }
+  };
+
   renderTime();
   if (quizRemainingSec > 0) {
     quizTimerId = window.setInterval(renderTime, 200);
   }
+  quizRafId = window.requestAnimationFrame(stepElapsedBar);
 }
 
 async function handleSelectQuizOption(selectedIndex) {
@@ -624,6 +658,9 @@ async function handleSelectQuizOption(selectedIndex) {
   const isWithinTimeLimit = !quizIsExpired && Date.now() <= quizDeadlineMs;
   quizIsExpired = !isWithinTimeLimit;
   if (quizIsExpired) quizRemainingSec = 0;
+  quizProgressRatio = isWithinTimeLimit
+    ? Math.min(1, Math.max(0, (Date.now() - quizStartedAtMs) / quizDurationMs))
+    : 1;
   await incrementTodayLearnedCount();
 
   let result = null;
@@ -746,9 +783,14 @@ function renderQuizQuestionCard() {
   card.className = "flashcard";
   const timerBar = document.createElement("div");
   timerBar.className = "quiz-timer-bar";
+  const elapsedTrack = document.createElement("div");
+  elapsedTrack.className = "quiz-elapsed-track";
+  const elapsedFill = document.createElement("div");
+  elapsedFill.className = "quiz-elapsed-fill";
+  elapsedTrack.appendChild(elapsedFill);
   const timerValue = document.createElement("span");
   timerValue.className = "quiz-timer-value";
-  timerBar.appendChild(timerValue);
+  timerBar.append(elapsedTrack, timerValue);
   card.appendChild(timerBar);
 
   const questionSection = document.createElement("div");
@@ -800,16 +842,16 @@ function renderQuizQuestionCard() {
     status.className = "quiz-feedback-status";
     if (currentQuizOutcome.hallOfFameMoved) {
       status.style.color = "#facc15";
-      status.textContent = `🏆 正解（簡単3回達成）！「${englishText}」が殿堂入りしました！`;
+      status.textContent = `🏆 正解！「${englishText}」が殿堂入りしました！`;
     } else if (!currentQuizOutcome.isCorrect) {
       status.style.color = "#f87171";
-      status.textContent = "❌ 不正解（「もう一度」扱い・連続簡単リセット・再出題されます）";
+      status.textContent = "❌ 不正解…もう一度出題されます";
     } else if (currentQuizOutcome.isWithinTimeLimit) {
       status.style.color = "#4ade80";
-      status.textContent = `⭕ 制限時間内に正解！（連続「簡単」 ${currentQuizOutcome.quizEasyStreak}/3回）`;
+      status.textContent = `⭕ 制限時間内に正解！（${currentQuizOutcome.quizEasyStreak}/3回）`;
     } else {
       status.style.color = "#38bdf8";
-      status.textContent = "⭕ 時間切れ後ですが正解！（「普通」扱い・連続簡単リセット）";
+      status.textContent = "⭕ 時間切れ後ですが正解！";
     }
     feedback.appendChild(status);
 
@@ -854,11 +896,12 @@ function renderQuizQuestionCard() {
 
   cardStage.appendChild(card);
   if (currentQuizOutcome) {
+    elapsedFill.style.width = `${(quizProgressRatio * 100).toFixed(2)}%`;
     timerValue.textContent = quizIsExpired
       ? "時間切れ（回答済）"
       : `残り ${quizRemainingSec}秒（回答済）`;
   } else {
-    startQuizCountdown(timerValue);
+    startQuizCountdown(timerValue, elapsedFill);
     if (isEnToJa && autoSpeakEnCheckbox.checked) speakText(englishText, "en-US");
     else if (!isEnToJa && autoSpeakJaCheckbox.checked) speakText(japaneseText, "ja-JP");
   }
@@ -927,7 +970,7 @@ function renderCurrentCard() {
       const switchBtn = document.createElement("button");
       switchBtn.type = "button";
       switchBtn.className = "btn-primary";
-      switchBtn.textContent = "手動復習（すべて練習）に切り替える";
+      switchBtn.textContent = "手動復習に切り替える";
       switchBtn.addEventListener("click", () => {
         studyModeSelect.value = "manual";
         rebuildSession();
