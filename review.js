@@ -117,7 +117,7 @@ function renderDailyGoalBox() {
   }
   if (todayGoalStatusText) {
     const achievedMark = todayLearnedCount >= dailyGoalTarget ? " 🎉 達成！" : "";
-    todayGoalStatusText.textContent = `/ 目標 ${dailyGoalTarget} 語${achievedMark}`;
+    todayGoalStatusText.textContent = `/ ${dailyGoalTarget} 語${achievedMark}`;
   }
   if (dailyGoalInput && document.activeElement !== dailyGoalInput) {
     dailyGoalInput.value = String(dailyGoalTarget);
@@ -558,8 +558,8 @@ function renderQuizCushion() {
   title.textContent = "💡4択クイズモード";
   const description = document.createElement("p");
   description.textContent =
-    `制限時間内の正解は「簡単（3日後）」、時間切れ後の正解は「普通（1日後）」、不正解は「もう一度（約10分後）」になります。 ` +
-    `制限時間内の正解を3回連続で達成すると殿堂入りします。今回の出題対象: ${targetCount}件`;
+    `制限時間内の正解は「3日後」、時間切れ後の正解は「1日後」、不正解は「約10分後」に再出現します。 ` +
+    `制限時間内正解を3回連続で殿堂入りします。`;
   const setting = document.createElement("div");
   setting.className = "quiz-time-setting";
   const label = document.createElement("label");
@@ -898,7 +898,7 @@ function renderQuizQuestionCard() {
     const nextButton = document.createElement("button");
     nextButton.type = "button";
     nextButton.className = "quiz-next-btn";
-    nextButton.textContent = "次の問題へ（Enter / Space）";
+    nextButton.textContent = "次の問題へ";
     nextButton.addEventListener("click", advanceQuizNext);
     feedback.appendChild(nextButton);
     card.appendChild(feedback);
