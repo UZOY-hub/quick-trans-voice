@@ -4,13 +4,13 @@ const REVIEW_DAILY_LEARNED_KEY = "qtvReviewDailyLearned";
 const REVIEW_DAILY_GOAL_KEY = "qtvReviewDailyGoal";
 const REVIEW_FORMAT_KEY = "qtvReviewFormat";
 const QUIZ_TIME_LIMIT_KEY = "qtvQuizTimeLimitSec";
-const QUIZ_DAILY_ANSWERED_KEY = "qtvQuizDailyAnswered";
 const DEFAULT_DAILY_GOAL = 15;
 const DEFAULT_QUIZ_TIME_LIMIT = 10;
 
 const studyModeSelect = document.getElementById("studyModeSelect");
 const tagFilterSelect = document.getElementById("tagFilterSelect");
-const reviewFormatSelect = document.getElementById("reviewFormatSelect");
+const modeFlashcardBtn = document.getElementById("modeFlashcardBtn");
+const modeQuizBtn = document.getElementById("modeQuizBtn");
 const directionSelect = document.getElementById("directionSelect");
 const autoSpeakEnCheckbox = document.getElementById("autoSpeakEnCheckbox");
 const autoSpeakJaCheckbox = document.getElementById("autoSpeakJaCheckbox");
@@ -20,7 +20,6 @@ const dueSummaryText = document.getElementById("dueSummaryText");
 const cardStage = document.getElementById("cardStage");
 const backToListBtn = document.getElementById("backToListBtn");
 const todayLearnedCountText = document.getElementById("todayLearnedCountText");
-const todayQuizCountText = document.getElementById("todayQuizCountText");
 const todayGoalStatusText = document.getElementById("todayGoalStatusText");
 const dailyGoalInput = document.getElementById("dailyGoalInput");
 const dailyGoalProgress = document.getElementById("dailyGoalProgress");
@@ -55,9 +54,6 @@ let currentQuizOptions = [];
 let currentQuizCorrectIndex = -1;
 let currentQuizSelectedIndex = -1;
 let currentQuizOutcome = null;
-let todayQuizCount = 0;
-let todayQuizDateKey = "";
-let quizResetTimer = null;
 let allKnownItemsForQuiz = [];
 
 const FALLBACK_QUIZ_PAIRS = [
@@ -391,84 +387,23 @@ function clearQuizTimer() {
   }
 }
 
-function renderTodayQuizCount() {
-  if (todayQuizCountText) {
-    todayQuizCountText.textContent = String(todayQuizCount);
-  }
-}
-
-async function persistTodayQuizCount() {
+async function loadQuizPrefs() {
   if (!hasReviewLocalStorage()) return;
-  try {
-    await setReviewStorage({
-      [QUIZ_DAILY_ANSWERED_KEY]: { date: todayQuizDateKey, count: todayQuizCount }
-    });
-  } catch (error) {
-    console.error("Failed to save today's quiz count.", error);
-  }
-}
-
-function scheduleQuizDailyReset() {
-  if (quizResetTimer !== null) {
-    window.clearTimeout(quizResetTimer);
-  }
-  const now = new Date();
-  const nextLocalDay = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  quizResetTimer = window.setTimeout(async () => {
-    const currentDateKey = getLocalDateKey();
-    if (todayQuizDateKey !== currentDateKey) {
-      todayQuizDateKey = currentDateKey;
-      todayQuizCount = 0;
-      renderTodayQuizCount();
-      await persistTodayQuizCount();
-    }
-    scheduleQuizDailyReset();
-  }, Math.max(0, nextLocalDay.getTime() - now.getTime()));
-}
-
-async function loadQuizPrefsAndDailyCount() {
-  const todayKey = getLocalDateKey();
-  todayQuizDateKey = todayKey;
-  if (!hasReviewLocalStorage()) {
-    renderTodayQuizCount();
-    return;
-  }
-
   try {
     const prefs = await getReviewStorage({
       [REVIEW_FORMAT_KEY]: "flashcard",
-      [QUIZ_TIME_LIMIT_KEY]: DEFAULT_QUIZ_TIME_LIMIT,
-      [QUIZ_DAILY_ANSWERED_KEY]: { date: todayKey, count: 0 }
+      [QUIZ_TIME_LIMIT_KEY]: DEFAULT_QUIZ_TIME_LIMIT
     });
     reviewFormat = prefs[REVIEW_FORMAT_KEY] === "quiz" ? "quiz" : "flashcard";
-    if (reviewFormatSelect) reviewFormatSelect.value = reviewFormat;
 
     const rawTimeLimit = Number(prefs[QUIZ_TIME_LIMIT_KEY]);
     quizTimeLimitSec =
       Number.isFinite(rawTimeLimit) && rawTimeLimit >= 3
         ? Math.min(120, Math.round(rawTimeLimit))
         : DEFAULT_QUIZ_TIME_LIMIT;
-
-    const savedCount = prefs[QUIZ_DAILY_ANSWERED_KEY];
-    if (
-      savedCount &&
-      savedCount.date === todayKey &&
-      typeof savedCount.count === "number" &&
-      Number.isFinite(savedCount.count) &&
-      savedCount.count >= 0
-    ) {
-      todayQuizCount = Math.floor(savedCount.count);
-    } else {
-      todayQuizCount = 0;
-      await setReviewStorage({
-        [QUIZ_DAILY_ANSWERED_KEY]: { date: todayKey, count: 0 }
-      });
-    }
   } catch (error) {
     console.error("Failed to load quiz settings.", error);
   }
-  renderTodayQuizCount();
-  scheduleQuizDailyReset();
 }
 
 async function saveQuizPreference(values) {
@@ -480,15 +415,31 @@ async function saveQuizPreference(values) {
   }
 }
 
-async function incrementTodayQuizCount() {
-  const todayKey = getLocalDateKey();
-  if (todayQuizDateKey !== todayKey) {
-    todayQuizDateKey = todayKey;
-    todayQuizCount = 0;
+function syncReviewFormatButtons() {
+  const isQuiz = reviewFormat === "quiz";
+  if (modeFlashcardBtn) {
+    modeFlashcardBtn.classList.toggle("is-inactive", isQuiz);
+    modeFlashcardBtn.setAttribute("aria-pressed", String(!isQuiz));
   }
-  todayQuizCount += 1;
-  renderTodayQuizCount();
-  await persistTodayQuizCount();
+  if (modeQuizBtn) {
+    modeQuizBtn.classList.toggle("is-inactive", !isQuiz);
+    modeQuizBtn.setAttribute("aria-pressed", String(isQuiz));
+  }
+}
+
+async function setReviewFormatMode(nextFormat) {
+  reviewFormat = nextFormat === "quiz" ? "quiz" : "flashcard";
+  syncReviewFormatButtons();
+  await saveQuizPreference({ [REVIEW_FORMAT_KEY]: reviewFormat });
+
+  clearQuizTimer();
+  quizStarted = false;
+  quizAnsweredCurrent = false;
+  currentQuizOutcome = null;
+  if (reviewFormat === "quiz") {
+    await refreshAllKnownItemsForQuiz();
+  }
+  rebuildSession();
 }
 
 async function refreshAllKnownItemsForQuiz() {
@@ -586,7 +537,7 @@ function renderQuizCushion() {
   const box = document.createElement("div");
   box.className = "quiz-cushion-box";
   const title = document.createElement("h2");
-  title.textContent = "4択クイズモード";
+  title.textContent = "💡4択クイズモード";
   const description = document.createElement("p");
   description.textContent =
     `制限時間内の正解は「簡単（3日後）」、時間切れ後の正解は「普通（1日後）」、不正解は「もう一度（約10分後）」になります。 ` +
@@ -673,7 +624,7 @@ async function handleSelectQuizOption(selectedIndex) {
   const isWithinTimeLimit = !quizIsExpired && Date.now() <= quizDeadlineMs;
   quizIsExpired = !isWithinTimeLimit;
   if (quizIsExpired) quizRemainingSec = 0;
-  await incrementTodayQuizCount();
+  await incrementTodayLearnedCount();
 
   let result = null;
   let updateFailed = false;
@@ -795,13 +746,9 @@ function renderQuizQuestionCard() {
   card.className = "flashcard";
   const timerBar = document.createElement("div");
   timerBar.className = "quiz-timer-bar";
-  const streak = item.srs && typeof item.srs.quizEasyStreak === "number" ? item.srs.quizEasyStreak : 0;
-  const streakText = document.createElement("span");
-  streakText.textContent = `連続「簡単」: ${streak} / 3回`;
-  streakText.style.color = "#fde68a";
   const timerValue = document.createElement("span");
   timerValue.className = "quiz-timer-value";
-  timerBar.append(streakText, timerValue);
+  timerBar.appendChild(timerValue);
   card.appendChild(timerBar);
 
   const questionSection = document.createElement("div");
@@ -813,7 +760,7 @@ function renderQuizQuestionCard() {
   const questionSpeakButton = document.createElement("button");
   questionSpeakButton.type = "button";
   questionSpeakButton.className = "btn-primary speak-mini-btn";
-  questionSpeakButton.textContent = isEnToJa ? "🔊 英語を再生" : "🔊 日本語を再生";
+  questionSpeakButton.textContent = isEnToJa ? "🔊 発音（EN）" : "🔊 発音（JA）";
   questionSpeakButton.addEventListener("click", () => speakText(questionText, questionLang));
   questionLabel.append(questionTitle, questionSpeakButton);
   const question = document.createElement("div");
@@ -875,7 +822,7 @@ function renderQuizQuestionCard() {
     const answerSpeakButton = document.createElement("button");
     answerSpeakButton.type = "button";
     answerSpeakButton.className = "btn-accent speak-mini-btn";
-    answerSpeakButton.textContent = isEnToJa ? "🔊 日本語を再生" : "🔊 英語を再生";
+    answerSpeakButton.textContent = isEnToJa ?  "🔊 発音（JA）" : "🔊 発音（EN）";
     answerSpeakButton.addEventListener("click", () =>
       speakText(isEnToJa ? japaneseText : englishText, answerLang)
     );
@@ -1097,7 +1044,7 @@ function renderCurrentCard() {
     const backSpeakBtn = document.createElement("button");
     backSpeakBtn.type = "button";
     backSpeakBtn.className = "btn-accent speak-mini-btn";
-    backSpeakBtn.textContent = isEnToJa ? "🔊 発音（EN）" : "🔊 発音（JA）";
+    backSpeakBtn.textContent = isEnToJa ? "🔊 発音（JA）" : "🔊 発音（EN）";
     backSpeakBtn.addEventListener("click", () => speakText(backText, backLang));
     backLabelRow.appendChild(backTitle);
     backLabelRow.appendChild(backSpeakBtn);
@@ -1239,15 +1186,12 @@ async function handleRateCard(rating) {
 
 studyModeSelect.addEventListener("change", rebuildSession);
 tagFilterSelect.addEventListener("change", rebuildSession);
-reviewFormatSelect.addEventListener("change", async () => {
-  reviewFormat = reviewFormatSelect.value === "quiz" ? "quiz" : "flashcard";
-  quizStarted = false;
-  quizAnsweredCurrent = false;
-  currentQuizOutcome = null;
-  clearQuizTimer();
-  await saveQuizPreference({ [REVIEW_FORMAT_KEY]: reviewFormat });
-  rebuildSession();
-});
+if (modeFlashcardBtn) {
+  modeFlashcardBtn.addEventListener("click", () => setReviewFormatMode("flashcard"));
+}
+if (modeQuizBtn) {
+  modeQuizBtn.addEventListener("click", () => setReviewFormatMode("quiz"));
+}
 directionSelect.addEventListener("change", () => {
   isAnswerRevealed = false;
   if (reviewFormat === "quiz") renderQuizQuestionCard();
@@ -1327,7 +1271,8 @@ async function initReviewPage() {
   autoSpeakJaCheckbox.checked = autoSpeakPrefs.ja;
 
   [allItems, customTags] = await Promise.all([getFavorites(), getCustomTags()]);
-  await Promise.all([loadQuizPrefsAndDailyCount(), refreshAllKnownItemsForQuiz()]);
+  await Promise.all([loadQuizPrefs(), refreshAllKnownItemsForQuiz()]);
+  syncReviewFormatButtons();
 
   const params = new URLSearchParams(window.location.search);
   const initialTag = params.get("tag") || "__ALL__";

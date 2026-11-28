@@ -31,6 +31,32 @@
       font-size: 20px;
       margin: 0;
     }
+    .mode-switch-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .mode-switch-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 2px solid #1e1f24;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.15s ease, background-color 0.15s ease;
+    }
+    .mode-switch-btn.is-inactive {
+      background: #1e293b;
+      border-color: #334155;
+      color: #94a3b8;
+      opacity: 0.55;
+    }
+    .mode-switch-btn.is-inactive:hover {
+      opacity: 0.8;
+    }
     button {
       padding: 8px 14px;
       border: none;
@@ -40,7 +66,7 @@
       cursor: pointer;
     }
     .btn-sub {
-      background: #334155;
+      background: #16a34a;
       color: #f8fafc;
     }
     .btn-primary {
@@ -55,8 +81,8 @@
       background: linear-gradient(135deg, rgba(251, 146, 60, 0.16), rgba(245, 158, 11, 0.10));
       border: 0px solid #f59e0b;
       border-radius: 12px;
-      padding: 12px 16px;
-      margin-bottom: 30px;
+      padding: 10px 16px 16px;
+      margin-bottom: 25px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -111,33 +137,11 @@
       background: linear-gradient(90deg, #f97316, #facc15);
       transition: width 0.25s ease;
     }
-    .quiz-goal-box {
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(59, 130, 246, 0.12));
-      border: 1px solid #38bdf8;
-      border-radius: 12px;
-      padding: 12px 16px;
-      margin: -18px 0 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-    .quiz-goal-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: #7dd3fc;
-    }
-    .quiz-goal-count {
-      font-size: 20px;
-      font-weight: 700;
-      color: #f0f9ff;
-    }
     .quiz-cushion-box {
       background: #1e293b;
       border: 1px solid #334155;
       border-radius: 14px;
-      padding: 28px 24px;
+      padding: 45px 24px;
       text-align: center;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
     }
@@ -159,7 +163,6 @@
       padding: 10px 14px;
       border-radius: 10px;
       background: #0f172a;
-      border: 1px solid #475569;
       margin-bottom: 20px;
       font-size: 14px;
     }
@@ -265,7 +268,6 @@
     }
     .controls-panel {
       background: #1e293b;
-      border: 0px solid #334155;
       border-radius: 12px;
       padding: 16px 18px;
       margin-bottom: 16px;
@@ -472,8 +474,11 @@
 <body>
   <div class="container">
     <div class="top-bar">
-      <h1>🧠 復習モード</h1>
-      <button id="backToListBtn" class="btn-sub" type="button">★ お気に入り一覧へ戻る</button>
+      <div class="mode-switch-group" role="group" aria-label="復習モード切り替え">
+        <button id="modeFlashcardBtn" class="mode-switch-btn" type="button">🃏フラッシュカード</button>
+        <button id="modeQuizBtn" class="mode-switch-btn is-inactive" type="button">💡4択クイズ</button>
+      </div>
+      <button id="backToListBtn" class="btn-sub" type="button">★ お気に入りへ戻る</button>
     </div>
 
     <div
@@ -505,23 +510,7 @@
       </div>
     </div>
 
-    <div class="quiz-goal-box">
-      <div class="daily-goal-main">
-        <span class="quiz-goal-title">🔥 今日のクイズ回答数</span>
-        <span id="todayQuizCountText" class="quiz-goal-count">0</span>
-        <span style="font-size: 13px; color: #bae6fd;">問</span>
-      </div>
-    </div>
-
     <div class="controls-panel">
-      <div class="control-group">
-        <label for="reviewFormatSelect">復習形式</label>
-        <select id="reviewFormatSelect">
-          <option value="flashcard">フラッシュカード</option>
-          <option value="quiz">4択クイズ</option>
-        </select>
-      </div>
-
       <div class="control-group">
         <label for="studyModeSelect">モード</label>
         <select id="studyModeSelect">
