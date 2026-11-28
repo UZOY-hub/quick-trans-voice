@@ -4,6 +4,7 @@ const REVIEW_DAILY_LEARNED_KEY = "qtvReviewDailyLearned";
 const REVIEW_DAILY_GOAL_KEY = "qtvReviewDailyGoal";
 const REVIEW_FORMAT_KEY = "qtvReviewFormat";
 const QUIZ_TIME_LIMIT_KEY = "qtvQuizTimeLimitSec";
+const REVIEW_CONTROLS_COLLAPSED_KEY = "qtvReviewControlsCollapsed";
 const DEFAULT_DAILY_GOAL = 15;
 const DEFAULT_QUIZ_TIME_LIMIT = 10;
 
@@ -11,6 +12,8 @@ const studyModeSelect = document.getElementById("studyModeSelect");
 const tagFilterSelect = document.getElementById("tagFilterSelect");
 const modeFlashcardBtn = document.getElementById("modeFlashcardBtn");
 const modeQuizBtn = document.getElementById("modeQuizBtn");
+const controlsPanel = document.getElementById("controlsPanel");
+const toggleControlsBtn = document.getElementById("toggleControlsBtn");
 const directionSelect = document.getElementById("directionSelect");
 const autoSpeakEnCheckbox = document.getElementById("autoSpeakEnCheckbox");
 const autoSpeakJaCheckbox = document.getElementById("autoSpeakJaCheckbox");
@@ -44,6 +47,7 @@ let todayLearnedDateKey = "";
 let dailyGoalTarget = DEFAULT_DAILY_GOAL;
 let dailyResetTimer = null;
 let reviewFormat = "flashcard";
+let reviewControlsCollapsed = true;
 let quizTimeLimitSec = DEFAULT_QUIZ_TIME_LIMIT;
 let quizStarted = false;
 let quizTimerId = null;
@@ -393,6 +397,42 @@ function clearQuizTimer() {
   if (quizRafId !== null) {
     window.cancelAnimationFrame(quizRafId);
     quizRafId = null;
+  }
+}
+
+function syncReviewControlsVisibility() {
+  if (controlsPanel) {
+    controlsPanel.classList.toggle("is-collapsed", reviewControlsCollapsed);
+  }
+  if (toggleControlsBtn) {
+    toggleControlsBtn.textContent = reviewControlsCollapsed ? "⚙️ 設定" : "⚙️ 隠す";
+    toggleControlsBtn.setAttribute("aria-expanded", String(!reviewControlsCollapsed));
+  }
+}
+
+async function loadReviewControlsCollapsed() {
+  reviewControlsCollapsed = true;
+  if (hasReviewLocalStorage()) {
+    try {
+      const prefs = await getReviewStorage({ [REVIEW_CONTROLS_COLLAPSED_KEY]: true });
+      reviewControlsCollapsed = Boolean(prefs[REVIEW_CONTROLS_COLLAPSED_KEY]);
+    } catch (error) {
+      console.error("Failed to load controls panel state.", error);
+    }
+  }
+  syncReviewControlsVisibility();
+}
+
+async function toggleReviewControls() {
+  reviewControlsCollapsed = !reviewControlsCollapsed;
+  syncReviewControlsVisibility();
+  if (!hasReviewLocalStorage()) return;
+  try {
+    await setReviewStorage({
+      [REVIEW_CONTROLS_COLLAPSED_KEY]: reviewControlsCollapsed
+    });
+  } catch (error) {
+    console.error("Failed to save controls panel state.", error);
   }
 }
 
@@ -1239,6 +1279,9 @@ async function handleRateCard(rating) {
 
 studyModeSelect.addEventListener("change", rebuildSession);
 tagFilterSelect.addEventListener("change", rebuildSession);
+if (toggleControlsBtn) {
+  toggleControlsBtn.addEventListener("click", toggleReviewControls);
+}
 if (modeFlashcardBtn) {
   modeFlashcardBtn.addEventListener("click", () => setReviewFormatMode("flashcard"));
 }
@@ -1318,7 +1361,8 @@ async function initReviewPage() {
 
   const [autoSpeakPrefs] = await Promise.all([
     loadAutoSpeakPrefs(),
-    loadVoiceSettings()
+    loadVoiceSettings(),
+    loadReviewControlsCollapsed()
   ]);
   autoSpeakEnCheckbox.checked = autoSpeakPrefs.en;
   autoSpeakJaCheckbox.checked = autoSpeakPrefs.ja;

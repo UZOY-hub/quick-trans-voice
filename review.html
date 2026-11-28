@@ -293,6 +293,18 @@
       gap: 5px 20px;
       align-items: center;
     }
+    .controls-panel.is-collapsed {
+      display: none;
+    }
+    .controls-header {
+      margin-bottom: -10px;
+    }
+    .controls-toggle-btn {
+      background: #1e293b;
+      color: #cbd5e1;
+      font-size: 16px;
+      width: 100%;
+    }
     .control-group {
       display: flex;
       align-items: center;
@@ -310,7 +322,7 @@
       border: 0px solid #475569;
       background: #0f172a;
       color: #f8fafc;
-      font-size: 13px;
+      font-size: 16px;
     }
     .auto-speak-group {
       display: flex;
@@ -325,7 +337,7 @@
       gap: 8px;
       cursor: pointer;
       color: #e2e8f0;
-      font-size: 12px;
+      font-size: 14px;
       font-weight: 500;
     }
     .checkbox-label input[type="checkbox"] {
@@ -340,7 +352,7 @@
       justify-content: space-between;
       font-size: 13px;
       color: #94a3b8;
-      margin-bottom: 12px;
+      margin: 18px 12px 12px;
     }
     .flashcard {
       background: #1e293b;
@@ -525,7 +537,17 @@
       </div>
     </div>
 
-    <div class="controls-panel">
+    <div class="controls-header">
+      <button
+        id="toggleControlsBtn"
+        class="controls-toggle-btn"
+        type="button"
+        aria-controls="controlsPanel"
+        aria-expanded="false"
+      >⚙️ 設定を表示</button>
+    </div>
+
+    <div id="controlsPanel" class="controls-panel is-collapsed">
       <div class="control-group">
         <label for="studyModeSelect">モード</label>
         <select id="studyModeSelect">
