@@ -111,6 +111,158 @@
       background: linear-gradient(90deg, #f97316, #facc15);
       transition: width 0.25s ease;
     }
+    .quiz-goal-box {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(59, 130, 246, 0.12));
+      border: 1px solid #38bdf8;
+      border-radius: 12px;
+      padding: 12px 16px;
+      margin: -18px 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .quiz-goal-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #7dd3fc;
+    }
+    .quiz-goal-count {
+      font-size: 20px;
+      font-weight: 700;
+      color: #f0f9ff;
+    }
+    .quiz-cushion-box {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 28px 24px;
+      text-align: center;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    }
+    .quiz-cushion-box h2 {
+      margin: 0 0 10px;
+      font-size: 19px;
+      color: #f8fafc;
+    }
+    .quiz-cushion-box p {
+      margin: 0 0 18px;
+      font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.6;
+    }
+    .quiz-time-setting {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid #475569;
+      margin-bottom: 20px;
+      font-size: 14px;
+    }
+    .quiz-time-input {
+      width: 72px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #38bdf8;
+      background: #1e293b;
+      color: #f8fafc;
+      font-size: 15px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .quiz-timer-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid #334155;
+      margin-bottom: 14px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .quiz-timer-value.urgent { color: #fbbf24; }
+    .quiz-timer-value.expired { color: #f87171; }
+    .quiz-options-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .quiz-option-btn {
+      width: 100%;
+      text-align: left;
+      padding: 13px 16px;
+      border-radius: 10px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
+      font-size: 16px;
+      font-weight: 500;
+      line-height: 1.45;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .quiz-option-btn:hover:not(:disabled) {
+      border-color: #38bdf8;
+      background: #172554;
+    }
+    .quiz-option-key {
+      flex: 0 0 auto;
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #94a3b8;
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .quiz-option-btn.is-correct {
+      background: rgba(22, 163, 74, 0.24);
+      border-color: #22c55e;
+      color: #dcfce7;
+    }
+    .quiz-option-btn.is-wrong {
+      background: rgba(220, 38, 38, 0.24);
+      border-color: #ef4444;
+      color: #fee2e2;
+    }
+    .quiz-option-btn:disabled {
+      opacity: 1;
+      cursor: default;
+    }
+    .quiz-feedback-box {
+      margin-top: 16px;
+      padding: 14px;
+      border-radius: 10px;
+      background: #0f172a;
+      border: 1px solid #334155;
+    }
+    .quiz-feedback-status {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+    .quiz-next-btn {
+      margin-top: 14px;
+      width: 100%;
+      padding: 12px;
+      font-size: 15px;
+      background: #2563eb;
+      color: #ffffff;
+    }
     .controls-panel {
       background: #1e293b;
       border: 0px solid #334155;
@@ -320,7 +472,7 @@
 <body>
   <div class="container">
     <div class="top-bar">
-      <h1>🧠 フラッシュカード</h1>
+      <h1>🧠 復習モード</h1>
       <button id="backToListBtn" class="btn-sub" type="button">★ お気に入り一覧へ戻る</button>
     </div>
 
@@ -353,7 +505,23 @@
       </div>
     </div>
 
+    <div class="quiz-goal-box">
+      <div class="daily-goal-main">
+        <span class="quiz-goal-title">🔥 今日のクイズ回答数</span>
+        <span id="todayQuizCountText" class="quiz-goal-count">0</span>
+        <span style="font-size: 13px; color: #bae6fd;">問</span>
+      </div>
+    </div>
+
     <div class="controls-panel">
+      <div class="control-group">
+        <label for="reviewFormatSelect">復習形式</label>
+        <select id="reviewFormatSelect">
+          <option value="flashcard">フラッシュカード</option>
+          <option value="quiz">4択クイズ</option>
+        </select>
+      </div>
+
       <div class="control-group">
         <label for="studyModeSelect">モード</label>
         <select id="studyModeSelect">
@@ -400,7 +568,7 @@
     <div id="cardStage"></div>
 
     <div class="shortcut-hint">
-      ショートカット: [Space] 答えを表示 / [1] もう一度 / [2] 普通 / [3] 簡単 / [R] 表面を再再生
+      ショートカット: カード [Space] 答え表示 / [1]〜[3] 評価、クイズ [1]〜[4] 回答 / [Enter]・[Space] 次へ / [R] 再生
     </div>
   </div>
 

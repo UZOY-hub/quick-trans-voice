@@ -1272,6 +1272,67 @@ async function updateFavoriteSrs(itemId, rating) {
   };
 }
 
+/**
+ * 4択クイズ用SRS更新。
+ * 制限時間内の正解を3回連続で達成すると殿堂入りへ移動する。
+ */
+async function updateFavoriteQuizSrs(itemId, isCorrect, isWithinTimeLimit) {
+  const currentList = await getFavorites();
+  const target = currentList.find((item) => item.id === itemId);
+  if (!target) {
+    return { ok: false, item: null, hallOfFameMoved: false, rating: "again" };
+  }
+
+  const rating = isCorrect ? (isWithinTimeLimit ? "easy" : "good") : "again";
+  const nextSrs = computeNextSrsState(target.srs, rating);
+  const previousStreak =
+    target.srs && typeof target.srs.quizEasyStreak === "number"
+      ? target.srs.quizEasyStreak
+      : 0;
+  const quizEasyStreak = rating === "easy" ? previousStreak + 1 : 0;
+  nextSrs.quizEasyStreak = quizEasyStreak;
+  const nowIso = new Date().toISOString();
+
+  if (rating === "easy" && quizEasyStreak >= 3) {
+    const remainingList = currentList.filter((item) => item.id !== itemId);
+    const hallOfFameList = await getHallOfFameList();
+    const hallOfFameItem = {
+      ...target,
+      srs: nextSrs,
+      hallOfFameAt: nowIso,
+      updatedAt: nowIso
+    };
+    const favoritesSaved = await saveFavoritesList(remainingList);
+    const hallOfFameSaved = favoritesSaved
+      ? await saveHallOfFameList([hallOfFameItem, ...hallOfFameList])
+      : false;
+
+    return {
+      ok: favoritesSaved && hallOfFameSaved,
+      item: hallOfFameItem,
+      hallOfFameMoved: favoritesSaved && hallOfFameSaved,
+      rating,
+      quizEasyStreak
+    };
+  }
+
+  let updatedItem = null;
+  const nextList = currentList.map((item) => {
+    if (item.id !== itemId) return item;
+    updatedItem = { ...item, srs: nextSrs, updatedAt: nowIso };
+    return updatedItem;
+  });
+  const ok = await saveFavoritesList(nextList);
+
+  return {
+    ok,
+    item: updatedItem,
+    hallOfFameMoved: false,
+    rating,
+    quizEasyStreak
+  };
+}
+
 // favorites.html 上の「🧠 復習を始める」ボタン連携
 if (window.location.protocol === "chrome-extension:") {
   const openReviewFromListBtn = document.getElementById("openReviewFromListBtn");
