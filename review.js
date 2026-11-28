@@ -482,7 +482,7 @@ function renderCurrentCard() {
   const frontSpeakBtn = document.createElement("button");
   frontSpeakBtn.type = "button";
   frontSpeakBtn.className = "btn-primary speak-mini-btn";
-  frontSpeakBtn.textContent = isEnToJa ? "🔊 英語を再生" : "🔊 日本語を再生";
+  frontSpeakBtn.textContent = isEnToJa ? "🔊 発音（EN）" : "🔊 発音（JA）";
   frontSpeakBtn.addEventListener("click", () => speakText(frontText, frontLang));
   frontLabelRow.appendChild(frontTitle);
   frontLabelRow.appendChild(frontSpeakBtn);
@@ -514,7 +514,7 @@ function renderCurrentCard() {
     const backSpeakBtn = document.createElement("button");
     backSpeakBtn.type = "button";
     backSpeakBtn.className = "btn-accent speak-mini-btn";
-    backSpeakBtn.textContent = isEnToJa ? "🔊 日本語を再生" : "🔊 英語を再生";
+    backSpeakBtn.textContent = isEnToJa ? "🔊 発音（EN）" : "🔊 発音（JA）";
     backSpeakBtn.addEventListener("click", () => speakText(backText, backLang));
     backLabelRow.appendChild(backTitle);
     backLabelRow.appendChild(backSpeakBtn);

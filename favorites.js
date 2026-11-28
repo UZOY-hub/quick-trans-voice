@@ -10,6 +10,95 @@ function isFavoritesContextValid() {
   }
 }
 
+let favoriteCachedVoices = [];
+
+function loadFavoriteVoices() {
+  const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+  if (voices.length > 0) {
+    favoriteCachedVoices = voices;
+  }
+  return favoriteCachedVoices;
+}
+
+if (typeof window !== "undefined" && window.speechSynthesis) {
+  loadFavoriteVoices();
+  window.speechSynthesis.onvoiceschanged = loadFavoriteVoices;
+}
+
+function getFavoriteVoiceSettings() {
+  return new Promise((resolve, reject) => {
+    if (!isFavoritesContextValid()) {
+      reject(new Error("Favorites extension context is unavailable."));
+      return;
+    }
+    chrome.storage.local.get({ customVoiceEn: "", speechRate: 0.98 }, (prefs) => {
+      const lastError = chrome.runtime && chrome.runtime.lastError;
+      if (!isFavoritesContextValid() || lastError) {
+        reject(new Error(lastError ? lastError.message : "Favorites extension context is unavailable."));
+        return;
+      }
+
+      const rawRate = Number(prefs && prefs.speechRate);
+      const speechRate = Number.isFinite(rawRate)
+        ? Math.min(2.0, Math.max(0.5, rawRate))
+        : 0.98;
+      resolve({
+        customVoiceEn: String((prefs && prefs.customVoiceEn) || ""),
+        speechRate
+      });
+    });
+  });
+}
+
+function pickFavoriteEnglishVoice(customVoiceEn) {
+  const voices = loadFavoriteVoices();
+  if (customVoiceEn) {
+    const exact = voices.find((voice) => voice.name === customVoiceEn);
+    if (exact) return exact;
+  }
+
+  const englishVoices = voices.filter(
+    (voice) => voice.lang && voice.lang.toLowerCase().startsWith("en")
+  );
+  const scoredVoices = englishVoices
+    .map((voice) => {
+      const name = String(voice.name || "").toLowerCase();
+      const lang = String(voice.lang || "").toLowerCase();
+      let score = 0;
+      if (name.includes("google")) score += 50;
+      if (name.includes("natural") || name.includes("neural") || name.includes("online")) score += 40;
+      if (name.includes("enhanced") || name.includes("premium")) score += 30;
+      if (lang === "en-us") score += 15;
+      else if (lang.startsWith("en-")) score += 5;
+      if (name.includes("espeak") || name.includes("festival")) score -= 50;
+      return { voice, score };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  return scoredVoices[0] ? scoredVoices[0].voice : null;
+}
+
+async function speakFavoriteEnglish(enText) {
+  const cleanText = String(enText || "").trim();
+  if (!cleanText) return;
+  if (typeof window === "undefined" || !window.speechSynthesis) {
+    throw new Error("Speech synthesis is unavailable.");
+  }
+
+  window.speechSynthesis.cancel();
+  const { customVoiceEn, speechRate } = await getFavoriteVoiceSettings();
+  const utterance = new SpeechSynthesisUtterance(cleanText);
+  utterance.lang = "en-US";
+  utterance.rate = speechRate;
+
+  const selectedVoice = pickFavoriteEnglishVoice(customVoiceEn);
+  if (selectedVoice) {
+    utterance.voice = selectedVoice;
+  }
+
+  window.speechSynthesis.speak(utterance);
+}
+
 function createFavoriteId() {
   return `fav_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -692,9 +781,27 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       const wordRow = document.createElement("div");
       wordRow.className = "word-row";
 
+      const enSpeakRow = document.createElement("div");
+      enSpeakRow.className = "en-speak-row";
+
+      const speakBtn = document.createElement("button");
+      speakBtn.type = "button";
+      speakBtn.className = "speak-en-btn";
+      speakBtn.textContent = "🔊";
+      speakBtn.title = "英語を発音";
+      speakBtn.setAttribute("aria-label", `${enText} を英語で発音`);
+      speakBtn.addEventListener("click", () => {
+        speakFavoriteEnglish(enText).catch((error) => {
+          console.error("Failed to speak favorite English text.", error);
+          showToast("英語音声の再生に失敗しました。");
+        });
+      });
+
       const origEl = document.createElement("div");
       origEl.className = "orig";
       origEl.textContent = enText;
+      enSpeakRow.appendChild(speakBtn);
+      enSpeakRow.appendChild(origEl);
 
       const memoSideArea = document.createElement("div");
       memoSideArea.className = "memo-side-area";
@@ -713,7 +820,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       });
 
       memoSideArea.appendChild(memoToggleBtn);
-      wordRow.appendChild(origEl);
+      wordRow.appendChild(enSpeakRow);
       wordRow.appendChild(memoSideArea);
 
       const transEl = document.createElement("div");
@@ -1198,7 +1305,7 @@ async function updateListDailyCountBadge() {
     dailyBadge.type = "button";
     dailyBadge.title = "クリックで本日追加分のみ絞り込み";
     dailyBadge.style.cssText =
-      "margin-left:8px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#1e293b; border:1px solid #334155; color:#cbd5e1; cursor:pointer;";
+      "margin-left:8px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#1e293b; color:#cbd5e1; cursor:pointer;";
     dailyBadge.addEventListener("click", () => {
       filterTodayOnly = !filterTodayOnly;
       syncDailyBadgeStyle(dailyBadge, currentTodayCount);
@@ -1315,7 +1422,7 @@ async function renderHallOfFameSection() {
 
     const row = document.createElement("div");
     row.style.cssText =
-      "padding:10px 12px; border-radius:8px; background:#0f172a; border:1px solid #334155; margin-bottom:8px;";
+      "padding:10px 12px; border-radius:8px; background:#0f172a; /*border:1px solid #334155;*/ margin-bottom:8px;";
 
     const topLine = document.createElement("div");
     topLine.className = "hof-phrase-text";
