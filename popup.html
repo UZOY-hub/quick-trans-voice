@@ -20,6 +20,47 @@
     h1 {
       font-size: 15px;
     }
+    .voice-settings-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      background: transparent;
+      color: #f8fafc;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+
+    .voice-collapse-badge {
+      flex: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #e2e8f0;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .voice-settings-header:hover .voice-collapse-badge {
+      background: #334155;
+      color: #ffffff;
+    }
+    .voice-settings-body.is-collapsed {
+      display: none;
+    }
     h2 {
       font-size: 13px;
       margin: 0 0 8px;
@@ -248,33 +289,44 @@
 
   <hr />
 
-  <h1>発音ボイスの設定</h1>
+  <button
+    id="toggleVoiceSettingsBtn"
+    class="voice-settings-header"
+    type="button"
+    aria-controls="voiceSettingsBody"
+    aria-expanded="false"
+  >
+    <span>ボイス詳細設定</span>
+    <span id="voiceCollapseBadge" class="voice-collapse-badge" aria-hidden="true">＋</span>
+  </button>
 
-  <div class="toggle-row">
-    <label for="popupEnabledCheckbox">翻訳ポップアップを表示</label>
-    <input id="popupEnabledCheckbox" type="checkbox" checked />
-  </div>
+  <div id="voiceSettingsBody" class="voice-settings-body is-collapsed">
+    <div class="toggle-row">
+      <label for="popupEnabledCheckbox">翻訳ポップアップを表示</label>
+      <input id="popupEnabledCheckbox" type="checkbox" checked />
+    </div>
 
-  <div id="autoSpeakRow" class="toggle-row">
-    <label for="autoSpeakCheckbox">選択時の自動発音</label>
-    <input id="autoSpeakCheckbox" type="checkbox" checked />
-  </div>
+    <div id="autoSpeakRow" class="toggle-row">
+      <label for="autoSpeakCheckbox">選択時の自動発音</label>
+      <input id="autoSpeakCheckbox" type="checkbox" checked />
+    </div>
 
-  <label for="enVoiceSelect">英語（en-*）の音声</label>
-  <select id="enVoiceSelect"></select>
+    <label for="enVoiceSelect">英語（en-*）の音声</label>
+    <select id="enVoiceSelect"></select>
 
-  <label for="jaVoiceSelect">日本語（ja-*）の音声</label>
-  <select id="jaVoiceSelect"></select>
+    <label for="jaVoiceSelect">日本語（ja-*）の音声</label>
+    <select id="jaVoiceSelect"></select>
 
-  <div class="rate-row">
-    <label for="rateRange" style="margin-bottom:0;">発音スピード</label>
-    <span id="rateValue" class="rate-val">0.98x</span>
-  </div>
-  <input id="rateRange" type="range" min="0.5" max="1.5" step="0.02" value="0.98" />
+    <div class="rate-row">
+      <label for="rateRange" style="margin-bottom:0;">発音スピード</label>
+      <span id="rateValue" class="rate-val">0.98x</span>
+    </div>
+    <input id="rateRange" type="range" min="0.5" max="1.5" step="0.02" value="0.98" />
 
-  <div class="row">
-    <button id="testBtn" class="btn-secondary" type="button">🔊 テスト再生</button>
-    <button id="saveBtn" class="btn-primary" type="button">保存</button>
+    <div class="row">
+      <button id="testBtn" class="btn-secondary" type="button">🔊 テスト再生</button>
+      <button id="saveBtn" class="btn-primary" type="button">保存</button>
+    </div>
   </div>
   <div class="bottom-spacer" aria-hidden="true"></div>
 

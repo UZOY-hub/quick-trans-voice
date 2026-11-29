@@ -7,6 +7,9 @@ const rateRange = document.getElementById("rateRange");
 const rateValue = document.getElementById("rateValue");
 const saveBtn = document.getElementById("saveBtn");
 const testBtn = document.getElementById("testBtn");
+const voiceSettingsBody = document.getElementById("voiceSettingsBody");
+const toggleVoiceSettingsBtn = document.getElementById("toggleVoiceSettingsBtn");
+const voiceCollapseBadge = document.getElementById("voiceCollapseBadge");
 const manualTextInput = document.getElementById("manualTextInput");
 const manualActionBtns = document.getElementById("manualActionBtns");
 const manualTranslationBox = document.getElementById("manualTranslationBox");
@@ -19,8 +22,32 @@ const manualMemoFeedback = document.getElementById("manualMemoFeedback");
 const statusEl = document.getElementById("status");
 const openFavoritesBtn = document.getElementById("openFavoritesBtn");
 
+const VOICE_SETTINGS_COLLAPSED_KEY = "qtvVoiceSettingsCollapsed";
+let voiceSettingsCollapsed = true;
 let cachedVoices = [];
 let currentManualSavedItemId = null;
+
+function applyVoiceSettingsCollapsedState() {
+  if (voiceSettingsBody) {
+    voiceSettingsBody.classList.toggle("is-collapsed", voiceSettingsCollapsed);
+  }
+  if (voiceCollapseBadge) {
+    voiceCollapseBadge.textContent = voiceSettingsCollapsed ? "＋" : "−";
+  }
+  if (toggleVoiceSettingsBtn) {
+    toggleVoiceSettingsBtn.setAttribute("aria-expanded", String(!voiceSettingsCollapsed));
+  }
+}
+
+if (toggleVoiceSettingsBtn) {
+  toggleVoiceSettingsBtn.addEventListener("click", () => {
+    voiceSettingsCollapsed = !voiceSettingsCollapsed;
+    applyVoiceSettingsCollapsedState();
+    if (chrome && chrome.storage && chrome.storage.local) {
+      chrome.storage.local.set({ [VOICE_SETTINGS_COLLAPSED_KEY]: voiceSettingsCollapsed });
+    }
+  });
+}
 
 function openManualPostSaveMemo(itemId, existingMemo = "") {
   if (!itemId || !manualMemoEditorBox || !manualMemoTextarea) return;
@@ -359,8 +386,18 @@ function updateRateLabel() {
 
 function init() {
   chrome.storage.local.get(
-    { popupEnabled: true, customVoiceEn: "", customVoiceJa: "", speechRate: 0.98, autoSpeak: true },
+    {
+      popupEnabled: true,
+      customVoiceEn: "",
+      customVoiceJa: "",
+      speechRate: 0.98,
+      autoSpeak: true,
+      [VOICE_SETTINGS_COLLAPSED_KEY]: true
+    },
     (prefs) => {
+      voiceSettingsCollapsed = prefs[VOICE_SETTINGS_COLLAPSED_KEY] !== false;
+      applyVoiceSettingsCollapsedState();
+
       const popupEnabled = prefs.popupEnabled !== false;
       popupEnabledCheckbox.checked = popupEnabled;
       autoSpeakCheckbox.checked = prefs.autoSpeak !== false;
