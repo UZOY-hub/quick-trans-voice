@@ -317,6 +317,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   }
 
   let savedTargetId = null;
+  let currentTranslatedText = String(translatedText || "");
 
   const postSaveMemoBox = document.createElement("div");
   postSaveMemoBox.style.cssText = `
@@ -425,11 +426,11 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     });
   }
 
-  const favBtn = createButton("☆ 保存", "#16a34a", async () => {
+  const favBtn = createButton("⭐️ 保存", "#16a34a", async () => {
     if (typeof addFavoriteItem !== "function") return;
     const res = await addFavoriteItem({
       originalText,
-      translatedText,
+      translatedText: currentTranslatedText,
       sourceIsJa,
       pageUrl: window.location.href,
       pageTitle: document.title || "",
@@ -484,7 +485,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
         if (typeof addFavoriteItem !== "function") return;
         const res = await addFavoriteItem({
           originalText,
-          translatedText,
+          translatedText: currentTranslatedText,
           sourceIsJa,
           pageUrl: window.location.href,
           pageTitle: document.title || "",
@@ -537,13 +538,20 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     border-radius: 7px;
   `;
 
+  const resultSection = document.createElement("div");
+  resultSection.style.cssText = "margin: 8px 0 12px;";
+
+  const resultHeaderRow = document.createElement("div");
+  resultHeaderRow.style.cssText = "display:flex; align-items:flex-start; justify-content:space-between; gap:8px;";
+
   const resultDiv = document.createElement("div");
-  resultDiv.textContent = translatedText;
+  resultDiv.textContent = currentTranslatedText;
   resultDiv.style.cssText = `
+    flex: 1 1 auto;
+    min-width: 0;
     font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
     font-size: 18px;
     max-width: 100%;
-    margin: 8px 0 12px;
     line-height: 1.6;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
@@ -551,10 +559,90 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     font-weight: 500;
   `;
 
+  const editTransBtn = document.createElement("button");
+  editTransBtn.type = "button";
+  editTransBtn.textContent = "✏️ 編集";
+  editTransBtn.style.cssText = "background:#0f172a; color:#93c5fd; border:0px solid #334155; border-radius:6px; padding:4px 10px; font-size:12px; font-weight:600; cursor:pointer; line-height:1.3; white-space:nowrap; flex-shrink:0;";
+
+  const editTransBox = document.createElement("div");
+  editTransBox.style.cssText = "display:none; margin-top:8px; padding:8px 10px; border-radius:7px; background:#0f172a; border: 1px solid rgb(59, 130, 246);";
+
+  const editTransInput = document.createElement("input");
+  editTransInput.type = "text";
+  editTransInput.value = currentTranslatedText;
+  editTransInput.setAttribute("aria-label", "翻訳文を編集");
+  editTransInput.style.cssText = "width:100%; box-sizing:border-box; padding:6px 8px; border-radius:6px; border:0px solid #3b82f6; background:#1e293b; color:#f8fafc; font-family:'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif; font-size:14px; line-height:1.45; margin-bottom:6px;";
+
+  const editTransActionRow = document.createElement("div");
+  editTransActionRow.style.cssText = "display:flex; align-items:center; gap:6px;";
+
+  const applyEditTransBtn = document.createElement("button");
+  applyEditTransBtn.type = "button";
+  applyEditTransBtn.textContent = "保存";
+  applyEditTransBtn.style.cssText = "background:#3b82f6; color:#fff; border:none; border-radius:6px; padding:4px 11px; font-size:12px; font-weight:700; cursor:pointer;";
+
+  const cancelEditTransBtn = document.createElement("button");
+  cancelEditTransBtn.type = "button";
+  cancelEditTransBtn.textContent = "閉じる";
+  cancelEditTransBtn.style.cssText = "background:#334155; color:#e2e8f0; border:none; border-radius:6px; padding:4px 10px; font-size:12px; font-weight:600; cursor:pointer;";
+
+  function applyEditedTranslation() {
+    const nextVal = String(editTransInput.value || "").trim();
+    if (!nextVal) {
+      editTransInput.focus();
+      return;
+    }
+    currentTranslatedText = nextVal;
+    resultDiv.textContent = currentTranslatedText;
+    editTransBox.style.display = "none";
+  }
+
+  editTransBtn.addEventListener("click", () => {
+    if (editTransBox.style.display !== "none") {
+      editTransBox.style.display = "none";
+      return;
+    }
+    editTransInput.value = currentTranslatedText;
+    editTransBox.style.display = "block";
+    requestAnimationFrame(() => {
+      editTransInput.focus();
+      const len = editTransInput.value.length;
+      try {
+        editTransInput.setSelectionRange(len, len);
+      } catch (_) {}
+    });
+  });
+
+  editTransInput.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      applyEditedTranslation();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      editTransBox.style.display = "none";
+    }
+  });
+
+  applyEditTransBtn.addEventListener("click", applyEditedTranslation);
+  cancelEditTransBtn.addEventListener("click", () => {
+    editTransBox.style.display = "none";
+  });
+
+  editTransActionRow.appendChild(applyEditTransBtn);
+  editTransActionRow.appendChild(cancelEditTransBtn);
+  editTransBox.appendChild(editTransInput);
+  editTransBox.appendChild(editTransActionRow);
+
+  resultHeaderRow.appendChild(resultDiv);
+  resultHeaderRow.appendChild(editTransBtn);
+  resultSection.appendChild(resultHeaderRow);
+  resultSection.appendChild(editTransBox);
+
   popupEl.appendChild(header);
   popupEl.appendChild(dailyWarnEl);
   popupEl.appendChild(tagBarEl);
-  popupEl.appendChild(resultDiv);
+  popupEl.appendChild(resultSection);
   popupEl.appendChild(postSaveMemoBox);
   document.body.appendChild(popupEl);
 
