@@ -197,7 +197,7 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
   }
 
   if (typeof addFavoriteItem === "function" && translatedText) {
-    const favBtn = createActionButton("⭐️ 保存", "btn-secondary", async () => {
+    const favBtn = createActionButton("⭐️ 保存", "btn-fav-save", async () => {
       const res = await addFavoriteItem({
         originalText,
         translatedText,
