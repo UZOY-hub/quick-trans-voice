@@ -260,7 +260,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     z-index: 2147483647;
     background: #1e293b;
     color: #f8fafc;
-    padding: 13px 15px;
+    padding: 18px 17px;
     border-radius: 10px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     font-family: system-ui, -apple-system, sans-serif;
@@ -330,7 +330,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   `;
 
   const postSaveMemoLabel = document.createElement("div");
-  postSaveMemoLabel.textContent = "📝 メモ（Enterで確定/空欄は削除）";
+  postSaveMemoLabel.textContent = "📝 メモ";
   postSaveMemoLabel.style.cssText = `
     font-size: 11px;
     color: #fde68a;
@@ -437,7 +437,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
       tags: []
     });
     if (res.ok) {
-      favBtn.textContent = res.status === "updated" ? "★ 更新済" : "★ 保存済";
+      favBtn.textContent = res.status === "updated" ? "⭐️ 更新済" : "⭐️ 保存済";
       favBtn.style.background = "#15803d";
       showDailyLimitWarningIfNeeded(res);
       if (res.item && res.item.id) {
@@ -495,7 +495,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
           chipBtn.style.background = "#0284c7";
           chipBtn.style.color = "#ffffff";
           chipBtn.textContent = `✓ #${tagName}`;
-          favBtn.textContent = "★ 保存済";
+          favBtn.textContent = "⭐️ 保存済";
           favBtn.style.background = "#15803d";
           showDailyLimitWarningIfNeeded(res);
           if (res.item && res.item.id) {
