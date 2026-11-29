@@ -404,6 +404,36 @@ async function saveItemMemo(itemId, rawMemo) {
   return saveFavoritesList(nextList);
 }
 
+async function saveItemJapaneseText(itemId, rawJapaneseText) {
+  const trimmed = String(rawJapaneseText || "").trim();
+  if (!trimmed) {
+    return { ok: false, reason: "empty" };
+  }
+
+  const currentList = await getFavorites();
+  const nowIso = new Date().toISOString();
+  let found = false;
+
+  const nextList = currentList.map((item) => {
+    if (item.id !== itemId) return item;
+    found = true;
+    const isJa = resolveIsJapanese(item);
+    return {
+      ...item,
+      originalText: isJa ? trimmed : item.originalText,
+      translatedText: isJa ? item.translatedText : trimmed,
+      updatedAt: nowIso
+    };
+  });
+
+  if (!found) {
+    return { ok: false, reason: "not_found" };
+  }
+
+  const saved = await saveFavoritesList(nextList);
+  return { ok: saved, reason: saved ? "ok" : "save_failed" };
+}
+
 function formatDateJa(isoStr) {
   try {
     const d = new Date(isoStr);
@@ -584,6 +614,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   let customTags = [];
   let selectedTagFilter = "__ALL__"; // "__ALL__" | "__UNTAGGED__" | "<tagName>"
   const openMemoCardIds = new Set();
+  const editingJaCardIds = new Set();
   const selectedItemIds = new Set();
 
   function showToast(msg) {
@@ -823,9 +854,84 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       wordRow.appendChild(enSpeakRow);
       wordRow.appendChild(memoSideArea);
 
-      const transEl = document.createElement("div");
-      transEl.className = "trans";
-      transEl.textContent = jaText;
+      const isEditingJa = editingJaCardIds.has(item.id);
+      let transAreaEl;
+
+      if (isEditingJa) {
+        transAreaEl = document.createElement("div");
+        transAreaEl.className = "trans-edit-box";
+
+        const transInput = document.createElement("input");
+        transInput.type = "text";
+        transInput.className = "trans-edit-input";
+        transInput.value = jaText;
+        transInput.setAttribute("aria-label", "翻訳文を編集");
+
+        requestAnimationFrame(() => {
+          transInput.focus();
+          const len = transInput.value.length;
+          try {
+            transInput.setSelectionRange(len, len);
+          } catch (_) {}
+        });
+
+        async function commitJaEdit() {
+          const nextJa = transInput.value.trim();
+          if (!nextJa) {
+            showToast("翻訳文を入力してください。");
+            transInput.focus();
+            return;
+          }
+          const res = await saveItemJapaneseText(item.id, nextJa);
+          if (res && res.ok) {
+            editingJaCardIds.delete(item.id);
+            await refreshAndRender();
+            showToast("翻訳文を更新しました。");
+          } else {
+            showToast("翻訳文の更新に失敗しました。");
+          }
+        }
+
+        transInput.addEventListener("keydown", (event) => {
+          if (event.isComposing || event.keyCode === 229) return;
+          if (event.key === "Enter") {
+            event.preventDefault();
+            commitJaEdit();
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            editingJaCardIds.delete(item.id);
+            renderList();
+          }
+        });
+
+        const saveJaBtn = document.createElement("button");
+        saveJaBtn.type = "button";
+        saveJaBtn.className = "trans-save-btn";
+        saveJaBtn.textContent = "保存";
+        saveJaBtn.addEventListener("click", commitJaEdit);
+
+        transAreaEl.appendChild(transInput);
+        transAreaEl.appendChild(saveJaBtn);
+      } else {
+        transAreaEl = document.createElement("div");
+        transAreaEl.className = "trans-row";
+
+        const transEl = document.createElement("div");
+        transEl.className = "trans";
+        transEl.textContent = jaText;
+
+        const editJaBtn = document.createElement("button");
+        editJaBtn.type = "button";
+        editJaBtn.className = "trans-edit-btn";
+        editJaBtn.textContent = "✏️ 編集";
+        editJaBtn.addEventListener("click", () => {
+          editingJaCardIds.add(item.id);
+          renderList();
+        });
+
+        transAreaEl.appendChild(transEl);
+        transAreaEl.appendChild(editJaBtn);
+      }
 
       let memoDisplayEl = null;
       if (hasMemo) {
@@ -969,7 +1075,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
       card.appendChild(cardTopRow);
       card.appendChild(wordRow);
-      card.appendChild(transEl);
+      card.appendChild(transAreaEl);
       if (memoEditorEl) {
         card.appendChild(memoEditorEl);
       } else if (memoDisplayEl) {

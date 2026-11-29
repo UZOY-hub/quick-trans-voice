@@ -203,7 +203,7 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
         translatedText,
         sourceIsJa,
         pageUrl: "",
-        pageTitle: "手動入力・コピペ",
+        pageTitle: "手動入力",
         tags: []
       });
       if (res.ok) {
@@ -260,7 +260,7 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
             translatedText,
             sourceIsJa,
             pageUrl: "",
-            pageTitle: "手動入力・コピペ",
+            pageTitle: "手動入力",
             tags: [tagName]
           });
           if (res.ok) {
@@ -328,8 +328,8 @@ function runAutoTranslateAndSpeak(rawText) {
 
     if (translated) {
       manualTranslationLabel.textContent = sourceIsJa
-        ? "英翻訳文 (EN)"
-        : "日本語訳文 (JA)";
+        ? "英翻訳"
+        : "日本語訳";
       manualTranslationText.textContent = translated;
       manualTranslationBox.style.display = "block";
       manualTranslationBox.scrollTop = 0;
