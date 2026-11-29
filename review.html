@@ -286,7 +286,7 @@
     .controls-panel {
       background: #1e293b;
       border-radius: 12px;
-      padding: 16px 18px;
+      padding: 23px 27px;
       margin-bottom: 16px;
       display: flex;
       flex-wrap: wrap;
@@ -297,13 +297,29 @@
       display: none;
     }
     .controls-header {
-      margin-bottom: -17px;
+      display: flex;
+      align-items: center;
+      margin-bottom: 5px;
     }
     .controls-toggle-btn {
-      background: #1e293b;
+      background: none;
       color: #cbd5e1;
       font-size: 16px;
-      width: 100%;
+    }
+    .review-controls-collapse-badge {
+      flex: 0 0 auto;
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #e2e8f0;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .control-group {
       display: flex;
@@ -544,7 +560,12 @@
         type="button"
         aria-controls="controlsPanel"
         aria-expanded="false"
-      >⚙️ 設定を表示</button>
+      >⚙️ 設定</button>
+      <span
+        id="reviewControlsCollapseBadge"
+        class="review-controls-collapse-badge"
+        aria-hidden="true"
+      >＋</span>
     </div>
 
     <div id="controlsPanel" class="controls-panel is-collapsed">

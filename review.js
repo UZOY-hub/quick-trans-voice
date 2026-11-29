@@ -14,6 +14,7 @@ const modeFlashcardBtn = document.getElementById("modeFlashcardBtn");
 const modeQuizBtn = document.getElementById("modeQuizBtn");
 const controlsPanel = document.getElementById("controlsPanel");
 const toggleControlsBtn = document.getElementById("toggleControlsBtn");
+const reviewControlsCollapseBadge = document.getElementById("reviewControlsCollapseBadge");
 const directionSelect = document.getElementById("directionSelect");
 const autoSpeakEnCheckbox = document.getElementById("autoSpeakEnCheckbox");
 const autoSpeakJaCheckbox = document.getElementById("autoSpeakJaCheckbox");
@@ -414,8 +415,10 @@ function syncReviewControlsVisibility() {
     controlsPanel.classList.toggle("is-collapsed", reviewControlsCollapsed);
   }
   if (toggleControlsBtn) {
-    toggleControlsBtn.textContent = reviewControlsCollapsed ? "⚙️ 設定" : "⚙️ 隠す";
     toggleControlsBtn.setAttribute("aria-expanded", String(!reviewControlsCollapsed));
+  }
+  if (reviewControlsCollapseBadge) {
+    reviewControlsCollapseBadge.textContent = reviewControlsCollapsed ? "＋" : "−";
   }
 }
 
