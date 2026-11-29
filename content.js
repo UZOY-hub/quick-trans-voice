@@ -265,8 +265,9 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     font-family: system-ui, -apple-system, sans-serif;
     font-size: 14px;
+    box-sizing: border-box;
     width: max-content;
-    max-width: calc(100vw - 16px);
+    max-width: min(440px, calc(100vw - 24px));
     line-height: 1.5;
     border: 1px solid #334155;
   `;
@@ -277,10 +278,10 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   });
 
   const header = document.createElement("div");
-  header.style.cssText = "display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px;";
+  header.style.cssText = "display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:8px;";
 
   const btnGroup = document.createElement("div");
-  btnGroup.style.cssText = "display:flex; align-items:center; gap:6px; flex-wrap:nowrap;";
+  btnGroup.style.cssText = "display:flex; align-items:center; gap:6px; flex-wrap:wrap;";
 
   if (sourceIsJa) {
     // 日本語選択時：選択した日本語（ja-JP）と英語訳（en-US）の両方を選べる
@@ -541,7 +542,11 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   resultDiv.style.cssText = `
     font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
     font-size: 18px;
-    line-height: 1.55;
+    max-width: 100%;
+    margin: 8px 0 12px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
     word-break: break-word;
     font-weight: 500;
   `;
