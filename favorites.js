@@ -645,12 +645,12 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
     const selectedCount = selectedItemIds.size;
     if (selectedCountLabel) {
-      selectedCountLabel.textContent = `選択中: ${selectedCount}件`;
+      selectedCountLabel.textContent = `${selectedCount}件`;
     }
     if (deleteSelectedBtn) {
       deleteSelectedBtn.disabled = selectedCount === 0;
       deleteSelectedBtn.textContent =
-        selectedCount > 0 ? `選択したものを削除 (${selectedCount}件)` : "選択したものを削除";
+        selectedCount > 0 ? `選択削除 (${selectedCount}件)` : "選択削除";
     }
 
     const scopeItems = getSelectAllScopeItems();
@@ -724,7 +724,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     const filtered = getFilteredItems();
     const availableTags = getAllAvailableTags();
 
-    countLabel.textContent = `表示: ${filtered.length}件 / 全${allItems.length}件`;
+    countLabel.textContent = `表示 ${filtered.length}件 / 全${allItems.length}件`;
     listContainer.innerHTML = "";
 
     if (filtered.length === 0) {
@@ -1376,7 +1376,7 @@ async function updateListDailyCountBadge() {
     });
     countAnchor.insertAdjacentElement("afterend", dailyBadge);
   }
-  dailyBadge.textContent = `本日の新規追加: ${todayCount} / ${DAILY_ADD_LIMIT}件`;
+  dailyBadge.textContent = `本日の新規追加 ${todayCount} / ${DAILY_ADD_LIMIT}件`;
   syncDailyBadgeStyle(dailyBadge, todayCount);
 }
 

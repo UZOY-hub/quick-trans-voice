@@ -296,7 +296,7 @@ function saveAutoSpeakPref(key, value) {
   if (!chrome || !chrome.storage || !chrome.storage.local) return;
   try {
     chrome.storage.local.set({ [key]: Boolean(value) });
-  } catch (_) {}
+  } catch (_) { }
 }
 
 function pickVoice(targetLang) {
@@ -322,7 +322,7 @@ function speakText(text, lang) {
   if (!window.speechSynthesis || !text) return;
   try {
     window.speechSynthesis.cancel();
-  } catch (_) {}
+  } catch (_) { }
 
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = lang;
@@ -330,6 +330,15 @@ function speakText(text, lang) {
   const voice = pickVoice(lang);
   if (voice) utter.voice = voice;
   window.speechSynthesis.speak(utter);
+}
+
+function autoSpeakByLanguage(isEnglish, text) {
+  if (!text) return;
+  if (isEnglish && autoSpeakEnCheckbox && autoSpeakEnCheckbox.checked) {
+    speakText(text, "en-US");
+  } else if (!isEnglish && autoSpeakJaCheckbox && autoSpeakJaCheckbox.checked) {
+    speakText(text, "ja-JP");
+  }
 }
 
 function getCardTexts(item) {
@@ -590,7 +599,7 @@ function renderQuizCushion() {
   const dueCount = scoped.filter((item) => isCardDue(item)).length;
   const targetCount = studyModeSelect.value === "srs" ? dueCount : scoped.length;
   progressText.textContent = "準備中";
-  dueSummaryText.textContent = `対象内: 要復習 ${dueCount}件 / 全 ${scoped.length}件`;
+  dueSummaryText.textContent = `要復習 ${dueCount}件 / 全 ${scoped.length}件`;
 
   const box = document.createElement("div");
   box.className = "quiz-cushion-box";
@@ -599,7 +608,7 @@ function renderQuizCushion() {
   const description = document.createElement("p");
   description.textContent =
     `制限時間内の正解は「3日後」、時間切れ後の正解は「1日後」、不正解は「約10分後」に再出現します。 ` +
-    `制限時間内正解を3回連続で殿堂入りします。`;
+    ``;
   const setting = document.createElement("div");
   setting.className = "quiz-time-setting";
   const label = document.createElement("label");
@@ -772,7 +781,7 @@ function renderQuizQuestionCard() {
 
   const totalInSession = sessionQueue.length;
   if (totalInSession === 0) {
-    progressText.textContent = "出題カード: 0件";
+    progressText.textContent = "出題カード 0件";
     const empty = document.createElement("div");
     empty.className = "empty-box";
     const message = document.createElement("p");
@@ -794,7 +803,7 @@ function renderQuizQuestionCard() {
   }
 
   if (currentIndex >= totalInSession) {
-    progressText.textContent = `完了: ${completedCount} / ${totalInSession}件`;
+    progressText.textContent = `完了 ${completedCount} / ${totalInSession}件`;
     const doneBox = document.createElement("div");
     doneBox.className = "empty-box";
     const message = document.createElement("p");
@@ -827,7 +836,7 @@ function renderQuizQuestionCard() {
     currentQuizCorrectIndex = builtOptions.correctIndex;
   }
   progressText.textContent =
-    `出題中: ${currentIndex + 1} / ${totalInSession}件（正解完了: ${completedCount}件）`;
+    `出題中 ${currentIndex + 1} / ${totalInSession}件（正解 ${completedCount}件）`;
 
   const card = document.createElement("div");
   card.className = "flashcard";
@@ -914,7 +923,7 @@ function renderQuizQuestionCard() {
     const answerSpeakButton = document.createElement("button");
     answerSpeakButton.type = "button";
     answerSpeakButton.className = "btn-accent speak-mini-btn";
-    answerSpeakButton.textContent = isEnToJa ?  "🔊 発音（JA）" : "🔊 発音（EN）";
+    answerSpeakButton.textContent = isEnToJa ? "🔊 発音（JA）" : "🔊 発音（EN）";
     answerSpeakButton.addEventListener("click", () =>
       speakText(isEnToJa ? japaneseText : englishText, answerLang)
     );
@@ -950,10 +959,18 @@ function renderQuizQuestionCard() {
     timerValue.textContent = quizIsExpired
       ? "時間切れ（回答済）"
       : `残り ${quizRemainingSec}秒（回答済）`;
+    if (isEnToJa) {
+      autoSpeakByLanguage(false, japaneseText);
+    } else {
+      autoSpeakByLanguage(true, englishText);
+    }
   } else {
     startQuizCountdown(timerValue, elapsedFill);
-    if (isEnToJa && autoSpeakEnCheckbox.checked) speakText(englishText, "en-US");
-    else if (!isEnToJa && autoSpeakJaCheckbox.checked) speakText(japaneseText, "ja-JP");
+    if (isEnToJa) {
+      autoSpeakByLanguage(true, englishText);
+    } else {
+      autoSpeakByLanguage(false, japaneseText);
+    }
   }
 }
 
@@ -963,7 +980,7 @@ function rebuildSession() {
   const nowMs = Date.now();
   const dueItems = scoped.filter((item) => isCardDue(item, nowMs));
 
-  dueSummaryText.textContent = `対象内: 要復習 ${dueItems.length}件 / 全 ${scoped.length}件`;
+  dueSummaryText.textContent = `要復習 ${dueItems.length}件 / 全 ${scoped.length}件`;
 
   if (reviewFormat === "quiz") {
     if (!quizStarted) {
@@ -1001,14 +1018,14 @@ function renderCurrentCard() {
 
   const totalInSession = sessionQueue.length;
   if (totalInSession === 0) {
-    progressText.textContent = "出題カード: 0件";
+    progressText.textContent = "出題カード 0件";
 
     const empty = document.createElement("div");
     empty.className = "empty-box";
 
     const msg = document.createElement("p");
     if (allItems.length === 0) {
-      msg.textContent = "お気に入りがまだ登録されていません。翻訳ポップアップや手動入力からフレーズを保存してください。";
+      msg.textContent = "お気に入りがまだ登録されていません。";
     } else if (studyModeSelect.value === "srs") {
       msg.textContent = "この条件で今すぐ復習すべきカードはありません！\nスケジュールに関係なく練習したい場合は「手動復習」に切り替えてください。";
     } else {
@@ -1033,7 +1050,7 @@ function renderCurrentCard() {
   }
 
   if (currentIndex >= totalInSession) {
-    progressText.textContent = `完了: ${completedCount} / ${totalInSession}件`;
+    progressText.textContent = `完了${completedCount} / ${totalInSession}件`;
 
     const doneBox = document.createElement("div");
     doneBox.className = "empty-box";
@@ -1068,7 +1085,7 @@ function renderCurrentCard() {
   const backLang = isEnToJa ? "ja-JP" : "en-US";
   const backLabel = isEnToJa ? "裏面（JAPANESE）" : "裏面（ENGLISH）";
 
-  progressText.textContent = `進行中: ${currentIndex + 1} / ${totalInSession}件（完了: ${completedCount}件）`;
+  progressText.textContent = `進行中 ${currentIndex + 1} / ${totalInSession}件（完了${completedCount}件）`;
 
   const card = document.createElement("div");
   card.className = "flashcard";
@@ -1206,12 +1223,17 @@ function renderCurrentCard() {
   card.appendChild(actionsDiv);
   cardStage.appendChild(card);
 
-  // 表面表示時の自動再生（英→日なら英語自動再生ON時、日→英なら日本語自動再生ON時）
   if (!isAnswerRevealed) {
-    if (isEnToJa && autoSpeakEnCheckbox.checked) {
-      speakText(englishText, "en-US");
-    } else if (!isEnToJa && autoSpeakJaCheckbox.checked) {
-      speakText(japaneseText, "ja-JP");
+    if (isEnToJa) {
+      autoSpeakByLanguage(true, englishText);
+    } else {
+      autoSpeakByLanguage(false, japaneseText);
+    }
+  } else {
+    if (isEnToJa) {
+      autoSpeakByLanguage(false, japaneseText);
+    } else {
+      autoSpeakByLanguage(true, englishText);
     }
   }
 }
@@ -1382,7 +1404,7 @@ async function initReviewPage() {
   await loadDailyGoalAndLearned();
   if (todayAddedSummaryText && typeof getTodayAddedCount === "function") {
     const todayCount = await getTodayAddedCount();
-    todayAddedSummaryText.textContent = `本日の新規追加: ${todayCount} / ${DAILY_ADD_LIMIT}件`;
+    todayAddedSummaryText.textContent = `本日の新規追加 ${todayCount} / ${DAILY_ADD_LIMIT}件`;
     if (todayCount > DAILY_ADD_LIMIT) {
       todayAddedSummaryText.style.color = "#fcd34d";
     }
