@@ -990,6 +990,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     renderList();
   }
 
+  window.__qtvShowToast = showToast;
+  window.__qtvRefreshFavoritesList = refreshAndRender;
+
   async function handleCreateTag() {
     if (!newTagInput) return;
     const res = await createCustomTag(newTagInput.value);
@@ -1162,6 +1165,49 @@ function saveHallOfFameList(list) {
       resolve(false);
     }
   });
+}
+
+async function unmarkHallOfFameItem(itemId) {
+  if (!itemId) {
+    return { ok: false, item: null };
+  }
+
+  const [hofList, favList] = await Promise.all([
+    getHallOfFameList(),
+    getFavorites()
+  ]);
+
+  const target = hofList.find((item) => item.id === itemId);
+  if (!target) {
+    return { ok: false, item: null };
+  }
+
+  const nextHofList = hofList.filter((item) => item.id !== itemId);
+  const nowIso = new Date().toISOString();
+  const baseSrs = target.srs && typeof target.srs === "object" ? { ...target.srs } : {};
+  const restoredSrs = {
+    ...baseSrs,
+    consecutiveEasy: 0,
+    quizEasyStreak: 0
+  };
+
+  const restoredItem = { ...target };
+  delete restoredItem.hallOfFameAt;
+  restoredItem.srs = restoredSrs;
+  restoredItem.updatedAt = nowIso;
+
+  const nextFavList = [
+    restoredItem,
+    ...favList.filter((item) => item.id !== itemId)
+  ];
+
+  const hofSaved = await saveHallOfFameList(nextHofList);
+  const favSaved = hofSaved ? await saveFavoritesList(nextFavList) : false;
+
+  return {
+    ok: hofSaved && favSaved,
+    item: restoredItem
+  };
 }
 
 async function clearHallOfFameList() {
@@ -1480,10 +1526,10 @@ async function renderHallOfFameSection() {
       typeof resolveIsJapanese === "function" ? resolveIsJapanese(item) : Boolean(item.sourceIsJa);
     const enText = String((isJa ? item.translatedText : item.originalText) || "");
     const jaText = String((isJa ? item.originalText : item.translatedText) || "");
+    const labelText = enText || jaText || "この項目";
 
     const row = document.createElement("div");
-    row.style.cssText =
-      "padding:10px 12px; border-radius:8px; background:#0f172a; /*border:1px solid #334155;*/ margin-bottom:8px;";
+    row.className = "hof-item-card";
 
     const topLine = document.createElement("div");
     topLine.className = "hof-phrase-text";
@@ -1496,8 +1542,36 @@ async function renderHallOfFameSection() {
     subLine.style.cssText = "font-weight:500; font-size:14px; color:#cbd5e1;";
     subLine.textContent = jaText;
 
+    const unmarkBtn = document.createElement("button");
+    unmarkBtn.type = "button";
+    unmarkBtn.className = "hof-unmark-btn";
+    unmarkBtn.textContent = "解除";
+    unmarkBtn.addEventListener("click", async () => {
+      const confirmed = window.confirm(
+        `「${labelText}」の殿堂入りを解除してお気に入り一覧に戻しますか？`
+      );
+      if (!confirmed) return;
+
+      const res = await unmarkHallOfFameItem(item.id);
+      if (!res || !res.ok) {
+        if (typeof window.__qtvShowToast === "function") {
+          window.__qtvShowToast("殿堂入りの解除に失敗しました。");
+        }
+        return;
+      }
+
+      if (typeof window.__qtvRefreshFavoritesList === "function") {
+        await window.__qtvRefreshFavoritesList();
+      }
+      await renderHallOfFameSection();
+      if (typeof window.__qtvShowToast === "function") {
+        window.__qtvShowToast(`「${labelText}」の殿堂入りを解除しました`);
+      }
+    });
+
     row.appendChild(topLine);
     row.appendChild(subLine);
+    row.appendChild(unmarkBtn);
     listContainer.appendChild(row);
   });
 }
