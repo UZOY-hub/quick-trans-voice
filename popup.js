@@ -33,6 +33,12 @@ let currentManualSavedItemId = null;
 let currentManualBasePayload = null;
 let currentManualTranslatedText = "";
 
+function autoResizeManualTransInput() {
+  if (!manualTransInput) return;
+  manualTransInput.style.height = "auto";
+  manualTransInput.style.height = `${manualTransInput.scrollHeight}px`;
+}
+
 function applyVoiceSettingsCollapsedState() {
   if (voiceSettingsBody) {
     voiceSettingsBody.classList.toggle("is-collapsed", voiceSettingsCollapsed);
@@ -111,6 +117,7 @@ async function handleManualTransSave() {
 }
 
 if (manualTransInput) {
+  manualTransInput.addEventListener("input", autoResizeManualTransInput);
   manualTransInput.addEventListener("keydown", (event) => {
     if (event.isComposing || event.keyCode === 229) return;
     if (event.key === "Enter" && !event.shiftKey) {
@@ -135,6 +142,7 @@ function openManualPostSaveEditors(itemId, existingMemo = "", basePayload = null
     manualTransInput.value = currentManualTranslatedText;
     if (manualTransFeedback) manualTransFeedback.textContent = "";
     manualTransEditorBox.style.display = "block";
+    autoResizeManualTransInput();
   }
 
   if (manualMemoEditorBox && manualMemoTextarea) {
@@ -155,8 +163,14 @@ function syncManualSavedTranslation(item, sourceIsJa, basePayload) {
   if (!item || typeof getItemEnJa !== "function") return basePayload;
   const { enText, jaText } = getItemEnJa(item);
   currentManualTranslatedText = sourceIsJa ? enText : jaText;
+  if (manualTransInput) {
+    manualTransInput.value = currentManualTranslatedText;
+  }
   if (manualTranslationText) {
     manualTranslationText.textContent = currentManualTranslatedText;
+  }
+  if (manualTransEditorBox && manualTransEditorBox.style.display !== "none") {
+    autoResizeManualTransInput();
   }
   return { ...basePayload, translatedText: currentManualTranslatedText };
 }
