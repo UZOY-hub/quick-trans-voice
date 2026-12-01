@@ -15,6 +15,10 @@ const manualActionBtns = document.getElementById("manualActionBtns");
 const manualTranslationBox = document.getElementById("manualTranslationBox");
 const manualTranslationLabel = document.getElementById("manualTranslationLabel");
 const manualTranslationText = document.getElementById("manualTranslationText");
+const manualTransEditorBox = document.getElementById("manualTransEditorBox");
+const manualTransInput = document.getElementById("manualTransInput");
+const manualTransSaveBtn = document.getElementById("manualTransSaveBtn");
+const manualTransFeedback = document.getElementById("manualTransFeedback");
 const manualMemoEditorBox = document.getElementById("manualMemoEditorBox");
 const manualMemoTextarea = document.getElementById("manualMemoTextarea");
 const manualMemoSaveBtn = document.getElementById("manualMemoSaveBtn");
@@ -26,6 +30,8 @@ const VOICE_SETTINGS_COLLAPSED_KEY = "qtvVoiceSettingsCollapsed";
 let voiceSettingsCollapsed = true;
 let cachedVoices = [];
 let currentManualSavedItemId = null;
+let currentManualBasePayload = null;
+let currentManualTranslatedText = "";
 
 function applyVoiceSettingsCollapsedState() {
   if (voiceSettingsBody) {
@@ -49,19 +55,100 @@ if (toggleVoiceSettingsBtn) {
   });
 }
 
-function openManualPostSaveMemo(itemId, existingMemo = "") {
-  if (!itemId || !manualMemoEditorBox || !manualMemoTextarea) return;
-  currentManualSavedItemId = itemId;
-  manualMemoTextarea.value = String(existingMemo || "");
-  if (manualMemoFeedback) manualMemoFeedback.textContent = "";
-  manualMemoEditorBox.style.display = "block";
-  requestAnimationFrame(() => {
-    manualMemoTextarea.focus();
-    const len = manualMemoTextarea.value.length;
-    try {
-      manualMemoTextarea.setSelectionRange(len, len);
-    } catch (_) {}
+async function persistManualEditedTranslation(itemId, nextTranslatedText) {
+  if (!itemId || !nextTranslatedText) return false;
+  if (typeof updateFavoriteTranslation === "function") {
+    const res = await updateFavoriteTranslation(itemId, nextTranslatedText);
+    return Boolean(res && (res === true || res.ok));
+  }
+  if (typeof addFavoriteItem === "function" && currentManualBasePayload) {
+    const res = await addFavoriteItem({
+      ...currentManualBasePayload,
+      id: itemId,
+      translatedText: nextTranslatedText
+    });
+    return Boolean(res && res.ok);
+  }
+  return false;
+}
+
+async function handleManualTransSave() {
+  if (!manualTransInput) return;
+  const nextVal = String(manualTransInput.value || "").trim();
+  if (!nextVal) {
+    manualTransInput.focus();
+    return;
+  }
+  currentManualTranslatedText = nextVal;
+  if (manualTranslationText) {
+    manualTranslationText.textContent = currentManualTranslatedText;
+  }
+
+  if (!currentManualSavedItemId) {
+    if (manualTransFeedback) {
+      manualTransFeedback.textContent = "反映しました";
+      setTimeout(() => {
+        if (manualTransFeedback) manualTransFeedback.textContent = "";
+      }, 2000);
+    }
+    return;
+  }
+
+  const ok = await persistManualEditedTranslation(
+    currentManualSavedItemId,
+    currentManualTranslatedText
+  );
+  if (ok) {
+    if (manualTransFeedback) {
+      manualTransFeedback.textContent = "訳文を上書き保存しました";
+      setTimeout(() => {
+        if (manualTransFeedback) manualTransFeedback.textContent = "";
+      }, 2000);
+    }
+  } else if (manualTransFeedback) {
+    manualTransFeedback.textContent = "訳文の保存に失敗しました";
+  }
+}
+
+if (manualTransInput) {
+  manualTransInput.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      handleManualTransSave();
+    }
   });
+}
+
+if (manualTransSaveBtn) {
+  manualTransSaveBtn.addEventListener("click", handleManualTransSave);
+}
+
+function openManualPostSaveEditors(itemId, existingMemo = "", basePayload = null) {
+  if (!itemId) return;
+  currentManualSavedItemId = itemId;
+  if (basePayload) {
+    currentManualBasePayload = { ...basePayload };
+  }
+
+  if (manualTransEditorBox && manualTransInput) {
+    manualTransInput.value = currentManualTranslatedText;
+    if (manualTransFeedback) manualTransFeedback.textContent = "";
+    manualTransEditorBox.style.display = "block";
+  }
+
+  if (manualMemoEditorBox && manualMemoTextarea) {
+    manualMemoTextarea.value = String(existingMemo || "");
+    if (manualMemoFeedback) manualMemoFeedback.textContent = "";
+    manualMemoEditorBox.style.display = "block";
+    requestAnimationFrame(() => {
+      manualMemoTextarea.focus();
+      const len = manualMemoTextarea.value.length;
+      try {
+        manualMemoTextarea.setSelectionRange(len, len);
+      } catch (_) {}
+    });
+  }
 }
 
 async function handleManualMemoSave() {
@@ -185,7 +272,7 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
       speakWithCurrentSettings(originalText, "ja-JP");
     });
     const enBtn = createActionButton("🔊 訳文 (EN)", "btn-accent", () => {
-      speakWithCurrentSettings(translatedText, "en-US");
+      speakWithCurrentSettings(currentManualTranslatedText, "en-US");
     });
     manualActionBtns.appendChild(jaBtn);
     manualActionBtns.appendChild(enBtn);
@@ -196,16 +283,18 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
     manualActionBtns.appendChild(enBtn);
   }
 
+  const payload = {
+    originalText,
+    translatedText,
+    sourceIsJa,
+    pageUrl: "",
+    pageTitle: "手動入力",
+    tags: []
+  };
+
   if (typeof addFavoriteItem === "function" && translatedText) {
     const favBtn = createActionButton("⭐️ 保存", "btn-fav-save", async () => {
-      const res = await addFavoriteItem({
-        originalText,
-        translatedText,
-        sourceIsJa,
-        pageUrl: "",
-        pageTitle: "手動入力",
-        tags: []
-      });
+      const res = await addFavoriteItem(payload);
       if (res.ok) {
         favBtn.textContent = res.status === "updated" ? "⭐️ 更新済" : "⭐️ 保存済";
         const baseMsg = res.status === "updated"
@@ -215,7 +304,7 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
           ? `${baseMsg}（⚠️ 本日${res.todayAddedCount}件目：1日20件の目安を超えました）`
           : baseMsg;
         if (res.item && res.item.id) {
-          openManualPostSaveMemo(res.item.id, res.item.memo || "");
+          openManualPostSaveEditors(res.item.id, res.item.memo || "", payload);
         }
       }
     });
@@ -255,14 +344,8 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
           cursor: pointer;
         `;
         chipBtn.addEventListener("click", async () => {
-          const res = await addFavoriteItem({
-            originalText,
-            translatedText,
-            sourceIsJa,
-            pageUrl: "",
-            pageTitle: "手動入力",
-            tags: [tagName]
-          });
+          const taggedPayload = { ...payload, tags: [tagName] };
+          const res = await addFavoriteItem(taggedPayload);
           if (res.ok) {
             chipBtn.style.background = "#0284c7";
             chipBtn.style.color = "#ffffff";
@@ -273,7 +356,7 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
               ? `${baseMsg}（⚠️ 本日${res.todayAddedCount}件目：1日20件の目安を超えました）`
               : baseMsg;
             if (res.item && res.item.id) {
-              openManualPostSaveMemo(res.item.id, res.item.memo || "");
+              openManualPostSaveEditors(res.item.id, res.item.memo || "", taggedPayload);
             }
           }
         });
@@ -289,6 +372,17 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
 function runAutoTranslateAndSpeak(rawText) {
   const text = (rawText || "").trim();
   currentManualSavedItemId = null;
+  currentManualBasePayload = null;
+  currentManualTranslatedText = "";
+  if (manualTransEditorBox) {
+    manualTransEditorBox.style.display = "none";
+  }
+  if (manualTransInput) {
+    manualTransInput.value = "";
+  }
+  if (manualTransFeedback) {
+    manualTransFeedback.textContent = "";
+  }
   if (manualMemoEditorBox) {
     manualMemoEditorBox.style.display = "none";
   }
@@ -297,6 +391,10 @@ function runAutoTranslateAndSpeak(rawText) {
   }
   if (manualMemoFeedback) {
     manualMemoFeedback.textContent = "";
+  }
+  if (manualTranslationBox) {
+    manualTranslationBox.style.display = "none";
+    manualTranslationBox.scrollTop = 0;
   }
 
   if (!text) {
@@ -327,6 +425,7 @@ function runAutoTranslateAndSpeak(rawText) {
       : fallbackSourceIsJa;
 
     if (translated) {
+      currentManualTranslatedText = translated;
       manualTranslationLabel.textContent = sourceIsJa
         ? "英翻訳"
         : "日本語訳";

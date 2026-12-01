@@ -291,6 +291,7 @@ async function getTodayAddedCount() {
  * @returns {Promise<{ok: boolean, status: "added"|"updated"|"error", item?: object, appliedTags?: string[], todayAddedCount?: number, isOverDailyLimit?: boolean}>}
  */
 async function addFavoriteItem({
+  id = null,
   originalText,
   translatedText,
   sourceIsJa,
@@ -313,11 +314,17 @@ async function addFavoriteItem({
   const normOrig = normalizeText(original).toLowerCase();
   const normTrans = normalizeText(translated).toLowerCase();
 
-  const existingIndex = currentList.findIndex(
-    (item) =>
-      normalizeText(item.originalText).toLowerCase() === normOrig &&
-      normalizeText(item.translatedText).toLowerCase() === normTrans
-  );
+  const existingIndex = id
+    ? currentList.findIndex((item) => item.id === id)
+    : currentList.findIndex(
+        (item) =>
+          normalizeText(item.originalText).toLowerCase() === normOrig &&
+          normalizeText(item.translatedText).toLowerCase() === normTrans
+      );
+
+  if (id && existingIndex < 0) {
+    return { ok: false, status: "error" };
+  }
 
   if (existingIndex >= 0) {
     const prevTags = Array.isArray(currentList[existingIndex].tags)

@@ -1,4 +1,5 @@
 let popupEl = null;
+let selectionRequestToken = 0;
 let cachedVoices = [];
 let lastSelectedVoiceLabel = "Default";
 
@@ -95,6 +96,7 @@ if (window.speechSynthesis) {
 }
 
 function removePopup() {
+  selectionRequestToken += 1;
   if (popupEl) {
     popupEl.remove();
     popupEl = null;
@@ -241,6 +243,23 @@ function createButton(label, bgColor, onClick) {
   return btn;
 }
 
+async function persistEditedTranslation(itemId, basePayload, nextTranslatedText) {
+  if (!itemId || !nextTranslatedText) return false;
+  if (typeof updateFavoriteTranslation === "function") {
+    const res = await updateFavoriteTranslation(itemId, nextTranslatedText);
+    return Boolean(res && (res === true || res.ok));
+  }
+  if (typeof addFavoriteItem === "function") {
+    const res = await addFavoriteItem({
+      ...basePayload,
+      id: itemId,
+      translatedText: nextTranslatedText
+    });
+    return Boolean(res && res.ok);
+  }
+  return false;
+}
+
 function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = true) {
   if (!voicePrefs.popupEnabled) {
     removePopup();
@@ -286,7 +305,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   if (sourceIsJa) {
     // 日本語選択時：選択した日本語（ja-JP）と英語訳（en-US）の両方を選べる
     const jaBtn = createButton("🔊 原文 (JA)", "#3b82f6", () => speakText(originalText, "ja-JP"));
-    const enBtn = createButton("🔊 訳文 (EN)", "#0ea5e9", () => speakText(translatedText, "en-US"));
+    const enBtn = createButton("🔊 訳文 (EN)", "#0ea5e9", () => speakText(currentTranslatedText, "en-US"));
     btnGroup.appendChild(jaBtn);
     btnGroup.appendChild(enBtn);
   } else {
@@ -317,7 +336,83 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   }
 
   let savedTargetId = null;
+  let savedTags = [];
   let currentTranslatedText = String(translatedText || "");
+
+  const resultDiv = document.createElement("div");
+  resultDiv.textContent = currentTranslatedText;
+  resultDiv.style.cssText = `
+    flex: 1 1 auto;
+    min-width: 0;
+    font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
+    font-size: 18px;
+    max-width: 100%;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    font-weight: 500;
+  `;
+
+  const editTransBox = document.createElement("div");
+  editTransBox.style.cssText = "display:none; margin-top:8px; padding:8px 10px; border-radius:7px; background:#0f172a; border:1px solid #3b82f6;";
+
+  const editTransInput = document.createElement("input");
+  editTransInput.type = "text";
+  editTransInput.value = currentTranslatedText;
+  editTransInput.setAttribute("aria-label", "翻訳文を上書き編集");
+  editTransInput.style.cssText = "width:100%; box-sizing:border-box; padding:6px 8px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#f8fafc; font-family:'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif; font-size:13.5px; line-height:1.45; margin-bottom:6px;";
+
+  const editTransSaveBtn = createButton("保存", "#3b82f6", () => handleEditedTranslationSave());
+  editTransSaveBtn.style.cssText += " padding:4px 11px; font-size:12px;";
+
+  const editTransStatus = document.createElement("span");
+  editTransStatus.style.cssText = "margin-left:8px; font-size:11px; color:#93c5fd;";
+
+  async function handleEditedTranslationSave() {
+    const nextTranslated = String(editTransInput.value || "").trim();
+    if (!nextTranslated) {
+      editTransInput.focus();
+      return;
+    }
+
+    const basePayload = {
+      originalText,
+      translatedText: currentTranslatedText,
+      sourceIsJa,
+      pageUrl: window.location.href,
+      pageTitle: document.title || "",
+      tags: savedTags
+    };
+    const ok = await persistEditedTranslation(savedTargetId, basePayload, nextTranslated);
+    if (!ok) {
+      editTransStatus.textContent = "訳文の保存に失敗しました";
+      return;
+    }
+
+    currentTranslatedText = nextTranslated;
+    editTransInput.value = nextTranslated;
+    resultDiv.textContent = nextTranslated;
+    editTransStatus.textContent = "訳文を上書き保存しました";
+    setTimeout(() => {
+      editTransStatus.textContent = "";
+    }, 2000);
+  }
+
+  editTransInput.addEventListener("keydown", (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      handleEditedTranslationSave();
+    }
+  });
+
+  const editTransActionRow = document.createElement("div");
+  editTransActionRow.style.cssText = "display:flex; align-items:center;";
+  editTransActionRow.appendChild(editTransSaveBtn);
+  editTransActionRow.appendChild(editTransStatus);
+  editTransBox.appendChild(editTransInput);
+  editTransBox.appendChild(editTransActionRow);
 
   const postSaveMemoBox = document.createElement("div");
   postSaveMemoBox.style.cssText = `
@@ -412,10 +507,15 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   postSaveMemoBox.appendChild(postSaveMemoTextarea);
   postSaveMemoBox.appendChild(memoActionRow);
 
-  function openPostSaveMemoForItem(itemId, existingMemo = "") {
+  function openPostSaveMemoForItem(itemId, existingMemo = "", itemTags = []) {
     if (!itemId) return;
     savedTargetId = itemId;
+    savedTags = Array.isArray(itemTags) ? itemTags : [];
+    editTransInput.value = currentTranslatedText;
+    editTransStatus.textContent = "";
+    editTransBox.style.display = "block";
     postSaveMemoTextarea.value = String(existingMemo || "");
+    postSaveMemoStatus.textContent = "";
     postSaveMemoBox.style.display = "block";
     requestAnimationFrame(() => {
       postSaveMemoTextarea.focus();
@@ -441,7 +541,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
       favBtn.style.background = "#15803d";
       showDailyLimitWarningIfNeeded(res);
       if (res.item && res.item.id) {
-        openPostSaveMemoForItem(res.item.id, res.item.memo || "");
+        openPostSaveMemoForItem(res.item.id, res.item.memo || "", res.item.tags || []);
       }
     }
   });
@@ -499,7 +599,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
           favBtn.style.background = "#15803d";
           showDailyLimitWarningIfNeeded(res);
           if (res.item && res.item.id) {
-            openPostSaveMemoForItem(res.item.id, res.item.memo || "");
+            openPostSaveMemoForItem(res.item.id, res.item.memo || "", res.item.tags || [tagName]);
           }
         }
       });
@@ -538,111 +638,11 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     border-radius: 7px;
   `;
 
-  const resultSection = document.createElement("div");
-  resultSection.style.cssText = "margin: 8px 0 12px;";
-
-  const resultHeaderRow = document.createElement("div");
-  resultHeaderRow.style.cssText = "display:flex; align-items:flex-start; justify-content:space-between; gap:8px;";
-
-  const resultDiv = document.createElement("div");
-  resultDiv.textContent = currentTranslatedText;
-  resultDiv.style.cssText = `
-    flex: 1 1 auto;
-    min-width: 0;
-    font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
-    font-size: 18px;
-    max-width: 100%;
-    line-height: 1.6;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-    font-weight: 500;
-  `;
-
-  const editTransBtn = document.createElement("button");
-  editTransBtn.type = "button";
-  editTransBtn.textContent = "✏️ 編集";
-  editTransBtn.style.cssText = "background:#0f172a; color:#93c5fd; border:0px solid #334155; border-radius:6px; padding:4px 10px; font-size:12px; font-weight:600; cursor:pointer; line-height:1.3; white-space:nowrap; flex-shrink:0;";
-
-  const editTransBox = document.createElement("div");
-  editTransBox.style.cssText = "display:none; margin-top:8px; padding:8px 10px; border-radius:7px; background:#0f172a; border: 1px solid rgb(59, 130, 246);";
-
-  const editTransInput = document.createElement("input");
-  editTransInput.type = "text";
-  editTransInput.value = currentTranslatedText;
-  editTransInput.setAttribute("aria-label", "翻訳文を編集");
-  editTransInput.style.cssText = "width:100%; box-sizing:border-box; padding:6px 8px; border-radius:6px; border:0px solid #3b82f6; background:#1e293b; color:#f8fafc; font-family:'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif; font-size:14px; line-height:1.45; margin-bottom:6px;";
-
-  const editTransActionRow = document.createElement("div");
-  editTransActionRow.style.cssText = "display:flex; align-items:center; gap:6px;";
-
-  const applyEditTransBtn = document.createElement("button");
-  applyEditTransBtn.type = "button";
-  applyEditTransBtn.textContent = "保存";
-  applyEditTransBtn.style.cssText = "background:#3b82f6; color:#fff; border:none; border-radius:6px; padding:4px 11px; font-size:12px; font-weight:700; cursor:pointer;";
-
-  const cancelEditTransBtn = document.createElement("button");
-  cancelEditTransBtn.type = "button";
-  cancelEditTransBtn.textContent = "閉じる";
-  cancelEditTransBtn.style.cssText = "background:#334155; color:#e2e8f0; border:none; border-radius:6px; padding:4px 10px; font-size:12px; font-weight:600; cursor:pointer;";
-
-  function applyEditedTranslation() {
-    const nextVal = String(editTransInput.value || "").trim();
-    if (!nextVal) {
-      editTransInput.focus();
-      return;
-    }
-    currentTranslatedText = nextVal;
-    resultDiv.textContent = currentTranslatedText;
-    editTransBox.style.display = "none";
-  }
-
-  editTransBtn.addEventListener("click", () => {
-    if (editTransBox.style.display !== "none") {
-      editTransBox.style.display = "none";
-      return;
-    }
-    editTransInput.value = currentTranslatedText;
-    editTransBox.style.display = "block";
-    requestAnimationFrame(() => {
-      editTransInput.focus();
-      const len = editTransInput.value.length;
-      try {
-        editTransInput.setSelectionRange(len, len);
-      } catch (_) {}
-    });
-  });
-
-  editTransInput.addEventListener("keydown", (event) => {
-    if (event.isComposing || event.keyCode === 229) return;
-    if (event.key === "Enter") {
-      event.preventDefault();
-      applyEditedTranslation();
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      editTransBox.style.display = "none";
-    }
-  });
-
-  applyEditTransBtn.addEventListener("click", applyEditedTranslation);
-  cancelEditTransBtn.addEventListener("click", () => {
-    editTransBox.style.display = "none";
-  });
-
-  editTransActionRow.appendChild(applyEditTransBtn);
-  editTransActionRow.appendChild(cancelEditTransBtn);
-  editTransBox.appendChild(editTransInput);
-  editTransBox.appendChild(editTransActionRow);
-
-  resultHeaderRow.appendChild(resultDiv);
-  resultHeaderRow.appendChild(editTransBtn);
-  resultSection.appendChild(resultHeaderRow);
-  resultSection.appendChild(editTransBox);
-
   popupEl.appendChild(header);
   popupEl.appendChild(dailyWarnEl);
   popupEl.appendChild(tagBarEl);
-  popupEl.appendChild(resultSection);
+  popupEl.appendChild(resultDiv);
+  popupEl.appendChild(editTransBox);
   popupEl.appendChild(postSaveMemoBox);
   document.body.appendChild(popupEl);
 
@@ -664,21 +664,25 @@ document.addEventListener("mouseup", (e) => {
   }
   if (popupEl && popupEl.contains(e.target)) return;
 
+  const mouseupToken = ++selectionRequestToken;
   setTimeout(() => {
+    if (mouseupToken !== selectionRequestToken) return;
     if (!isExtensionContextValid() || !voicePrefs.popupEnabled) return;
 
     const selection = window.getSelection();
     const text = selection ? selection.toString().trim() : "";
 
-    if (!text || text.length > 300) {
-      return;
-    }
+    if (!text) return;
+    removePopup();
+    if (text.length > 300) return;
 
+    const translationToken = ++selectionRequestToken;
     const range = selection.getRangeAt(0);
     const rect = range.getBoundingClientRect();
 
     try {
       chrome.runtime.sendMessage({ type: "TRANSLATE", text }, (response) => {
+        if (translationToken !== selectionRequestToken) return;
         if (!isExtensionContextValid() || !voicePrefs.popupEnabled) return;
         if (chrome.runtime.lastError || !response || !response.success) return;
         showPopup(
