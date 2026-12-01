@@ -212,7 +212,7 @@
       font-weight: 700;
       line-height: 1.5;
       margin-bottom: 6px;
-      white-space: pre-wrap;
+      white-space: pre-line;
       word-break: break-word;
     }
     .word-row {
@@ -333,7 +333,7 @@
       font-weight: 500;
       line-height: 1.5;
       color: #cbd5e1;
-      white-space: pre-wrap;
+      white-space: pre-line;
       word-break: break-word;
       margin: 6px 0 10px;
     }
@@ -361,7 +361,7 @@
 
     .trans-edit-box {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 8px;
       margin: 8px 0 10px;
     }
@@ -376,6 +376,8 @@
       font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
       font-size: 15px;
       line-height: 1.45;
+      resize: vertical;
+      white-space: pre-wrap;
     }
     .trans-save-btn {
       flex: 0 0 auto;

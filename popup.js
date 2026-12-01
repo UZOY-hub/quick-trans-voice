@@ -113,7 +113,7 @@ async function handleManualTransSave() {
 if (manualTransInput) {
   manualTransInput.addEventListener("keydown", (event) => {
     if (event.isComposing || event.keyCode === 229) return;
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       handleManualTransSave();
     }

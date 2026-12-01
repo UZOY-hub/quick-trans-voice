@@ -272,12 +272,12 @@
   </div>
 
   <div id="manualTransEditorBox" style="display:none; margin-top:8px; padding:8px 10px; border-radius:6px; background:#0f172a; border:1px solid #3b82f6;">
-    <input
+    <textarea
       id="manualTransInput"
-      type="text"
+      rows="3"
       aria-label="翻訳文を上書き編集"
-      style="width:100%; padding:6px 8px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#f8fafc; font-size:12.5px; line-height:1.45; margin-bottom:6px;"
-    />
+      style="width:100%; min-height:56px; padding:6px 8px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#f8fafc; font-size:12.5px; line-height:1.45; margin-bottom:6px; resize:vertical; white-space:pre-wrap;"
+    ></textarea>
     <div style="display:flex; align-items:center; gap:8px;">
       <button
         id="manualTransSaveBtn"

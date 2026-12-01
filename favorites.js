@@ -295,8 +295,8 @@ function normalizeJaForCompare(text) {
 }
 
 function appendUniqueTranslation(existingText, incomingText, isEnglish) {
-  const separator = isEnglish ? ", " : "、";
-  const splitRegex = isEnglish ? /\s*,\s*/ : /\s*、\s*/;
+  const separator = "\n";
+  const splitRegex = isEnglish ? /\r?\n|,\s*/ : /\r?\n|、/;
   const parts = String(existingText || "")
     .split(splitRegex)
     .map((part) => part.trim())
@@ -381,8 +381,8 @@ async function addFavoriteItem({
 
         if (conflictResolution !== "overwrite" && conflictResolution !== "append") {
           const message = mergeMode === "japanese"
-            ? `「${existingJaText}」は「${existingEnText}」として追加されています。\n\nOK：新しい内容で上書き保存\nキャンセル：「, 」で訳文を追記して1つにまとめる`
-            : `「${existingEnText}」は「${existingJaText}」として追加されています。\n\nOK：新しい内容で上書き保存\nキャンセル：「、」で訳文を追記して1つにまとめる`;
+            ? `「${existingJaText}」は「${existingEnText}」として追加されています。\n\nOK：新しい内容で上書き保存\nキャンセル：改行して訳文を追記・統合`
+            : `「${existingEnText}」は「${existingJaText}」として追加されています。\n\nOK：新しい内容で上書き保存\nキャンセル：改行して訳文を追記・統合`;
           if (!window.confirm(message)) {
             conflictResolution = "append";
           } else {
@@ -589,8 +589,8 @@ function buildPhraseMarkdown(items, options = {}) {
     const createdStr = formatDateTimeJp(item.createdAt || item.hallOfFameAt || "");
 
     lines.push(`## ${idx + 1}.`);
-    lines.push(`- **英文**: ${enText.replace(/\r?\n/g, " ")}`);
-    lines.push(`- **日本文**: ${jaText.replace(/\r?\n/g, " ")}`);
+    lines.push(`- **英文**: ${enText.replace(/\r?\n/g, " / ")}`);
+    lines.push(`- **日本文**: ${jaText.replace(/\r?\n/g, " / ")}`);
     if (tags.length > 0) {
       lines.push(`- **タグ**: ${tags.join(", ")}`);
     }
@@ -948,8 +948,8 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         transAreaEl = document.createElement("div");
         transAreaEl.className = "trans-edit-box";
 
-        const transInput = document.createElement("input");
-        transInput.type = "text";
+        const transInput = document.createElement("textarea");
+        transInput.rows = 3;
         transInput.className = "trans-edit-input";
         transInput.value = jaText;
         transInput.setAttribute("aria-label", "翻訳文を編集");
@@ -981,7 +981,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
         transInput.addEventListener("keydown", (event) => {
           if (event.isComposing || event.keyCode === 229) return;
-          if (event.key === "Enter") {
+          if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
             commitJaEdit();
           } else if (event.key === "Escape") {

@@ -365,11 +365,11 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   const editTransBox = document.createElement("div");
   editTransBox.style.cssText = "display:none; margin-top:8px; padding:8px 10px; border-radius:7px; background:#0f172a; border:1px solid #3b82f6;";
 
-  const editTransInput = document.createElement("input");
-  editTransInput.type = "text";
+  const editTransInput = document.createElement("textarea");
+  editTransInput.rows = 3;
   editTransInput.value = currentTranslatedText;
   editTransInput.setAttribute("aria-label", "翻訳文を上書き編集");
-  editTransInput.style.cssText = "width:100%; box-sizing:border-box; padding:6px 8px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#f8fafc; font-family:'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif; font-size:13.5px; line-height:1.45; margin-bottom:6px;";
+  editTransInput.style.cssText = "width:100%; min-height:56px; box-sizing:border-box; padding:6px 8px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#f8fafc; font-family:'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif; font-size:13.5px; line-height:1.45; margin-bottom:6px; resize:vertical; white-space:pre-wrap;";
 
   const editTransSaveBtn = createButton("保存", "#3b82f6", () => handleEditedTranslationSave());
   editTransSaveBtn.style.cssText += " padding:4px 11px; font-size:12px;";
@@ -409,7 +409,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
 
   editTransInput.addEventListener("keydown", (event) => {
     if (event.isComposing || event.keyCode === 229) return;
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       handleEditedTranslationSave();
     }
