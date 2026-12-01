@@ -286,8 +286,31 @@ async function getTodayAddedCount() {
   return count;
 }
 
+function normalizeEnForCompare(text) {
+  return normalizeText(text).toLowerCase();
+}
+
+function normalizeJaForCompare(text) {
+  return normalizeText(text);
+}
+
+function appendUniqueTranslation(existingText, incomingText, isEnglish) {
+  const separator = isEnglish ? ", " : "、";
+  const splitRegex = isEnglish ? /\s*,\s*/ : /\s*、\s*/;
+  const parts = String(existingText || "")
+    .split(splitRegex)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const incoming = String(incomingText || "").trim();
+  const normalize = isEnglish ? normalizeEnForCompare : normalizeJaForCompare;
+  if (incoming && !parts.some((part) => normalize(part) === normalize(incoming))) {
+    parts.push(incoming);
+  }
+  return parts.join(separator);
+}
+
 /**
- * お気に入りを追加する（同一原文＋同一訳文がある場合は最新日時に更新し、指定タグがあればマージ）
+ * お気に入りを追加し、英文・日本文が重複する場合は既存項目に統合する。
  * @returns {Promise<{ok: boolean, status: "added"|"updated"|"error", item?: object, appliedTags?: string[], todayAddedCount?: number, isOverDailyLimit?: boolean}>}
  */
 async function addFavoriteItem({
@@ -297,7 +320,8 @@ async function addFavoriteItem({
   sourceIsJa,
   pageUrl = "",
   pageTitle = "",
-  tags = []
+  tags = [],
+  conflictResolution
 }) {
   const original = (originalText || "").trim();
   const translated = (translatedText || "").trim();
@@ -311,40 +335,96 @@ async function addFavoriteItem({
 
   const currentList = await getFavorites();
   const nowIso = new Date().toISOString();
-  const normOrig = normalizeText(original).toLowerCase();
-  const normTrans = normalizeText(translated).toLowerCase();
-
-  const existingIndex = id
-    ? currentList.findIndex((item) => item.id === id)
-    : currentList.findIndex(
-        (item) =>
-          normalizeText(item.originalText).toLowerCase() === normOrig &&
-          normalizeText(item.translatedText).toLowerCase() === normTrans
-      );
+  const incomingEnText = sourceIsJa ? translated : original;
+  const incomingJaText = sourceIsJa ? original : translated;
+  const normIncomingEn = normalizeEnForCompare(incomingEnText);
+  const normIncomingJa = normalizeJaForCompare(incomingJaText);
+  const existingIndex = id ? currentList.findIndex((item) => item.id === id) : -1;
 
   if (id && existingIndex < 0) {
     return { ok: false, status: "error" };
   }
 
-  if (existingIndex >= 0) {
-    const prevTags = Array.isArray(currentList[existingIndex].tags)
-      ? currentList[existingIndex].tags
-      : [];
+  let mergeIndex = existingIndex;
+  let mergeMode = id ? "overwrite" : "exact";
+  let existingEnText = "";
+  let existingJaText = "";
+
+  if (!id) {
+    const languagePairs = currentList.map((item, index) => ({
+      index,
+      ...getItemEnJa(item)
+    }));
+    const exactMatch = languagePairs.find(
+      ({ enText, jaText }) =>
+        normalizeEnForCompare(enText) === normIncomingEn &&
+        normalizeJaForCompare(jaText) === normIncomingJa
+    );
+
+    if (exactMatch) {
+      mergeIndex = exactMatch.index;
+    } else {
+      const englishMatch = languagePairs.find(
+        ({ enText }) => normalizeEnForCompare(enText) === normIncomingEn
+      );
+      const japaneseMatch = languagePairs.find(
+        ({ jaText }) => normalizeJaForCompare(jaText) === normIncomingJa
+      );
+      const conflict = englishMatch || japaneseMatch;
+
+      if (conflict) {
+        mergeIndex = conflict.index;
+        existingEnText = conflict.enText;
+        existingJaText = conflict.jaText;
+        const conflictType = englishMatch ? "english" : "japanese";
+        mergeMode = conflictType;
+
+        if (conflictResolution !== "overwrite" && conflictResolution !== "append") {
+          const message = mergeMode === "japanese"
+            ? `「${existingJaText}」は「${existingEnText}」として追加されています。\n\nOK：新しい内容で上書き保存\nキャンセル：「, 」で訳文を追記して1つにまとめる`
+            : `「${existingEnText}」は「${existingJaText}」として追加されています。\n\nOK：新しい内容で上書き保存\nキャンセル：「、」で訳文を追記して1つにまとめる`;
+          if (!window.confirm(message)) {
+            conflictResolution = "append";
+          } else {
+            conflictResolution = "overwrite";
+          }
+        }
+        mergeMode = conflictResolution === "append"
+          ? `${conflictType}-append`
+          : "overwrite";
+      }
+    }
+  }
+
+  if (mergeIndex >= 0) {
+    const existingItem = currentList[mergeIndex];
+    const prevTags = Array.isArray(existingItem.tags) ? existingItem.tags : [];
     const mergedTags = Array.from(new Set([...prevTags, ...normalizedIncomingTags]));
+    const currentPair = getItemEnJa(existingItem);
+    let mergedEnText = currentPair.enText;
+    let mergedJaText = currentPair.jaText;
+
+    if (mergeMode === "overwrite" || id) {
+      mergedEnText = incomingEnText;
+      mergedJaText = incomingJaText;
+    } else if (mergeMode === "english-append") {
+      mergedJaText = appendUniqueTranslation(currentPair.jaText, incomingJaText, false);
+    } else if (mergeMode === "japanese-append") {
+      mergedEnText = appendUniqueTranslation(currentPair.enText, incomingEnText, true);
+    }
 
     const updatedItem = {
-      ...currentList[existingIndex],
-      originalText: original,
-      translatedText: translated,
-      sourceIsJa: Boolean(sourceIsJa),
-      pageUrl: pageUrl || currentList[existingIndex].pageUrl || "",
-      pageTitle: pageTitle || currentList[existingIndex].pageTitle || "",
+      ...existingItem,
+      originalText: resolveIsJapanese(existingItem) ? mergedJaText : mergedEnText,
+      translatedText: resolveIsJapanese(existingItem) ? mergedEnText : mergedJaText,
+      pageUrl: pageUrl || existingItem.pageUrl || "",
+      pageTitle: pageTitle || existingItem.pageTitle || "",
       tags: mergedTags,
       updatedAt: nowIso
     };
     const nextList = [
       updatedItem,
-      ...currentList.filter((_, idx) => idx !== existingIndex)
+      ...currentList.filter((_, idx) => idx !== mergeIndex)
     ];
     const saved = await saveFavoritesList(nextList);
     const todayAddedCount = saved ? await getTodayAddedCount() : 0;

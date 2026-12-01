@@ -339,6 +339,14 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   let savedTags = [];
   let currentTranslatedText = String(translatedText || "");
 
+  function syncSavedTranslation(item) {
+    if (!item || typeof getItemEnJa !== "function") return;
+    const { enText, jaText } = getItemEnJa(item);
+    currentTranslatedText = sourceIsJa ? enText : jaText;
+    resultDiv.textContent = currentTranslatedText;
+    editTransInput.value = currentTranslatedText;
+  }
+
   const resultDiv = document.createElement("div");
   resultDiv.textContent = currentTranslatedText;
   resultDiv.style.cssText = `
@@ -541,6 +549,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
       favBtn.style.background = "#15803d";
       showDailyLimitWarningIfNeeded(res);
       if (res.item && res.item.id) {
+        syncSavedTranslation(res.item);
         openPostSaveMemoForItem(res.item.id, res.item.memo || "", res.item.tags || []);
       }
     }
@@ -599,6 +608,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
           favBtn.style.background = "#15803d";
           showDailyLimitWarningIfNeeded(res);
           if (res.item && res.item.id) {
+            syncSavedTranslation(res.item);
             openPostSaveMemoForItem(res.item.id, res.item.memo || "", res.item.tags || [tagName]);
           }
         }

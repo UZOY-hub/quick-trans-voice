@@ -151,6 +151,16 @@ function openManualPostSaveEditors(itemId, existingMemo = "", basePayload = null
   }
 }
 
+function syncManualSavedTranslation(item, sourceIsJa, basePayload) {
+  if (!item || typeof getItemEnJa !== "function") return basePayload;
+  const { enText, jaText } = getItemEnJa(item);
+  currentManualTranslatedText = sourceIsJa ? enText : jaText;
+  if (manualTranslationText) {
+    manualTranslationText.textContent = currentManualTranslatedText;
+  }
+  return { ...basePayload, translatedText: currentManualTranslatedText };
+}
+
 async function handleManualMemoSave() {
   if (!currentManualSavedItemId || typeof saveItemMemo !== "function" || !manualMemoTextarea) return;
   const rawVal = manualMemoTextarea.value;
@@ -304,7 +314,8 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
           ? `${baseMsg}（⚠️ 本日${res.todayAddedCount}件目：1日20件の目安を超えました）`
           : baseMsg;
         if (res.item && res.item.id) {
-          openManualPostSaveEditors(res.item.id, res.item.memo || "", payload);
+          const savedPayload = syncManualSavedTranslation(res.item, sourceIsJa, payload);
+          openManualPostSaveEditors(res.item.id, res.item.memo || "", savedPayload);
         }
       }
     });
@@ -344,7 +355,11 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
           cursor: pointer;
         `;
         chipBtn.addEventListener("click", async () => {
-          const taggedPayload = { ...payload, tags: [tagName] };
+          const taggedPayload = {
+            ...payload,
+            translatedText: currentManualTranslatedText,
+            tags: [tagName]
+          };
           const res = await addFavoriteItem(taggedPayload);
           if (res.ok) {
             chipBtn.style.background = "#0284c7";
@@ -356,7 +371,8 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
               ? `${baseMsg}（⚠️ 本日${res.todayAddedCount}件目：1日20件の目安を超えました）`
               : baseMsg;
             if (res.item && res.item.id) {
-              openManualPostSaveEditors(res.item.id, res.item.memo || "", taggedPayload);
+              const savedPayload = syncManualSavedTranslation(res.item, sourceIsJa, taggedPayload);
+              openManualPostSaveEditors(res.item.id, res.item.memo || "", savedPayload);
             }
           }
         });
