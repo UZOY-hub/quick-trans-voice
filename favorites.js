@@ -357,41 +357,55 @@ async function addFavoriteItem({
     }));
     const exactMatch = languagePairs.find(
       ({ enText, jaText }) =>
-        normalizeEnForCompare(enText) === normIncomingEn &&
+        normalizeText(enText) === normalizeText(incomingEnText) &&
         normalizeJaForCompare(jaText) === normIncomingJa
     );
 
     if (exactMatch) {
       mergeIndex = exactMatch.index;
+      mergeMode = "exact";
     } else {
-      const englishMatch = languagePairs.find(
-        ({ enText }) => normalizeEnForCompare(enText) === normIncomingEn
+      const caseDiffMatch = languagePairs.find(
+        ({ enText, jaText }) =>
+          normalizeEnForCompare(enText) === normIncomingEn &&
+          normalizeJaForCompare(jaText) === normIncomingJa
       );
-      const japaneseMatch = languagePairs.find(
-        ({ jaText }) => normalizeJaForCompare(jaText) === normIncomingJa
-      );
-      const conflict = englishMatch || japaneseMatch;
 
-      if (conflict) {
-        mergeIndex = conflict.index;
-        existingEnText = conflict.enText;
-        existingJaText = conflict.jaText;
-        const conflictType = englishMatch ? "english" : "japanese";
-        mergeMode = conflictType;
+      if (caseDiffMatch) {
+        mergeIndex = caseDiffMatch.index;
+        existingEnText = caseDiffMatch.enText;
+        existingJaText = caseDiffMatch.jaText;
 
-        if (conflictResolution !== "overwrite" && conflictResolution !== "append") {
-          const message = mergeMode === "japanese"
-            ? `「${existingJaText}」は「${existingEnText}」として追加されています。\n\nOK：新しい内容で上書き保存\nキャンセル：改行して訳文を追記・統合`
-            : `「${existingEnText}」は「${existingJaText}」として追加されています。\n\nOK：新しい内容で上書き保存\nキャンセル：改行して訳文を追記・統合`;
-          if (!window.confirm(message)) {
-            conflictResolution = "append";
-          } else {
-            conflictResolution = "overwrite";
-          }
+        if (conflictResolution !== "overwrite" && conflictResolution !== "keep") {
+          const message = `「${existingEnText}」は既に登録されています。\n表記を「${incomingEnText}」に上書きしますか？\n\nOK：新しい表記で上書き保存\nキャンセル：元の表記のまま残す`;
+          conflictResolution = window.confirm(message) ? "overwrite" : "keep";
         }
-        mergeMode = conflictResolution === "append"
-          ? `${conflictType}-append`
-          : "overwrite";
+        mergeMode = conflictResolution === "keep" ? "keep" : "overwrite";
+      } else {
+        const englishMatch = languagePairs.find(
+          ({ enText }) => normalizeEnForCompare(enText) === normIncomingEn
+        );
+        const japaneseMatch = languagePairs.find(
+          ({ jaText }) => normalizeJaForCompare(jaText) === normIncomingJa
+        );
+        const conflict = englishMatch || japaneseMatch;
+
+        if (conflict) {
+          mergeIndex = conflict.index;
+          existingEnText = conflict.enText;
+          existingJaText = conflict.jaText;
+          const conflictType = englishMatch ? "english" : "japanese";
+
+          if (conflictResolution !== "overwrite" && conflictResolution !== "append") {
+            const message = conflictType === "japanese"
+              ? `「${existingJaText}」は「${existingEnText}」として追加されています。\n\nOK：新しい内容で上書き保存\nキャンセル：訳文を追記・統合`
+              : `「${existingEnText}」は「${existingJaText}」として追加されています。\n\nOK：新しい内容で上書き保存\nキャンセル：訳文を追記・統合`;
+            conflictResolution = window.confirm(message) ? "overwrite" : "append";
+          }
+          mergeMode = conflictResolution === "append"
+            ? `${conflictType}-append`
+            : "overwrite";
+        }
       }
     }
   }
