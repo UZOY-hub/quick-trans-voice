@@ -109,6 +109,7 @@ function normalizeText(text) {
 
 function normalizeTagName(raw) {
   return (raw || "")
+    .trim()
     .replace(/^#+/, "")
     .replace(/\s+/g, " ")
     .trim();
@@ -1795,6 +1796,10 @@ function initHallOfFameUI() {
     const isHidden = sectionEl.style.display === "none" || !sectionEl.style.display;
     sectionEl.style.display = isHidden ? "block" : "none";
     if (isHidden) {
+      const bulkImportSection = document.getElementById("bulkImportSection");
+      if (bulkImportSection) {
+        bulkImportSection.style.display = "none";
+      }
       renderHallOfFameSection();
     }
   });
@@ -1817,9 +1822,179 @@ function initHallOfFameUI() {
   }
 }
 
+// --- テキスト一括登録（Markdown形式） ---
+function parseBulkFavoriteMarkdown(rawText) {
+  const lines = String(rawText || "").split(/\r?\n/);
+  const entries = [];
+  let current = null;
+
+  const flushCurrent = () => {
+    if (current && current.enText && current.jaText) {
+      entries.push(current);
+    }
+    current = null;
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    if (/^#{1,6}\s+/.test(line)) {
+      flushCurrent();
+      current = { enText: "", jaText: "", tags: [], memo: "" };
+      continue;
+    }
+
+    const fieldMatch = line.match(/^[-*・]\s*(?:\*\*)?(英文|日本文|タグ|メモ)(?:\*\*)?\s*[:：]\s*(.*)$/);
+    if (!fieldMatch) continue;
+
+    const [, label, rawValue] = fieldMatch;
+    const value = rawValue.trim();
+
+    if (label === "英文") {
+      if (current && current.enText) {
+        flushCurrent();
+      }
+      if (!current) {
+        current = { enText: "", jaText: "", tags: [], memo: "" };
+      }
+      current.enText = value;
+    } else if (label === "日本文") {
+      if (!current) {
+        current = { enText: "", jaText: "", tags: [], memo: "" };
+      }
+      current.jaText = value;
+    } else if (label === "タグ") {
+      if (!current) {
+        current = { enText: "", jaText: "", tags: [], memo: "" };
+      }
+      current.tags = value
+        .split(",")
+        .map((t) => normalizeTagName(t))
+        .filter(Boolean);
+    } else if (label === "メモ") {
+      if (!current) {
+        current = { enText: "", jaText: "", tags: [], memo: "" };
+      }
+      current.memo = value;
+    }
+  }
+
+  flushCurrent();
+  return entries;
+}
+
+async function registerBulkFavoriteEntries(entries) {
+  const existingTags = new Set(await getCustomTags());
+  for (const entry of entries) {
+    for (const tag of entry.tags) {
+      if (!existingTags.has(tag)) {
+        const created = await createCustomTag(tag);
+        if (created && created.ok) {
+          existingTags.add(created.tag);
+        }
+      }
+    }
+  }
+
+  let addedCount = 0;
+  let updatedCount = 0;
+
+  // addFavoriteItem は先頭に追加するため、逆順で保存して貼り付け順（1→2→3）を維持する
+  for (const entry of [...entries].reverse()) {
+    const res = await addFavoriteItem({
+      originalText: entry.enText,
+      translatedText: entry.jaText,
+      sourceIsJa: false,
+      pageUrl: "",
+      pageTitle: "テキスト一括登録",
+      tags: entry.tags
+    });
+    if (!res || !res.ok || !res.item) continue;
+
+    if (entry.memo) {
+      await saveItemMemo(res.item.id, entry.memo);
+    }
+
+    if (res.status === "added") {
+      addedCount += 1;
+    } else if (res.status === "updated") {
+      updatedCount += 1;
+    }
+  }
+
+  return {
+    totalCount: addedCount + updatedCount,
+    addedCount,
+    updatedCount
+  };
+}
+
+function initBulkImportUI() {
+  const toggleBtn = document.getElementById("toggleBulkImportBtn");
+  const sectionEl = document.getElementById("bulkImportSection");
+  const textarea = document.getElementById("bulkImportTextarea");
+  const submitBtn = document.getElementById("bulkImportSubmitBtn");
+  const clearBtn = document.getElementById("bulkImportClearBtn");
+
+  if (!toggleBtn || !sectionEl || !textarea || !submitBtn || !clearBtn) return;
+
+  const notify = (msg) => {
+    if (typeof window.__qtvShowToast === "function") {
+      window.__qtvShowToast(msg);
+    }
+  };
+
+  toggleBtn.addEventListener("click", () => {
+    const isHidden = sectionEl.style.display === "none" || !sectionEl.style.display;
+    sectionEl.style.display = isHidden ? "block" : "none";
+    if (isHidden) {
+      const hofSection = document.getElementById("hallOfFameSection");
+      if (hofSection) {
+        hofSection.style.display = "none";
+      }
+      textarea.focus();
+    }
+  });
+
+  clearBtn.addEventListener("click", () => {
+    textarea.value = "";
+    textarea.focus();
+  });
+
+  submitBtn.addEventListener("click", async () => {
+    const entries = parseBulkFavoriteMarkdown(textarea.value);
+    if (entries.length === 0) {
+      notify("有効なデータが見つかりませんでした。「- **英文**:」と「- **日本文**:」を含めて入力してください。");
+      return;
+    }
+
+    submitBtn.disabled = true;
+    try {
+      const { totalCount, addedCount, updatedCount } = await registerBulkFavoriteEntries(entries);
+      if (typeof window.__qtvRefreshFavoritesList === "function") {
+        await window.__qtvRefreshFavoritesList();
+      }
+      await updateListDailyCountBadge();
+
+      if (totalCount === 0) {
+        notify("登録に失敗しました。");
+        return;
+      }
+
+      textarea.value = "";
+      sectionEl.style.display = "none";
+      notify(`${totalCount}件を登録しました（新規${addedCount}件 / 更新${updatedCount}件）`);
+    } finally {
+      submitBtn.disabled = false;
+    }
+  });
+}
+
 if (window.location.protocol === "chrome-extension:" && document.getElementById("favoritesList")) {
   updateListDailyCountBadge();
   initHallOfFameUI();
+  initBulkImportUI();
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener((changes, areaName) => {
       if (areaName === "local" && (changes.qtvFavorites || changes.qtvHallOfFame)) {
