@@ -650,7 +650,7 @@ function buildPhraseCsv(items) {
  */
 function buildFavoritesMarkdown(items) {
   return buildPhraseMarkdown(items, {
-    title: "翻訳お気に入り復習リスト",
+    title: "お気に入りリスト",
     exportedAt: new Date()
   });
 }
