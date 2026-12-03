@@ -1823,6 +1823,40 @@ function initHallOfFameUI() {
 }
 
 // --- テキスト一括登録（Markdown形式） ---
+function buildBulkImportPromptText() {
+  return [
+    "以下の英語表現リストを、指定のMarkdown形式で出力してください。",
+    "前置き・解説・コードブロック（```）は不要です。指定フォーマットの本文のみをそのまま出力してください。",
+    "",
+    "【出力ルール】",
+    "- 各項目の先頭に番号なしの「##」を1行置き、その下に項目を並べること",
+    "- 1項目につき以下の形式で出力すること：",
+    "##",
+    "- **英文**: <英語の単語・熟語・フレーズ>",
+    "- **日本文**: <日本語訳>",
+    "- **タグ**: <タグ1, タグ2>",
+    "- **メモ**: <補足メモや例文など>",
+    "",
+    "- 「タグ」は指定がある場合のみ半角カンマ区切りで記載し、ない場合は「- **タグ**:」の行自体を省略すること",
+    "- 「メモ」は指定がある場合のみ記載し、ない場合は「- **メモ**:」の行自体を省略すること",
+    "",
+    "【出力例】",
+    "##",
+    "- **英文**: world",
+    "- **日本文**: 世界",
+    "- **タグ**: テスト1, テスト2",
+    "- **メモ**: メモテスト1",
+    "",
+    "##",
+    "- **英文**: break a leg",
+    "- **日本文**: 頑張って",
+    "",
+    "【対象テキスト】",
+    "（ここに単語リストや文章を貼り付けてください）",
+    ""
+  ].join("\n");
+}
+
 function parseBulkFavoriteMarkdown(rawText) {
   const lines = String(rawText || "").split(/\r?\n/);
   const entries = [];
@@ -1839,7 +1873,7 @@ function parseBulkFavoriteMarkdown(rawText) {
     const line = rawLine.trim();
     if (!line) continue;
 
-    if (/^#{1,6}\s+/.test(line)) {
+    if (/^#{1,6}(?:\s+|$)/.test(line)) {
       flushCurrent();
       current = { enText: "", jaText: "", tags: [], memo: "" };
       continue;
@@ -1932,6 +1966,7 @@ async function registerBulkFavoriteEntries(entries) {
 
 function initBulkImportUI() {
   const toggleBtn = document.getElementById("toggleBulkImportBtn");
+  const copyPromptBtn = document.getElementById("copyBulkPromptBtn");
   const sectionEl = document.getElementById("bulkImportSection");
   const textarea = document.getElementById("bulkImportTextarea");
   const submitBtn = document.getElementById("bulkImportSubmitBtn");
@@ -1944,6 +1979,13 @@ function initBulkImportUI() {
       window.__qtvShowToast(msg);
     }
   };
+
+  if (copyPromptBtn) {
+    copyPromptBtn.addEventListener("click", async () => {
+      const ok = await copyTextToClipboard(buildBulkImportPromptText());
+      notify(ok ? "プロンプトをクリップボードにコピーしました。" : "コピーに失敗しました。");
+    });
+  }
 
   toggleBtn.addEventListener("click", () => {
     const isHidden = sectionEl.style.display === "none" || !sectionEl.style.display;

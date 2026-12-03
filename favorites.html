@@ -508,7 +508,7 @@
         type="button"
         style="padding: 8px 14px; border: 1px solid #38bdf8; border-radius: 8px; background: rgba(56, 189, 248, 0.14); color: #7dd3fc; font-size: 13px; font-weight: 700; cursor: pointer;"
       >
-        📋 テキスト一括登録
+        📋 テキスト登録
       </button>
       <div
         id="hallOfFameNotifyBanner"
@@ -551,14 +551,24 @@
       style="display: none; margin-bottom: 18px; padding: 16px; border-radius: 12px; background: #1e293b; border: 2px solid #38bdf8;"
     >
       <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
-        <strong style="font-size: 15px; color: #7dd3fc;">📋 テキスト一括登録（Markdown形式）</strong>
+        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
+          <strong style="font-size: 15px; color: #7dd3fc;">📋 テキスト登録（Markdown形式）</strong>
+          <button
+            id="copyBulkPromptBtn"
+            class="btn-sub"
+            type="button"
+            style="padding: 5px 10px; font-size: 12px;"
+          >
+            プロンプト
+          </button>
+        </div>
         <span style="font-size: 12px; color: #94a3b8;">英文・日本文が揃った項目を一括登録します</span>
       </div>
       <textarea
         id="bulkImportTextarea"
         rows="10"
         style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.5; resize: vertical; margin-bottom: 10px;"
-        placeholder="## 1.&#10;- **英文**: world&#10;- **日本文**: 世界&#10;- **タグ**: テスト1, テスト2&#10;- **メモ**: メモテスト1&#10;&#10;## 2.&#10;- **英文**: break a leg&#10;- **日本文**: 頑張って"
+        placeholder="##&#10;- **英文**: world&#10;- **日本文**: 世界&#10;- **タグ**: テスト1, テスト2&#10;- **メモ**: メモテスト1&#10;&#10;##&#10;- **英文**: break a leg&#10;- **日本文**: 頑張って"
       ></textarea>
       <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
         <button id="bulkImportClearBtn" class="btn-sub" type="button">クリア</button>
