@@ -936,6 +936,7 @@ function renderQuizQuestionCard() {
   questionSpeakButton.type = "button";
   questionSpeakButton.className = "btn-primary speak-mini-btn";
   if (isEnToJa) questionSpeakButton.classList.add("speak-en-action");
+  else questionSpeakButton.classList.add("speak-ja-action");
   questionSpeakButton.textContent = isEnToJa ? "🔊 発音（EN）" : "🔊 発音（JA）";
   questionSpeakButton.addEventListener("click", () => speakText(questionText, questionLang));
   questionLabel.append(questionTitle, questionSpeakButton);
@@ -1210,6 +1211,7 @@ function renderCurrentCard() {
   frontSpeakBtn.type = "button";
   frontSpeakBtn.className = "btn-primary speak-mini-btn";
   if (isEnToJa) frontSpeakBtn.classList.add("speak-en-action");
+  else frontSpeakBtn.classList.add("speak-ja-action");
   frontSpeakBtn.textContent = isEnToJa ? "🔊 発音（EN）" : "🔊 発音（JA）";
   frontSpeakBtn.addEventListener("click", () => speakText(frontText, frontLang));
   frontLabelRow.appendChild(frontTitle);
