@@ -1858,12 +1858,15 @@ function parseBulkFavoriteMarkdown(rawText) {
   const lines = String(rawText || "").split(/\r?\n/);
   const entries = [];
   let current = null;
+  let lastField = null;
 
   const flushCurrent = () => {
     if (current && current.enText && current.jaText) {
+      current.memo = String(current.memo || "").trim();
       entries.push(current);
     }
     current = null;
+    lastField = null;
   };
 
   for (const rawLine of lines) {
@@ -1879,7 +1882,12 @@ function parseBulkFavoriteMarkdown(rawText) {
     const fieldMatch = line.match(
       /^(?:[-*・]\s*)?(?:\*\*)?(英文|日本文|タグ|メモ)(?:\*\*)?\s*[:：]\s*(.*)$/
     );
-    if (!fieldMatch) continue;
+    if (!fieldMatch) {
+      if (current && lastField === "memo") {
+        current.memo = current.memo ? `${current.memo}\n${line}` : line;
+      }
+      continue;
+    }
 
     const [, label, rawValue] = fieldMatch;
     const value = rawValue.trim();
@@ -1892,11 +1900,13 @@ function parseBulkFavoriteMarkdown(rawText) {
         current = { enText: "", jaText: "", tags: [], memo: "" };
       }
       current.enText = value;
+      lastField = "en";
     } else if (label === "日本文") {
       if (!current) {
         current = { enText: "", jaText: "", tags: [], memo: "" };
       }
       current.jaText = value;
+      lastField = "ja";
     } else if (label === "タグ") {
       if (!current) {
         current = { enText: "", jaText: "", tags: [], memo: "" };
@@ -1905,11 +1915,13 @@ function parseBulkFavoriteMarkdown(rawText) {
         .split(",")
         .map((t) => normalizeTagName(t))
         .filter(Boolean);
+      lastField = "tags";
     } else if (label === "メモ") {
       if (!current) {
         current = { enText: "", jaText: "", tags: [], memo: "" };
       }
       current.memo = value;
+      lastField = "memo";
     }
   }
 
