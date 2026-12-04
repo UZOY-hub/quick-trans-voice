@@ -1694,7 +1694,7 @@ async function updateListDailyCountBadge() {
     dailyBadge.type = "button";
     dailyBadge.title = "クリックで本日追加分のみ絞り込み";
     dailyBadge.style.cssText =
-      "margin-left:8px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:var(--fav-card-bg); color:var(--text-secondary); cursor:pointer;";
+      "margin-left:8px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:var(--fav-card-bg); color:var(--fav-text-secondary); cursor:pointer;";
     dailyBadge.addEventListener("click", () => {
       filterTodayOnly = !filterTodayOnly;
       syncDailyBadgeStyle(dailyBadge, currentTodayCount);
@@ -1711,7 +1711,8 @@ async function updateListDailyCountBadge() {
 function syncDailyBadgeStyle(dailyBadge, todayCount) {
   if (!dailyBadge) return;
   if (filterTodayOnly) {
-    dailyBadge.style.background = "#2563eb";
+    const isLightTheme = document.body.classList.contains("light-theme");
+    dailyBadge.style.background = isLightTheme ? "#e5833d" : "#2563eb";
     dailyBadge.style.borderColor = "#60a5fa";
     dailyBadge.style.color = "#ffffff";
   } else if (todayCount > DAILY_ADD_LIMIT) {
@@ -1721,7 +1722,7 @@ function syncDailyBadgeStyle(dailyBadge, todayCount) {
   } else {
     dailyBadge.style.background = "var(--fav-card-bg)";
     dailyBadge.style.borderColor = "var(--fav-border)";
-    dailyBadge.style.color = "var(--text-secondary)";
+    dailyBadge.style.color = "var(--fav-text-secondary)";
   }
 }
 
@@ -1907,7 +1908,7 @@ async function renderHallOfFameSection() {
 
     const subLine = document.createElement("div");
     subLine.className = "hof-phrase-text";
-    subLine.style.cssText = "font-weight:500; font-size:14px; color:var(--text-secondary);";
+    subLine.style.cssText = "font-weight:500; font-size:14px; color:var(--fav-text-secondary);";
     subLine.textContent = jaText;
 
     const actionsWrap = document.createElement("div");
@@ -2256,6 +2257,8 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   chrome.storage.onChanged.addListener((changes, areaName) => {
     if (areaName === "local" && changes.themeMode) {
       applyFavoritesTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
+      const dailyBadge = document.getElementById("dailyAddedBadge");
+      if (dailyBadge) syncDailyBadgeStyle(dailyBadge, currentTodayCount);
     }
   });
 

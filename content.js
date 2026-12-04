@@ -13,8 +13,6 @@ function applyContentPopupTheme(theme) {
   popupEl.style.setProperty("--qtv-popup-bg", isLight ? "#c2bdbc" : "#1e293b");
   popupEl.style.setProperty("--qtv-popup-border", isLight ? "#8f8885" : "#334155");
   popupEl.style.setProperty("--qtv-popup-text", isLight ? "#453936" : "#f8fafc");
-  popupEl.style.setProperty("--qtv-popup-text-secondary", isLight ? "#635551" : "#cbd5e1");
-  popupEl.style.setProperty("--text-secondary", isLight ? "#635551" : "#cbd5e1");
   popupEl.style.setProperty("--qtv-popup-muted", isLight ? "#635551" : "#94a3b8");
 }
 
