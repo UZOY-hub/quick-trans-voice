@@ -1,6 +1,10 @@
 const FAVORITES_STORAGE_KEY = "qtvFavorites";
 const CUSTOM_TAGS_STORAGE_KEY = "qtvCustomTags";
 const FAVORITES_EXPORT_ACTION_KEY = "qtvFavoritesExportAction";
+let sharedExportActionMode = "copy";
+let sharedExportActionReady = Promise.resolve();
+let syncAllExportActionLabels = null;
+let toggleSharedExportActionMode = null;
 const DAILY_ADD_LIMIT = 20;
 
 function isFavoritesContextValid() {
@@ -705,6 +709,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   const exportMdBtn = document.getElementById("exportMdBtn");
   const exportCsvBtn = document.getElementById("exportCsvBtn");
   const toggleExportActionBtn = document.getElementById("toggleExportActionBtn");
+  const hofExportMdBtn = document.getElementById("hofExportMdBtn");
+  const hofExportCsvBtn = document.getElementById("hofExportCsvBtn");
+  const hofToggleExportActionBtn = document.getElementById("hofToggleExportActionBtn");
   const newTagInput = document.getElementById("newTagInput");
   const addTagBtn = document.getElementById("addTagBtn");
   const tagFilterList = document.getElementById("tagFilterList");
@@ -1287,17 +1294,25 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
   function syncExportActionUi() {
     const isDownload = exportActionMode === "download";
-    const actionLabel = isDownload ? "DL" : "ｺﾋﾟｰ";
+    const actionLabel = isDownload ? "DL" : "コピー";
     if (exportMdBtn) exportMdBtn.textContent = `MD ${actionLabel}`;
     if (exportCsvBtn) exportCsvBtn.textContent = `CSV ${actionLabel}`;
+    if (hofExportMdBtn) hofExportMdBtn.textContent = `MD ${actionLabel}`;
+    if (hofExportCsvBtn) hofExportCsvBtn.textContent = `CSV ${actionLabel}`;
     if (toggleExportActionBtn) {
       toggleExportActionBtn.textContent = actionLabel;
       toggleExportActionBtn.setAttribute("aria-pressed", String(isDownload));
     }
+    if (hofToggleExportActionBtn) {
+      hofToggleExportActionBtn.textContent = actionLabel;
+      hofToggleExportActionBtn.setAttribute("aria-pressed", String(isDownload));
+    }
   }
+  syncAllExportActionLabels = syncExportActionUi;
 
   async function loadExportActionMode() {
     exportActionMode = "copy";
+    sharedExportActionMode = "copy";
     if (isFavoritesContextValid()) {
       try {
         await new Promise((resolve, reject) => {
@@ -1310,6 +1325,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
             if (isFavoritesContextValid()) {
               const saved = prefs && prefs[FAVORITES_EXPORT_ACTION_KEY];
               exportActionMode = saved === "download" ? "download" : "copy";
+              sharedExportActionMode = exportActionMode;
             }
             resolve();
           });
@@ -1322,10 +1338,12 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   }
 
   const exportActionModeReady = loadExportActionMode();
+  sharedExportActionReady = exportActionModeReady;
 
   async function toggleExportActionMode() {
     await exportActionModeReady;
     exportActionMode = exportActionMode === "copy" ? "download" : "copy";
+    sharedExportActionMode = exportActionMode;
     syncExportActionUi();
     if (isFavoritesContextValid()) {
       try {
@@ -1347,6 +1365,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       }
     }
   }
+  toggleSharedExportActionMode = toggleExportActionMode;
 
   async function runMarkdownExport() {
     await exportActionModeReady;
@@ -1492,6 +1511,14 @@ async function unmarkHallOfFameItem(itemId) {
 
 async function clearHallOfFameList() {
   return saveHallOfFameList([]);
+}
+
+async function deleteHallOfFameItem(itemId) {
+  if (!itemId) return false;
+  const hofList = await getHallOfFameList();
+  if (!hofList.some((item) => item.id === itemId)) return false;
+  const nextHofList = hofList.filter((item) => item.id !== itemId);
+  return saveHallOfFameList(nextHofList);
 }
 
 /**
@@ -1726,22 +1753,31 @@ function buildHallOfFameCsv(items) {
 }
 
 async function handleHallOfFameExport(format) {
+  await sharedExportActionReady;
   const hofList = await getHallOfFameList();
   if (!hofList || hofList.length === 0) {
     alert("殿堂入りのデータはありません。");
     return;
   }
 
+  const isMd = format === "md";
+  const content = isMd ? buildHallOfFameMarkdown(hofList) : buildHallOfFameCsv(hofList);
+
+  if (sharedExportActionMode === "copy") {
+    await copyTextToClipboard(content);
+    return;
+  }
+
   const stamp = new Date().toISOString().slice(0, 10);
-  if (format === "md") {
+  if (isMd) {
     downloadTextFile(
-      buildHallOfFameMarkdown(hofList),
+      content,
       `hall-of-fame-${stamp}.md`,
       "text/markdown;charset=utf-8"
     );
   } else {
     downloadTextFile(
-      buildHallOfFameCsv(hofList),
+      content,
       `hall-of-fame-${stamp}.csv`,
       "text/csv;charset=utf-8"
     );
@@ -1757,6 +1793,10 @@ async function handleHallOfFameExport(format) {
 }
 
 async function renderHallOfFameSection() {
+  if (typeof syncAllExportActionLabels === "function") {
+    syncAllExportActionLabels();
+  }
+
   const toggleBtn = document.getElementById("toggleHallOfFameBtn");
   const sectionEl = document.getElementById("hallOfFameSection");
   const notifyBanner = document.getElementById("hallOfFameNotifyBanner");
@@ -1812,6 +1852,9 @@ async function renderHallOfFameSection() {
     subLine.style.cssText = "font-weight:500; font-size:14px; color:#cbd5e1;";
     subLine.textContent = jaText;
 
+    const actionsWrap = document.createElement("div");
+    actionsWrap.className = "hof-card-actions";
+
     const unmarkBtn = document.createElement("button");
     unmarkBtn.type = "button";
     unmarkBtn.className = "hof-unmark-btn";
@@ -1839,9 +1882,31 @@ async function renderHallOfFameSection() {
       }
     });
 
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "btn-danger";
+    deleteBtn.textContent = "削除";
+    deleteBtn.addEventListener("click", async () => {
+      const confirmed = window.confirm(
+        `「${labelText}」を殿堂入りから削除しますか？この操作は元に戻せません。`
+      );
+      if (!confirmed) return;
+
+      const ok = await deleteHallOfFameItem(item.id);
+      if (!ok) {
+        if (typeof window.__qtvShowToast === "function") {
+          window.__qtvShowToast("殿堂入りの削除に失敗しました。");
+        }
+        return;
+      }
+
+      await renderHallOfFameSection();
+    });
+
+    actionsWrap.append(unmarkBtn, deleteBtn);
     row.appendChild(topLine);
     row.appendChild(subLine);
-    row.appendChild(unmarkBtn);
+    row.appendChild(actionsWrap);
     listContainer.appendChild(row);
   });
 }
@@ -1851,6 +1916,7 @@ function initHallOfFameUI() {
   const sectionEl = document.getElementById("hallOfFameSection");
   const mdBtn = document.getElementById("hofExportMdBtn");
   const csvBtn = document.getElementById("hofExportCsvBtn");
+  const hofToggleBtn = document.getElementById("hofToggleExportActionBtn");
 
   if (!toggleBtn || !sectionEl) return;
 
@@ -1871,6 +1937,9 @@ function initHallOfFameUI() {
   }
   if (csvBtn) {
     csvBtn.addEventListener("click", () => handleHallOfFameExport("csv"));
+  }
+  if (hofToggleBtn && typeof toggleSharedExportActionMode === "function") {
+    hofToggleBtn.addEventListener("click", toggleSharedExportActionMode);
   }
 
   renderHallOfFameSection();

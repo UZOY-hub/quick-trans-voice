@@ -431,10 +431,15 @@
       background: #0f172a;
       margin-bottom: 8px;
     }
-    .hof-unmark-btn {
+    .hof-card-actions {
       position: absolute;
       right: 10px;
       bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hof-unmark-btn {
       padding: 6px 12px;
       border-radius: 6px;
       background: #334155;
@@ -546,7 +551,7 @@
       <button
         id="toggleBulkImportBtn"
         type="button"
-        style="padding: 8px 14px; border-radius: 8px; background: #a3a3a3; font-size: 13px; font-weight: 700; cursor: pointer;"
+        style="padding: 8px 14px; border-radius: 8px; background: #1e293b; font-size: 13px; font-weight: 700; cursor: pointer; color: #f8fafc;"
       >
         📋 テキスト登録
       </button>
@@ -562,21 +567,16 @@
     >
       <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
         <strong style="font-size: 15px; color: #fde047;">🏆 殿堂入り一覧</strong>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <div class="export-action-group" role="group" aria-label="殿堂入りMD・CSV出力">
+          <button id="hofExportMdBtn" class="btn-md export-run-btn" type="button">MD コピー</button>
+          <button id="hofExportCsvBtn" class="btn-csv export-run-btn" type="button">CSV コピー</button>
           <button
-            id="hofExportMdBtn"
+            id="hofToggleExportActionBtn"
+            class="export-mode-toggle-btn"
             type="button"
-            style="padding: 7px 12px; border: none; border-radius: 7px; background: #3b82f6; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;"
-          >
-            MD DL
-          </button>
-          <button
-            id="hofExportCsvBtn"
-            type="button"
-            style="padding: 7px 12px; border: none; border-radius: 7px; background: #0ea5e9; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;"
-          >
-            CSV DL
-          </button>
+            title="クリックで「コピー」と「DL」を切り替え"
+            aria-pressed="false"
+          >コピー</button>
         </div>
       </div>
 
@@ -592,7 +592,7 @@
     >
       <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
         <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
-          <strong style="font-size: 15px; color: #a3a3a3;">📋 テキスト登録（Markdown形式）</strong>
+          <strong style="font-size: 15px; color: #a3a3a3;">📋 テキスト登録</strong>
           <button
             id="copyBulkPromptBtn"
             class="btn-sub"
