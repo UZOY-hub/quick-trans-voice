@@ -1155,6 +1155,10 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         link.rel = "noopener noreferrer";
         link.textContent = item.pageTitle || item.pageUrl;
         footer.appendChild(link);
+      } else if (item.pageTitle === "テキスト登録" || item.pageTitle === "テキスト一括登録") {
+        const sourceLabel = document.createElement("span");
+        sourceLabel.textContent = "テキスト登録";
+        footer.appendChild(sourceLabel);
       } else {
         footer.appendChild(document.createElement("span"));
       }
@@ -1946,7 +1950,7 @@ async function registerBulkFavoriteEntries(entries) {
       translatedText: entry.jaText,
       sourceIsJa: false,
       pageUrl: "",
-      pageTitle: "テキスト一括登録",
+      pageTitle: "テキスト登録",
       tags: entry.tags
     });
     if (!res || !res.ok || !res.item) continue;
