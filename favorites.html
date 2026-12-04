@@ -32,9 +32,39 @@
       margin: 0;
     }
     .export-group {
-      display: flex;
+      display: inline-flex;
+      align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
+    }
+    .export-action-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 8px;
+      background: #1e293b;
+      border: 2px solid #334155;
+    }
+    .export-run-btn {
+      padding: 9px 10px;
+      border-radius: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .export-mode-toggle-btn {
+      padding: 10px 5px;
+      border-radius: 6px;
+      background: #0f172a;
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.2;
+    }
+    .export-mode-toggle-btn:hover {
+      background: #334155;
+      color: #f8fafc;
     }
     button {
       padding: 8px 12px;
@@ -491,10 +521,17 @@
       <h1>⭐️ お気に入り</h1>
       <div class="export-group">
         <button id="openReviewFromListBtn" style="background:#16a34a; color:#fff; font-size:15px;" type="button">🧠 復習モード</button>
-        <button id="copyMdBtn" class="btn-md" type="button">MDコピー</button>
-        <button id="downloadMdBtn" class="btn-md" type="button">MDダウンロード</button>
-        <button id="copyCsvBtn" class="btn-csv" type="button">CSVコピー</button>
-        <button id="downloadCsvBtn" class="btn-csv" type="button">CSVダウンロード</button>
+        <div class="export-action-group" role="group" aria-label="MD・CSV出力">
+          <button id="exportMdBtn" class="btn-md export-run-btn" type="button">MD コピー</button>
+          <button id="exportCsvBtn" class="btn-csv export-run-btn" type="button">CSV コピー</button>
+          <button
+            id="toggleExportActionBtn"
+            class="export-mode-toggle-btn"
+            type="button"
+            title="クリックで「コピー」と「DL」を切り替え"
+            aria-pressed="false"
+          >コピー</button>
+        </div>
       </div>
     </div>
 
@@ -529,16 +566,16 @@
           <button
             id="hofExportMdBtn"
             type="button"
-            style="padding: 7px 12px; border: none; border-radius: 7px; background: #3b82f6; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;"
+            style="padding: 7px 12px; border: none; border-radius: 7px; background: #3b82f6; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;"
           >
-            MDダウンロード
+            MD DL
           </button>
           <button
             id="hofExportCsvBtn"
             type="button"
-            style="padding: 7px 12px; border: none; border-radius: 7px; background: #0ea5e9; color: #fff; font-size: 12px; font-weight: 600; cursor: pointer;"
+            style="padding: 7px 12px; border: none; border-radius: 7px; background: #0ea5e9; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;"
           >
-            CSVダウンロード
+            CSV DL
           </button>
         </div>
       </div>

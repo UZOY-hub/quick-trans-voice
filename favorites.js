@@ -1,5 +1,6 @@
 const FAVORITES_STORAGE_KEY = "qtvFavorites";
 const CUSTOM_TAGS_STORAGE_KEY = "qtvCustomTags";
+const FAVORITES_EXPORT_ACTION_KEY = "qtvFavoritesExportAction";
 const DAILY_ADD_LIMIT = 20;
 
 function isFavoritesContextValid() {
@@ -701,10 +702,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   const countLabel = document.getElementById("countLabel");
   const listContainer = document.getElementById("favoritesList");
   const toastEl = document.getElementById("toast");
-  const copyMdBtn = document.getElementById("copyMdBtn");
-  const downloadMdBtn = document.getElementById("downloadMdBtn");
-  const copyCsvBtn = document.getElementById("copyCsvBtn");
-  const downloadCsvBtn = document.getElementById("downloadCsvBtn");
+  const exportMdBtn = document.getElementById("exportMdBtn");
+  const exportCsvBtn = document.getElementById("exportCsvBtn");
+  const toggleExportActionBtn = document.getElementById("toggleExportActionBtn");
   const newTagInput = document.getElementById("newTagInput");
   const addTagBtn = document.getElementById("addTagBtn");
   const tagFilterList = document.getElementById("tagFilterList");
@@ -714,6 +714,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
   let allItems = [];
   let customTags = [];
+  let exportActionMode = "copy";
   let selectedTagFilter = "__ALL__"; // "__ALL__" | "__UNTAGGED__" | "<tagName>"
   const openMemoCardIds = new Set();
   const editingJaCardIds = new Set();
@@ -1284,41 +1285,108 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
   }
 
-  copyMdBtn.addEventListener("click", async () => {
-    const items = getExportTargetItems();
-    if (items.length === 0) return showToast("出力する項目がありません。");
-    const ok = await copyTextToClipboard(buildFavoritesMarkdown(items));
-    showToast(ok ? "Markdownをクリップボードにコピーしました。" : "コピーに失敗しました。");
-  });
+  function syncExportActionUi() {
+    const isDownload = exportActionMode === "download";
+    const actionLabel = isDownload ? "DL" : "ｺﾋﾟｰ";
+    if (exportMdBtn) exportMdBtn.textContent = `MD ${actionLabel}`;
+    if (exportCsvBtn) exportCsvBtn.textContent = `CSV ${actionLabel}`;
+    if (toggleExportActionBtn) {
+      toggleExportActionBtn.textContent = actionLabel;
+      toggleExportActionBtn.setAttribute("aria-pressed", String(isDownload));
+    }
+  }
 
-  downloadMdBtn.addEventListener("click", () => {
-    const items = getExportTargetItems();
-    if (items.length === 0) return showToast("出力する項目がありません。");
-    downloadTextFile(
-      buildFavoritesMarkdown(items),
-      `quick-trans-favorites-${getDateStamp()}.md`,
-      "text/markdown;charset=utf-8"
-    );
-    showToast("Markdownファイルをダウンロードしました。");
-  });
+  async function loadExportActionMode() {
+    exportActionMode = "copy";
+    if (isFavoritesContextValid()) {
+      try {
+        await new Promise((resolve, reject) => {
+          chrome.storage.local.get({ [FAVORITES_EXPORT_ACTION_KEY]: "copy" }, (prefs) => {
+            const lastError = chrome.runtime && chrome.runtime.lastError;
+            if (lastError) {
+              reject(new Error(lastError.message));
+              return;
+            }
+            if (isFavoritesContextValid()) {
+              const saved = prefs && prefs[FAVORITES_EXPORT_ACTION_KEY];
+              exportActionMode = saved === "download" ? "download" : "copy";
+            }
+            resolve();
+          });
+        });
+      } catch (error) {
+        showToast(`出力設定の読み込みに失敗しました: ${error.message}`);
+      }
+    }
+    syncExportActionUi();
+  }
 
-  copyCsvBtn.addEventListener("click", async () => {
-    const items = getExportTargetItems();
-    if (items.length === 0) return showToast("出力する項目がありません。");
-    const ok = await copyTextToClipboard(buildFavoritesCsv(items));
-    showToast(ok ? "CSVをクリップボードにコピーしました。" : "コピーに失敗しました。");
-  });
+  const exportActionModeReady = loadExportActionMode();
 
-  downloadCsvBtn.addEventListener("click", () => {
+  async function toggleExportActionMode() {
+    await exportActionModeReady;
+    exportActionMode = exportActionMode === "copy" ? "download" : "copy";
+    syncExportActionUi();
+    if (isFavoritesContextValid()) {
+      try {
+        await new Promise((resolve, reject) => {
+          chrome.storage.local.set(
+            { [FAVORITES_EXPORT_ACTION_KEY]: exportActionMode },
+            () => {
+              const lastError = chrome.runtime && chrome.runtime.lastError;
+              if (lastError) {
+                reject(new Error(lastError.message));
+                return;
+              }
+              resolve();
+            }
+          );
+        });
+      } catch (error) {
+        showToast(`出力設定の保存に失敗しました: ${error.message}`);
+      }
+    }
+  }
+
+  async function runMarkdownExport() {
+    await exportActionModeReady;
     const items = getExportTargetItems();
     if (items.length === 0) return showToast("出力する項目がありません。");
-    downloadTextFile(
-      buildFavoritesCsv(items),
-      `quick-trans-favorites-${getDateStamp()}.csv`,
-      "text/csv;charset=utf-8"
-    );
-    showToast("CSVファイルをダウンロードしました。");
-  });
+    const markdown = buildFavoritesMarkdown(items);
+    if (exportActionMode === "download") {
+      downloadTextFile(
+        markdown,
+        `quick-trans-favorites-${getDateStamp()}.md`,
+        "text/markdown;charset=utf-8"
+      );
+      showToast("Markdownファイルをダウンロードしました。");
+    } else {
+      const ok = await copyTextToClipboard(markdown);
+      showToast(ok ? "Markdownをクリップボードにコピーしました。" : "コピーに失敗しました。");
+    }
+  }
+
+  async function runCsvExport() {
+    await exportActionModeReady;
+    const items = getExportTargetItems();
+    if (items.length === 0) return showToast("出力する項目がありません。");
+    const csv = buildFavoritesCsv(items);
+    if (exportActionMode === "download") {
+      downloadTextFile(
+        csv,
+        `quick-trans-favorites-${getDateStamp()}.csv`,
+        "text/csv;charset=utf-8"
+      );
+      showToast("CSVファイルをダウンロードしました。");
+    } else {
+      const ok = await copyTextToClipboard(csv);
+      showToast(ok ? "CSVをクリップボードにコピーしました。" : "コピーに失敗しました。");
+    }
+  }
+
+  if (exportMdBtn) exportMdBtn.addEventListener("click", runMarkdownExport);
+  if (exportCsvBtn) exportCsvBtn.addEventListener("click", runCsvExport);
+  if (toggleExportActionBtn) toggleExportActionBtn.addEventListener("click", toggleExportActionMode);
 
   searchInput.addEventListener("input", renderList);
 
