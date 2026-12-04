@@ -1596,17 +1596,7 @@ if (window.location.protocol === "chrome-extension:") {
   const openReviewFromListBtn = document.getElementById("openReviewFromListBtn");
   if (openReviewFromListBtn) {
     openReviewFromListBtn.addEventListener("click", () => {
-      const activeChip = document.querySelector("#tagFilterList .filter-chip.active");
-      let tagParam = "__ALL__";
-      if (activeChip) {
-        const text = activeChip.textContent.replace(/✕$/, "").trim();
-        if (text === "タグ未設定") {
-          tagParam = "__UNTAGGED__";
-        } else if (text.startsWith("#")) {
-          tagParam = text.slice(1);
-        }
-      }
-      const url = chrome.runtime.getURL(`review.html?tag=${encodeURIComponent(tagParam)}`);
+      const url = chrome.runtime.getURL("review.html");
       window.open(url, "_blank");
     });
   }

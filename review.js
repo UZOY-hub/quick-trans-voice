@@ -5,6 +5,9 @@ const REVIEW_DAILY_GOAL_KEY = "qtvReviewDailyGoal";
 const REVIEW_FORMAT_KEY = "qtvReviewFormat";
 const QUIZ_TIME_LIMIT_KEY = "qtvQuizTimeLimitSec";
 const REVIEW_CONTROLS_COLLAPSED_KEY = "qtvReviewControlsCollapsed";
+const REVIEW_STUDY_MODE_KEY = "qtvReviewStudyMode";
+const REVIEW_TAG_FILTER_KEY = "qtvReviewTagFilter";
+const REVIEW_DIRECTION_KEY = "qtvReviewDirection";
 const DEFAULT_DAILY_GOAL = 15;
 const DEFAULT_QUIZ_TIME_LIMIT = 10;
 
@@ -300,6 +303,44 @@ function saveAutoSpeakPref(key, value) {
   } catch (_) { }
 }
 
+async function loadReviewSelectionPrefs() {
+  const fallback = {
+    mode: "srs",
+    tag: "",
+    direction: "en-to-ja"
+  };
+  if (!hasReviewLocalStorage()) {
+    return fallback;
+  }
+  try {
+    const prefs = await getReviewStorage({
+      [REVIEW_STUDY_MODE_KEY]: "srs",
+      [REVIEW_TAG_FILTER_KEY]: "",
+      [REVIEW_DIRECTION_KEY]: "en-to-ja"
+    });
+    const mode = ["srs", "manual", "practice"].includes(prefs[REVIEW_STUDY_MODE_KEY])
+      ? prefs[REVIEW_STUDY_MODE_KEY]
+      : "srs";
+    const direction = ["en-to-ja", "ja-to-en"].includes(prefs[REVIEW_DIRECTION_KEY])
+      ? prefs[REVIEW_DIRECTION_KEY]
+      : "en-to-ja";
+    const tag = typeof prefs[REVIEW_TAG_FILTER_KEY] === "string"
+      ? prefs[REVIEW_TAG_FILTER_KEY].trim()
+      : "";
+    return { mode, tag, direction };
+  } catch (error) {
+    console.error("Failed to load review selection preferences.", error);
+    return fallback;
+  }
+}
+
+function saveReviewSelectionPref(key, value) {
+  if (!hasReviewLocalStorage()) return;
+  try {
+    chrome.storage.local.set({ [key]: value });
+  } catch (_) {}
+}
+
 function pickVoice(targetLang) {
   const voices = loadVoices();
   if (!voices || voices.length === 0) return null;
@@ -390,12 +431,15 @@ function populateTagSelect(initialTag = "__ALL__") {
     tagFilterSelect.appendChild(opt);
   });
 
+  const normalizedInitial = String(initialTag || "").trim();
   if (
-    initialTag === "__ALL__" ||
-    initialTag === "__UNTAGGED__" ||
-    merged.includes(initialTag)
+    normalizedInitial === "__ALL__" ||
+    normalizedInitial === "__UNTAGGED__" ||
+    merged.includes(normalizedInitial)
   ) {
-    tagFilterSelect.value = initialTag;
+    tagFilterSelect.value = normalizedInitial || "__ALL__";
+  } else {
+    tagFilterSelect.value = "__ALL__";
   }
 }
 
@@ -1325,8 +1369,14 @@ async function handleRateCard(rating) {
   renderCurrentCard();
 }
 
-studyModeSelect.addEventListener("change", rebuildSession);
-tagFilterSelect.addEventListener("change", rebuildSession);
+studyModeSelect.addEventListener("change", () => {
+  saveReviewSelectionPref(REVIEW_STUDY_MODE_KEY, studyModeSelect.value);
+  rebuildSession();
+});
+tagFilterSelect.addEventListener("change", () => {
+  saveReviewSelectionPref(REVIEW_TAG_FILTER_KEY, tagFilterSelect.value);
+  rebuildSession();
+});
 if (toggleControlsBtn) {
   toggleControlsBtn.addEventListener("click", toggleReviewControls);
 }
@@ -1337,6 +1387,7 @@ if (modeQuizBtn) {
   modeQuizBtn.addEventListener("click", () => setReviewFormatMode("quiz"));
 }
 directionSelect.addEventListener("change", () => {
+  saveReviewSelectionPref(REVIEW_DIRECTION_KEY, directionSelect.value);
   isAnswerRevealed = false;
   if (reviewFormat === "quiz") renderQuizQuestionCard();
   else renderCurrentCard();
@@ -1419,12 +1470,22 @@ async function initReviewPage() {
   await Promise.all([loadQuizPrefs(), refreshAllKnownItemsForQuiz()]);
   syncReviewFormatButtons();
 
+  const selectionPrefs = await loadReviewSelectionPrefs();
   const params = new URLSearchParams(window.location.search);
-  const initialTag = params.get("tag") || "__ALL__";
+  const queryTag = params.get("tag");
+  const savedTag =
+    typeof selectionPrefs.tag === "string" && selectionPrefs.tag.trim()
+      ? selectionPrefs.tag.trim()
+      : "";
+  const initialTag =
+    savedTag || (queryTag && queryTag.trim() ? queryTag.trim() : "__ALL__");
   const initialMode = params.get("mode");
   if (initialMode === "manual" || initialMode === "srs" || initialMode === "practice") {
     studyModeSelect.value = initialMode;
+  } else {
+    studyModeSelect.value = selectionPrefs.mode;
   }
+  directionSelect.value = selectionPrefs.direction;
 
   populateTagSelect(initialTag);
   await loadDailyGoalAndLearned();
