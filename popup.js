@@ -601,6 +601,14 @@ popupEnabledCheckbox.addEventListener("change", () => {
 
 rateRange.addEventListener("input", updateRateLabel);
 
+enSelect.addEventListener("change", () => {
+  speakWithCurrentSettings("Hello, this is a voice test.", "en-US");
+});
+
+jaSelect.addEventListener("change", () => {
+  speakWithCurrentSettings("こんにちは、これは音声テストです", "ja-JP");
+});
+
 saveBtn.addEventListener("click", () => {
   const popupEnabled = Boolean(popupEnabledCheckbox.checked);
   const autoSpeak = Boolean(autoSpeakCheckbox.checked);
