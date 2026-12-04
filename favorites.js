@@ -596,17 +596,24 @@ function getItemTagsArray(item) {
 /**
  * MD 文字列生成（殿堂入り・お気に入り一覧 共通形式）
  * - タグが1つ以上ある場合のみ ` **タグ**: ...` 行を出力し、未設定時は行自体を省略
+ * - オプション未指定時は殿堂入り側の既存形式を維持
  */
 function buildPhraseMarkdown(items, options = {}) {
   const title = options.title || "殿堂入りフレーズ一覧";
-  const exportedAtStr = formatDateTimeJp(options.exportedAt || new Date());
-  const lines = [`# ${title}`, "", `- 出力日時: ${exportedAtStr}`, ""];
+  const exportedAt = options.exportedAt || new Date();
+  const includeHeader = options.includeHeader !== false;
+  const includeCreatedAt = options.includeCreatedAt !== false;
+  const preserveMemoNewlines = options.preserveMemoNewlines === true;
+  const lines = [];
+  if (includeHeader) {
+    const exportedAtStr = formatDateTimeJp(exportedAt);
+    lines.push(`# ${title}`, "", `- 出力日時: ${exportedAtStr}`, "");
+  }
 
   items.forEach((item) => {
     const { enText, jaText } = getItemEnJa(item);
     const tags = getItemTagsArray(item);
     const memoText = String((item && item.memo) || "").trim();
-    const createdStr = formatDateTimeJp(item.createdAt || item.hallOfFameAt || "");
 
     lines.push("##");
     lines.push(` **英文**: ${enText.replace(/\r?\n/g, " / ")}`);
@@ -615,15 +622,21 @@ function buildPhraseMarkdown(items, options = {}) {
       lines.push(` **タグ**: ${tags.join(", ")}`);
     }
     if (memoText) {
-      lines.push(` **メモ**: ${memoText.replace(/\r?\n/g, " ")}`);
+      const memo = preserveMemoNewlines
+        ? memoText.replace(/\r\n?/g, "\n")
+        : memoText.replace(/\r?\n/g, " ");
+      lines.push(` **メモ**: ${memo}`);
     }
-    if (createdStr) {
-      lines.push(` **登録日時**: ${createdStr}`);
+    if (includeCreatedAt) {
+      const createdStr = formatDateTimeJp(item.createdAt || item.hallOfFameAt || "");
+      if (createdStr) {
+        lines.push(` **登録日時**: ${createdStr}`);
+      }
     }
     lines.push("");
   });
 
-  return lines.join("\n").trimEnd() + "\n";
+  return lines.length ? `${lines.join("\n").trimEnd()}\n` : "";
 }
 
 function escapeCsvCell(val) {
@@ -656,8 +669,9 @@ function buildPhraseCsv(items) {
  */
 function buildFavoritesMarkdown(items) {
   return buildPhraseMarkdown(items, {
-    title: "お気に入りリスト",
-    exportedAt: new Date()
+    includeHeader: false,
+    includeCreatedAt: false,
+    preserveMemoNewlines: true
   });
 }
 

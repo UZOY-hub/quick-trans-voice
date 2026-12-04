@@ -284,20 +284,19 @@
     .theme-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: flex-end;
       gap: 8px;
     }
     .section {
-      margin-top: 12px;
+      margin-top: 25px;
       padding: 8px;
       border: 1px solid var(--border-color);
       border-radius: 6px;
       background: var(--bg-surface);
     }
     .section-title {
-      margin-bottom: 6px;
       color: var(--text-main);
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 600;
     }
     .theme-label {
@@ -309,11 +308,10 @@
       gap: 6px;
     }
     .theme-btn {
-      padding: 4px 10px;
-      font-size: 11px;
+      padding: 9px 18px;
+      font-size: 13px;
       line-height: 1.2;
       border-radius: 6px;
-      border: 1px solid var(--theme-btn-border);
       background: var(--theme-btn-bg);
       color: var(--theme-btn-text);
       cursor: pointer;
@@ -327,8 +325,20 @@
     body.light-theme .btn-primary {
       background: #db7d46;
     }
-    body.light-theme #manualActionBtns .btn-primary.speak-en-action {
+    body.light-theme .rate-val {
+      color: #491b10;
+    }
+    body.light-theme .theme-btn.is-active {
+      background: #e5833d;
+    }
+    body.light-theme #manualActionBtns .btn-primary {
       background: #3b82f6;
+    }
+    body.light-theme #status {
+      color: #491b10;
+    }
+    body.light-theme #manualTransFeedback {
+      color: #491b10 !important;
     }
     body.light-theme input[type="range"] {
       accent-color: #db7d46;
@@ -428,10 +438,10 @@
       <input id="autoSpeakCheckbox" type="checkbox" checked />
     </div>
 
-    <label for="enVoiceSelect">英語（en-*）の音声</label>
+    <label for="enVoiceSelect">英語音声</label>
     <select id="enVoiceSelect"></select>
 
-    <label for="jaVoiceSelect">日本語（ja-*）の音声</label>
+    <label for="jaVoiceSelect">日本語音声</label>
     <select id="jaVoiceSelect"></select>
 
     <div class="rate-row">
@@ -447,7 +457,6 @@
     <div class="section">
       <div class="section-title">テーマ設定</div>
       <div class="theme-row">
-        <span class="theme-label">表示テーマ</span>
         <div class="theme-switch-group" role="group" aria-label="表示テーマ切り替え">
           <button type="button" id="themeDarkBtn" class="theme-btn is-active" data-theme="dark">ダーク</button>
           <button type="button" id="themeLightBtn" class="theme-btn" data-theme="light">ライト</button>

@@ -157,7 +157,7 @@
     }
     .quiz-cushion-box {
       background: var(--rev-card-bg);
-      border: 1px solid var(--rev-border);
+      border: 2px solid var(--rev-border);
       border-radius: 14px;
       padding: 45px 24px;
       text-align: center;
@@ -226,7 +226,7 @@
       white-space: nowrap;
       color: var(--rev-text-secondary);
     }
-    .quiz-timer-value.urgent { color: #fbbf24; }
+    .quiz-timer-value.urgent { color: #c99000; }
     .quiz-timer-value.expired { color: #f87171; }
     .quiz-options-grid {
       display: grid;
@@ -400,7 +400,7 @@
     }
     .flashcard {
       background: var(--rev-card-bg);
-      border: 1px solid var(--rev-border);
+      border: 2px solid var(--rev-border);
       border-radius: 14px;
       padding: 24px 22px;
       min-height: 290px;
@@ -544,6 +544,9 @@
     body.light-theme .quiz-next-btn {
       background: #e5833d;
     }
+    body.light-theme .mode-switch-btn:not(.is-inactive) {
+      background: #827875;
+    }
     body.light-theme .btn-primary.speak-en-action {
       background: #3b82f6;
     }
@@ -557,8 +560,34 @@
     body.light-theme .memo-back-box {
       color: #6e2c00;
     }
+    body.light-theme .srs-badge {
+      color: #ffffff;
+    }
+    body.light-theme .quiz-cushion-box,
+    body.light-theme .quiz-time-input {
+      background: #dfd8d3;
+    }
+    body.light-theme .quiz-time-setting {
+      background: #c2bdbc;
+    }
     body.light-theme .daily-goal-target-input {
-      background: #6b615e;
+      background: #827875;
+    }
+    body.light-theme .daily-goal-box {
+      background: #584d3d38;
+    }
+    body.light-theme .quiz-timer-bar {
+      background: #d1cac6;
+    }
+    body.light-theme .quiz-option-btn.is-correct {
+      background: #59a977;
+      border: none;
+    }
+    body.light-theme .quiz-option-btn.is-wrong {
+      background: #c87575;
+    }
+    body.light-theme .quiz-option-btn:not(.is-correct):not(.is-wrong) {
+      background: #d1cac6;
     }
     body.light-theme .quiz-elapsed-fill {
       background: #7d6352;
@@ -567,11 +596,20 @@
       color: #d12a2a;
     }
     body.light-theme .quiz-option-btn:hover:not(:disabled) {
-      background: #826052;
+      background: #827875;
       color: #ffffff;
     }
     body.light-theme .quiz-option-btn.is-wrong {
       color: #fff;
+    }
+    body.light-theme .quiz-feedback-box {
+      background: #ebe4df;
+    }
+    body.light-theme .flashcard {
+      background: #dfd8d3;
+    }
+    body.light-theme .shortcut-hint {
+      color: #635551;
     }
   </style>
 </head>

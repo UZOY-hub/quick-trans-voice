@@ -979,10 +979,10 @@ function renderQuizQuestionCard() {
         status.style.color = isLightTheme ? "#d12a2a" : "#f87171";
         status.textContent = "❌ 不正解…";
       } else if (currentQuizOutcome.isWithinTimeLimit) {
-        status.style.color = "#4ade80";
+        status.style.color = isLightTheme ? "#00b140" : "#4ade80";
         status.textContent = "⭕ 制限時間内に正解！";
       } else {
-        status.style.color = "#38bdf8";
+        status.style.color = isLightTheme ? "#049ce0" : "#38bdf8";
         status.textContent = "⭕ 時間切れ後ですが正解！";
       }
     } else if (currentQuizOutcome.hallOfFameMoved) {
@@ -992,10 +992,10 @@ function renderQuizQuestionCard() {
       status.style.color = isLightTheme ? "#d12a2a" : "#f87171";
       status.textContent = "❌ 不正解…もう一度出題されます";
     } else if (currentQuizOutcome.isWithinTimeLimit) {
-      status.style.color = "#4ade80";
+      status.style.color = isLightTheme ? "#00b140" : "#4ade80";
       status.textContent = `⭕ 制限時間内に正解！（${currentQuizOutcome.quizEasyStreak}/3回）`;
     } else {
-      status.style.color = "#38bdf8";
+      status.style.color = isLightTheme ? "#049ce0" : "#38bdf8";
       status.textContent = "⭕ 時間切れ後ですが正解！";
     }
     feedback.appendChild(status);
