@@ -180,7 +180,7 @@
     #toast {
       min-height: 20px;
       font-size: 13px;
-      color: #38bdf8;
+      color: #a3a3a3;
       margin: 10px 10px 10px 0;
     }
     .card {
@@ -201,7 +201,7 @@
     .badge {
       background: #0f172a;
       border: 1px solid #475569;
-      color: #38bdf8;
+      color: #a3a3a3;
       padding: 2px 7px;
       border-radius: 4px;
       font-weight: bold;
@@ -281,6 +281,7 @@
     .memo-toggle-btn.has-memo {
       background: rgba(245, 158, 11, 0.16);
       color: #fcd34d;
+      padding: 6px 12px;
     }
     .memo-editor-box {
       margin-top: 8px;
@@ -430,7 +431,7 @@
       padding: 5px 11px;
       border-radius: 999px;
       background: #0f172a;
-      color: #7dd3fc;
+      color: #cbd5e1;
       font-size: 13px;
       font-weight: 500;
     }
@@ -506,7 +507,7 @@
       <button
         id="toggleBulkImportBtn"
         type="button"
-        style="padding: 8px 14px; border: 1px solid #38bdf8; border-radius: 8px; background: rgba(56, 189, 248, 0.14); color: #7dd3fc; font-size: 13px; font-weight: 700; cursor: pointer;"
+        style="padding: 8px 14px; border-radius: 8px; background: #a3a3a3; font-size: 13px; font-weight: 700; cursor: pointer;"
       >
         📋 テキスト登録
       </button>
@@ -548,21 +549,20 @@
 
     <div
       id="bulkImportSection"
-      style="display: none; margin-bottom: 18px; padding: 16px; border-radius: 12px; background: #1e293b; border: 2px solid #38bdf8;"
+      style="display: none; margin-bottom: 18px; padding: 16px; border-radius: 12px; background: #1e293b; border: 2px solid #a3a3a3;"
     >
       <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
         <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
-          <strong style="font-size: 15px; color: #7dd3fc;">📋 テキスト登録（Markdown形式）</strong>
+          <strong style="font-size: 15px; color: #a3a3a3;">📋 テキスト登録（Markdown形式）</strong>
           <button
             id="copyBulkPromptBtn"
             class="btn-sub"
             type="button"
             style="padding: 5px 10px; font-size: 12px;"
           >
-            プロンプト
+            プロンプトをコピー
           </button>
         </div>
-        <span style="font-size: 12px; color: #94a3b8;">英文・日本文が揃った項目を一括登録します</span>
       </div>
       <textarea
         id="bulkImportTextarea"
