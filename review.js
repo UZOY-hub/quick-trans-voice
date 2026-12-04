@@ -594,13 +594,16 @@ function buildQuizOptionsForItem(targetItem, isEnToJa) {
   };
 }
 
+function isPracticeMode() {
+  return Boolean(studyModeSelect && studyModeSelect.value === "practice");
+}
+
 function renderQuizCushion() {
   clearQuizTimer();
   cardStage.innerHTML = "";
 
   const scoped = getTagFilteredItems();
   const dueCount = scoped.filter((item) => isCardDue(item)).length;
-  const targetCount = studyModeSelect.value === "srs" ? dueCount : scoped.length;
   progressText.textContent = "準備中";
   dueSummaryText.textContent = `要復習 ${dueCount}件 / 全 ${scoped.length}件`;
 
@@ -609,9 +612,9 @@ function renderQuizCushion() {
   const title = document.createElement("h2");
   title.textContent = "💡4択クイズモード";
   const description = document.createElement("p");
-  description.textContent =
-    `制限時間内の正解は「3日後」、時間切れ後の正解は「1日後」、不正解は「約10分後」に再出現します。 ` +
-    ``;
+  description.textContent = isPracticeMode()
+    ? "練習モードではSRSの進捗や殿堂入りカウントは保存されません。何度でも気軽に練習できます。"
+    : "制限時間内の正解は「3日後」、時間切れ後の正解は「1日後」、不正解は「約10分後」に再出現します。";
   const setting = document.createElement("div");
   setting.className = "quiz-time-setting";
   const label = document.createElement("label");
@@ -725,29 +728,34 @@ async function handleSelectQuizOption(selectedIndex) {
     : 1;
   await incrementTodayLearnedCount();
 
+  const practice = isPracticeMode();
   let result = null;
   let updateFailed = false;
-  try {
-    result = await updateFavoriteQuizSrs(item.id, isCorrect, isWithinTimeLimit);
-  } catch (error) {
-    console.error("Failed to update quiz review progress.", error);
-    updateFailed = true;
-  }
-  if (result && result.ok && result.item) {
-    const itemIndex = allItems.findIndex((candidate) => candidate.id === item.id);
-    if (itemIndex >= 0 && !result.hallOfFameMoved) allItems[itemIndex] = result.item;
-    sessionQueue[currentIndex] = result.item;
-  } else if (result && !result.ok) {
-    updateFailed = true;
+
+  if (!practice) {
+    try {
+      result = await updateFavoriteQuizSrs(item.id, isCorrect, isWithinTimeLimit);
+    } catch (error) {
+      console.error("Failed to update quiz review progress.", error);
+      updateFailed = true;
+    }
+    if (result && result.ok && result.item) {
+      const itemIndex = allItems.findIndex((candidate) => candidate.id === item.id);
+      if (itemIndex >= 0 && !result.hallOfFameMoved) allItems[itemIndex] = result.item;
+      sessionQueue[currentIndex] = result.item;
+    } else if (result && !result.ok) {
+      updateFailed = true;
+    }
   }
 
   currentQuizOutcome = {
     isCorrect,
     isWithinTimeLimit,
+    isPractice: practice,
     rating: result ? result.rating : isCorrect ? (isWithinTimeLimit ? "easy" : "good") : "again",
-    hallOfFameMoved: Boolean(result && result.hallOfFameMoved),
+    hallOfFameMoved: practice ? false : Boolean(result && result.hallOfFameMoved),
     quizEasyStreak:
-      result && typeof result.quizEasyStreak === "number" ? result.quizEasyStreak : 0,
+      !practice && result && typeof result.quizEasyStreak === "number" ? result.quizEasyStreak : 0,
     updateFailed
   };
   if (currentQuizOutcome.hallOfFameMoved) {
@@ -902,7 +910,18 @@ function renderQuizQuestionCard() {
     feedback.className = "quiz-feedback-box";
     const status = document.createElement("div");
     status.className = "quiz-feedback-status";
-    if (currentQuizOutcome.hallOfFameMoved) {
+    if (currentQuizOutcome.isPractice) {
+      if (!currentQuizOutcome.isCorrect) {
+        status.style.color = "#f87171";
+        status.textContent = "❌ 不正解…";
+      } else if (currentQuizOutcome.isWithinTimeLimit) {
+        status.style.color = "#4ade80";
+        status.textContent = "⭕ 制限時間内に正解！";
+      } else {
+        status.style.color = "#38bdf8";
+        status.textContent = "⭕ 時間切れ後ですが正解！";
+      }
+    } else if (currentQuizOutcome.hallOfFameMoved) {
       status.style.color = "#facc15";
       status.textContent = `🏆 正解！「${englishText}」が殿堂入りしました！`;
     } else if (!currentQuizOutcome.isCorrect) {
@@ -982,6 +1001,7 @@ function rebuildSession() {
   const scoped = getTagFilteredItems();
   const nowMs = Date.now();
   const dueItems = scoped.filter((item) => isCardDue(item, nowMs));
+  const sessionItems = mode === "srs" ? [...dueItems] : [...scoped];
 
   dueSummaryText.textContent = `要復習 ${dueItems.length}件 / 全 ${scoped.length}件`;
 
@@ -990,7 +1010,7 @@ function rebuildSession() {
       renderQuizCushion();
       return;
     }
-    sessionQueue = mode === "srs" ? [...dueItems] : [...scoped];
+    sessionQueue = sessionItems;
     currentIndex = 0;
     completedCount = 0;
     quizAnsweredCurrent = false;
@@ -1000,7 +1020,7 @@ function rebuildSession() {
   }
 
   clearQuizTimer();
-  sessionQueue = mode === "srs" ? [...dueItems] : [...scoped];
+  sessionQueue = sessionItems;
   currentIndex = 0;
   completedCount = 0;
   isAnswerRevealed = false;
@@ -1263,32 +1283,35 @@ async function handleRateCard(rating) {
   const item = sessionQueue[currentIndex];
   if (!item) return;
 
-  const res = await updateFavoriteSrs(item.id, rating);
   await incrementTodayLearnedCount();
 
-  if (res && res.hallOfFameMoved) {
-    allItems = allItems.filter((i) => i.id !== item.id);
-    completedCount += 1;
-    currentIndex += 1;
-    isAnswerRevealed = false;
-    renderCurrentCard();
-    await updateReviewHallOfFameBanner();
+  if (!isPracticeMode()) {
+    const res = await updateFavoriteSrs(item.id, rating);
 
-    const { englishText } = getCardTexts(item);
-    const notice = document.createElement("div");
-    notice.style.cssText =
-      "margin-bottom:12px; padding:10px 14px; border-radius:8px; background:rgba(234,179,8,0.18); border:1px solid #facc15; color:#fef08a; font-size:13px; font-weight:700;";
-    notice.textContent = `🏆「${englishText}」が殿堂入りしました！`;
-    cardStage.prepend(notice);
-    return;
-  }
+    if (res && res.hallOfFameMoved) {
+      allItems = allItems.filter((i) => i.id !== item.id);
+      completedCount += 1;
+      currentIndex += 1;
+      isAnswerRevealed = false;
+      renderCurrentCard();
+      await updateReviewHallOfFameBanner();
 
-  if (res && res.ok && res.item) {
-    const idx = allItems.findIndex((i) => i.id === item.id);
-    if (idx >= 0) {
-      allItems[idx] = res.item;
+      const { englishText } = getCardTexts(item);
+      const notice = document.createElement("div");
+      notice.style.cssText =
+        "margin-bottom:12px; padding:10px 14px; border-radius:8px; background:rgba(234,179,8,0.18); border:1px solid #facc15; color:#fef08a; font-size:13px; font-weight:700;";
+      notice.textContent = `🏆「${englishText}」が殿堂入りしました！`;
+      cardStage.prepend(notice);
+      return;
     }
-    sessionQueue[currentIndex] = res.item;
+
+    if (res && res.ok && res.item) {
+      const idx = allItems.findIndex((i) => i.id === item.id);
+      if (idx >= 0) {
+        allItems[idx] = res.item;
+      }
+      sessionQueue[currentIndex] = res.item;
+    }
   }
 
   if (rating === "again") {
@@ -1399,7 +1422,7 @@ async function initReviewPage() {
   const params = new URLSearchParams(window.location.search);
   const initialTag = params.get("tag") || "__ALL__";
   const initialMode = params.get("mode");
-  if (initialMode === "manual" || initialMode === "srs") {
+  if (initialMode === "manual" || initialMode === "srs" || initialMode === "practice") {
     studyModeSelect.value = initialMode;
   }
 
