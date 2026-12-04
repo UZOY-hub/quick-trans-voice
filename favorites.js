@@ -1217,6 +1217,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
   async function refreshAndRender() {
     [allItems, customTags] = await Promise.all([getFavorites(), getCustomTags()]);
+    syncBulkImportCommonTagOptions(customTags);
     renderTagFilters();
     renderList();
   }
@@ -1709,6 +1710,12 @@ async function updateListDailyCountBadge() {
     dailyBadge.title = "クリックで本日追加分のみ絞り込み";
     dailyBadge.style.cssText =
       "margin-left:8px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:var(--fav-card-bg); color:var(--fav-text-secondary); cursor:pointer;";
+    dailyBadge.addEventListener("mouseenter", () => {
+      syncDailyBadgeStyle(dailyBadge, currentTodayCount);
+    });
+    dailyBadge.addEventListener("mouseleave", () => {
+      syncDailyBadgeStyle(dailyBadge, currentTodayCount);
+    });
     dailyBadge.addEventListener("click", () => {
       filterTodayOnly = !filterTodayOnly;
       syncDailyBadgeStyle(dailyBadge, currentTodayCount);
@@ -1724,8 +1731,8 @@ async function updateListDailyCountBadge() {
 
 function syncDailyBadgeStyle(dailyBadge, todayCount) {
   if (!dailyBadge) return;
+  const isLightTheme = document.body.classList.contains("light-theme");
   if (filterTodayOnly) {
-    const isLightTheme = document.body.classList.contains("light-theme");
     dailyBadge.style.background = isLightTheme ? "#e5833d" : "#2563eb";
     dailyBadge.style.borderColor = "#60a5fa";
     dailyBadge.style.color = "#ffffff";
@@ -1737,6 +1744,9 @@ function syncDailyBadgeStyle(dailyBadge, todayCount) {
     dailyBadge.style.background = "var(--fav-card-bg)";
     dailyBadge.style.borderColor = "var(--fav-border)";
     dailyBadge.style.color = "var(--fav-text-secondary)";
+  }
+  if (isLightTheme) {
+    dailyBadge.style.color = filterTodayOnly ? "#fff" : "#635551";
   }
 }
 
@@ -2141,6 +2151,28 @@ function parseBulkFavoriteMarkdown(rawText) {
   return entries;
 }
 
+function syncBulkImportCommonTagOptions(tags) {
+  const select = document.getElementById("bulkImportCommonTagSelect");
+  if (!select) return;
+
+  const selectedTag = select.value;
+  select.replaceChildren();
+
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "選択しない";
+  select.appendChild(placeholder);
+
+  for (const tag of tags) {
+    const option = document.createElement("option");
+    option.value = tag;
+    option.textContent = `#${tag}`;
+    select.appendChild(option);
+  }
+
+  select.value = tags.includes(selectedTag) ? selectedTag : "";
+}
+
 async function registerBulkFavoriteEntries(entries) {
   const existingTags = new Set(await getCustomTags());
   for (const entry of entries) {
@@ -2192,6 +2224,7 @@ function initBulkImportUI() {
   const copyPromptBtn = document.getElementById("copyBulkPromptBtn");
   const sectionEl = document.getElementById("bulkImportSection");
   const textarea = document.getElementById("bulkImportTextarea");
+  const commonTagSelect = document.getElementById("bulkImportCommonTagSelect");
   const submitBtn = document.getElementById("bulkImportSubmitBtn");
   const clearBtn = document.getElementById("bulkImportClearBtn");
 
@@ -2210,10 +2243,11 @@ function initBulkImportUI() {
     });
   }
 
-  toggleBtn.addEventListener("click", () => {
+  toggleBtn.addEventListener("click", async () => {
     const isHidden = sectionEl.style.display === "none" || !sectionEl.style.display;
     sectionEl.style.display = isHidden ? "block" : "none";
     if (isHidden) {
+      syncBulkImportCommonTagOptions(await getCustomTags());
       const hofSection = document.getElementById("hallOfFameSection");
       if (hofSection) {
         hofSection.style.display = "none";
@@ -2236,7 +2270,12 @@ function initBulkImportUI() {
 
     submitBtn.disabled = true;
     try {
-      const { totalCount, addedCount, updatedCount } = await registerBulkFavoriteEntries(entries);
+      const commonTag = commonTagSelect ? commonTagSelect.value : "";
+      const entriesWithCommonTag = entries.map((entry) => ({
+        ...entry,
+        tags: Array.from(new Set([...entry.tags, ...(commonTag ? [commonTag] : [])]))
+      }));
+      const { totalCount, addedCount, updatedCount } = await registerBulkFavoriteEntries(entriesWithCommonTag);
       if (typeof window.__qtvRefreshFavoritesList === "function") {
         await window.__qtvRefreshFavoritesList();
       }
@@ -2248,6 +2287,7 @@ function initBulkImportUI() {
       }
 
       textarea.value = "";
+      if (commonTagSelect) commonTagSelect.value = "";
       sectionEl.style.display = "none";
       notify(`${totalCount}件を登録しました（新規${addedCount}件 / 更新${updatedCount}件）`);
     } finally {

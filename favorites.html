@@ -62,7 +62,7 @@
       padding: 5px;
       border-radius: 8px;
       background: var(--fav-card-bg);
-      border: 2px solid var(--fav-border);
+      border: 1px solid var(--fav-border);
     }
     .export-run-btn {
       padding: 9px 10px;
@@ -673,15 +673,15 @@
       <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
         <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
           <strong style="font-size: 15px; color: #a3a3a3;">📋 テキスト登録</strong>
-          <button
-            id="copyBulkPromptBtn"
-            class="btn-sub"
-            type="button"
-            style="padding: 5px 10px; font-size: 12px;"
-          >
-            プロンプトをコピー
-          </button>
         </div>
+        <button
+          id="copyBulkPromptBtn"
+          class="btn-sub"
+          type="button"
+          style="padding: 10px 10px; font-size: 12px;"
+        >
+          プロンプト
+        </button>
       </div>
       <textarea
         id="bulkImportTextarea"
@@ -689,6 +689,14 @@
         style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--fav-border); background: var(--fav-card-alt); color: var(--fav-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.5; resize: vertical; margin-bottom: 10px;"
         placeholder="##&#10; **英文**: world&#10; **日本文**: 世界&#10; **タグ**: テスト1, テスト2&#10; **メモ**: メモテスト1&#10;&#10;##&#10; **英文**: break a leg&#10; **日本文**: 頑張って"
       ></textarea>
+      <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
+        <label for="bulkImportCommonTagSelect" style="font-size: 13px; font-weight: 600; color: var(--fav-text-secondary);">
+          共通タグ
+        </label>
+        <select id="bulkImportCommonTagSelect" class="tag-assign-select">
+          <option value="">選択しない</option>
+        </select>
+      </div>
       <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
         <button id="bulkImportClearBtn" class="btn-sub" type="button">クリア</button>
         <button id="bulkImportSubmitBtn" class="btn-md" type="button">登録する</button>
