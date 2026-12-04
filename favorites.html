@@ -7,13 +7,33 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap" rel="stylesheet" />
   <style>
+    :root {
+      --fav-bg: #0f172a;
+      --fav-card-bg: #1e293b;
+      --fav-card-alt: #0f172a;
+      --fav-border: #334155;
+      --fav-text: #f8fafc;
+      --fav-text-secondary: #cbd5e1;
+      --fav-muted: #94a3b8;
+      --text-secondary: #cbd5e1;
+    }
+    body.light-theme {
+      --fav-bg: #b3adaa;
+      --fav-card-bg: #c2bdbc;
+      --fav-card-alt: #a39d9a;
+      --fav-border: #8f8885;
+      --fav-text: #453936;
+      --fav-text-secondary: #635551;
+      --fav-muted: #635551;
+      --text-secondary: #635551;
+    }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       padding: 24px;
       font-family: system-ui, -apple-system, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
+      background: var(--fav-bg);
+      color: var(--fav-text);
     }
     .container {
       max-width: 860px;
@@ -43,8 +63,8 @@
       gap: 6px;
       padding: 5px;
       border-radius: 8px;
-      background: #1e293b;
-      border: 2px solid #334155;
+      background: var(--fav-card-bg);
+      border: 2px solid var(--fav-border);
     }
     .export-run-btn {
       padding: 9px 10px;
@@ -56,15 +76,15 @@
     .export-mode-toggle-btn {
       padding: 10px 5px;
       border-radius: 6px;
-      background: #0f172a;
-      color: #cbd5e1;
+      background: var(--fav-card-alt);
+      color: var(--text-secondary);
       font-size: 12px;
       font-weight: 700;
       line-height: 1.2;
     }
     .export-mode-toggle-btn:hover {
-      background: #334155;
-      color: #f8fafc;
+      background: var(--fav-border);
+      color: var(--fav-text);
     }
     button {
       padding: 8px 12px;
@@ -76,7 +96,7 @@
     }
     .btn-md { background: #3b82f6; color: #fff; }
     .btn-csv { background: #0ea5e9; color: #fff; }
-    .btn-sub { background: #334155; color: #f8fafc; }
+    .btn-sub { background: var(--fav-border); color: var(--fav-text); }
     .btn-danger { background: #dc2626; color: #fff; padding: 5px 10px; font-size: 11px; }
     .bulk-action-bar {
       display: flex;
@@ -100,7 +120,7 @@
       gap: 6px;
       font-size: 13px;
       font-weight: 600;
-      color: #e2e8f0;
+      color: var(--text-secondary);
       cursor: pointer;
     }
     .bulk-select-label input[type="checkbox"],
@@ -110,7 +130,7 @@
     }
     .bulk-selected-count {
       font-size: 12px;
-      color: #94a3b8;
+      color: var(--fav-muted);
     }
     .card-top-row {
       display: flex;
@@ -131,8 +151,8 @@
 
     /* タグ管理・フィルタエリア */
     .tag-panel {
-      background: #1e293b;
-      border: 0px solid #334155;
+      background: var(--fav-card-bg);
+      border: 0px solid var(--fav-border);
       border-radius: 10px;
       padding: 15px;
       margin-bottom: 14px;
@@ -149,8 +169,8 @@
       padding: 7px 10px;
       border-radius: 6px;
       border: 0px;
-      background: #0f172a;
-      color: #f8fafc;
+      background: var(--fav-card-alt);
+      color: var(--fav-text);
       font-size: 13px;
     }
     .tag-filter-list {
@@ -165,8 +185,8 @@
       gap: 6px;
       padding: 5px 10px;
       border-radius: 999px;
-      background: #0f172a;
-      color: #cbd5e1;
+      background: var(--fav-card-alt);
+      color: var(--text-secondary);
       font-size: 14px;
       cursor: pointer;
       user-select: none;
@@ -177,7 +197,7 @@
     }
     .filter-chip .tag-del-x {
       font-size: 11px;
-      color: #94a3b8;
+      color: var(--fav-muted);
       padding: 0 2px;
       border-radius: 50%;
     }
@@ -198,14 +218,14 @@
       min-width: 220px;
       padding: 8px 12px;
       border-radius: 6px;
-      border: 0px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
+      border: 0px solid var(--fav-border);
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
       font-size: 16px;
     }
     #countLabel {
       font-size: 12px;
-      color: #94a3b8;
+      color: var(--fav-muted);
     }
     #toast {
       min-height: 20px;
@@ -214,8 +234,8 @@
       margin: 10px 10px 10px 0;
     }
     .card {
-      background: #1e293b;
-      border: 1px solid #334155;
+      background: var(--fav-card-bg);
+      border: 1px solid var(--fav-border);
       border-radius: 10px;
       padding: 8px 16px;
       margin-bottom: 20px;
@@ -225,12 +245,12 @@
       align-items: center;
       justify-content: flex-end;
       font-size: 12px;
-      color: #94a3b8;
+      color: var(--fav-muted);
       margin-bottom: 6px;
     }
     .badge {
-      background: #0f172a;
-      border: 1px solid #475569;
+      background: var(--fav-card-alt);
+      border: 1px solid var(--fav-border);
       color: #a3a3a3;
       padding: 2px 7px;
       border-radius: 4px;
@@ -302,7 +322,7 @@
     .memo-toggle-btn {
       padding: 6px 20px;
       border-radius: 6px;
-      background: #0f172a;
+      background: var(--fav-card-alt);
       color: #fde68a;
       font-size: 15px;
       font-weight: 600;
@@ -319,17 +339,17 @@
       margin-bottom: 10px;
       padding: 10px 12px;
       border-radius: 8px;
-      background: #0f172a;
-      border: 1px solid #475569;
+      background: var(--fav-card-alt);
+      border: 1px solid var(--fav-border);
     }
     .memo-textarea {
       width: 100%;
       min-height: 58px;
       padding: 7px 9px;
       border-radius: 6px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
+      border: 1px solid var(--fav-border);
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
       font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
       font-size: 13px;
       line-height: 1.45;
@@ -364,7 +384,7 @@
       font-size: 17px;
       font-weight: 500;
       line-height: 1.5;
-      color: #cbd5e1;
+      color: var(--text-secondary);
       white-space: pre-line;
       word-break: break-word;
       margin: 6px 0 10px;
@@ -384,7 +404,7 @@
     .trans-edit-btn {
       padding: 6px 20px;
       border-radius: 6px;
-      background: #0f172a;
+      background: var(--fav-card-alt);
       color: #93c5fd;
       font-size: 15px;
       font-weight: 600;
@@ -403,8 +423,8 @@
       padding: 7px 10px;
       border-radius: 6px;
       border: 1px solid #3b82f6;
-      background: #0f172a;
-      color: #f8fafc;
+      background: var(--fav-card-alt);
+      color: var(--fav-text);
       font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
       font-size: 15px;
       line-height: 1.45;
@@ -428,7 +448,7 @@
       position: relative;
       padding: 10px 12px 19px;
       border-radius: 8px;
-      background: #0f172a;
+      background: var(--fav-card-alt);
       margin-bottom: 8px;
     }
     .hof-card-actions {
@@ -442,14 +462,14 @@
     .hof-unmark-btn {
       padding: 6px 12px;
       border-radius: 6px;
-      background: #334155;
-      color: #f8fafc;
+      background: var(--fav-border);
+      color: var(--fav-text);
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
     }
     .hof-unmark-btn:hover {
-      background: #475569;
+      background: var(--fav-border);
     }
 
     /* カード内タグ操作 */
@@ -466,14 +486,14 @@
       gap: 6px;
       padding: 5px 11px;
       border-radius: 999px;
-      background: #0f172a;
-      color: #cbd5e1;
+      background: var(--fav-card-alt);
+      color: var(--text-secondary);
       font-size: 13px;
       font-weight: 500;
     }
     .item-tag button {
       background: transparent;
-      color: #94a3b8;
+      color: var(--fav-muted);
       padding: 0 2px;
       font-size: 13px;
       line-height: 1;
@@ -485,8 +505,8 @@
       padding: 6px 10px;
       border-radius: 6px;
       border: 0px;
-      background: #0f172a;
-      color: #cbd5e1;
+      background: var(--fav-card-alt);
+      color: var(--text-secondary);
       font-size: 13px;
     }
 
@@ -497,7 +517,7 @@
       gap: 12px;
       margin-top: 10px;
       padding-top: 5px;
-      border-top: 1px solid #334155;
+      border-top: 1px solid var(--fav-border);
       font-size: 12px;
       color: #89acd9;
     }
@@ -510,12 +530,12 @@
       max-width: 70%;
     }
     .empty-state {
-      background: #1e293b;
-      border: 1px dashed #475569;
+      background: var(--fav-card-bg);
+      border: 1px dashed var(--fav-border);
       border-radius: 10px;
       padding: 32px;
       text-align: center;
-      color: #94a3b8;
+      color: var(--fav-muted);
       font-size: 14px;
     }
   </style>
@@ -551,7 +571,7 @@
       <button
         id="toggleBulkImportBtn"
         type="button"
-        style="padding: 8px 14px; border-radius: 8px; background: #1e293b; font-size: 13px; font-weight: 700; cursor: pointer; color: #f8fafc;"
+        style="padding: 8px 14px; border-radius: 8px; background: var(--fav-card-bg); font-size: 13px; font-weight: 700; cursor: pointer; color: var(--fav-text);"
       >
         📋 テキスト登録
       </button>
@@ -563,7 +583,7 @@
 
     <div
       id="hallOfFameSection"
-      style="display: none; margin-bottom: 18px; padding: 16px; border-radius: 12px; background: #1e293b; border: 2px solid #eab308;"
+      style="display: none; margin-bottom: 18px; padding: 16px; border-radius: 12px; background: var(--fav-card-bg); border: 2px solid #eab308;"
     >
       <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
         <strong style="font-size: 15px; color: #fde047;">🏆 殿堂入り一覧</strong>
@@ -580,7 +600,7 @@
         </div>
       </div>
 
-      <p id="hallOfFameEmptyMsg" style="display: none; margin: 0; font-size: 13px; color: #94a3b8;">
+      <p id="hallOfFameEmptyMsg" style="display: none; margin: 0; font-size: 13px; color: var(--fav-muted);">
         まだ殿堂入りしたカードはありません
       </p>
       <div id="hallOfFameList"></div>
@@ -588,7 +608,7 @@
 
     <div
       id="bulkImportSection"
-      style="display: none; margin-bottom: 18px; padding: 16px; border-radius: 12px; background: #1e293b; border: 2px solid #a3a3a3;"
+      style="display: none; margin-bottom: 18px; padding: 16px; border-radius: 12px; background: var(--fav-card-bg); border: 2px solid #a3a3a3;"
     >
       <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
         <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
@@ -606,7 +626,7 @@
       <textarea
         id="bulkImportTextarea"
         rows="10"
-        style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.5; resize: vertical; margin-bottom: 10px;"
+        style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--fav-border); background: var(--fav-card-alt); color: var(--fav-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.5; resize: vertical; margin-bottom: 10px;"
         placeholder="##&#10; **英文**: world&#10; **日本文**: 世界&#10; **タグ**: テスト1, テスト2&#10; **メモ**: メモテスト1&#10;&#10;##&#10; **英文**: break a leg&#10; **日本文**: 頑張って"
       ></textarea>
       <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">

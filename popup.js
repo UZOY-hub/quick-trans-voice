@@ -25,6 +25,9 @@ const manualMemoSaveBtn = document.getElementById("manualMemoSaveBtn");
 const manualMemoFeedback = document.getElementById("manualMemoFeedback");
 const statusEl = document.getElementById("status");
 const openFavoritesBtn = document.getElementById("openFavoritesBtn");
+const THEME_STORAGE_KEY = "themeMode";
+const themeDarkBtn = document.getElementById("themeDarkBtn");
+const themeLightBtn = document.getElementById("themeLightBtn");
 
 const VOICE_SETTINGS_COLLAPSED_KEY = "qtvVoiceSettingsCollapsed";
 let voiceSettingsCollapsed = true;
@@ -32,6 +35,46 @@ let cachedVoices = [];
 let currentManualSavedItemId = null;
 let currentManualBasePayload = null;
 let currentManualTranslatedText = "";
+
+function applyThemeToDocument(theme) {
+  const isLight = theme === "light";
+  document.body.classList.toggle("light-theme", isLight);
+  if (themeDarkBtn) themeDarkBtn.classList.toggle("is-active", !isLight);
+  if (themeLightBtn) themeLightBtn.classList.toggle("is-active", isLight);
+}
+
+function initThemeSetting() {
+  chrome.storage.local.get({ [THEME_STORAGE_KEY]: "dark" }, (data) => {
+    if (chrome.runtime.lastError) {
+      statusEl.textContent = "テーマ設定を読み込めませんでした。";
+      return;
+    }
+    applyThemeToDocument(data[THEME_STORAGE_KEY] === "light" ? "light" : "dark");
+  });
+
+  const handleSelectTheme = (theme) => {
+    const normalized = theme === "light" ? "light" : "dark";
+    applyThemeToDocument(normalized);
+    chrome.storage.local.set({ [THEME_STORAGE_KEY]: normalized }, () => {
+      if (chrome.runtime.lastError) {
+        statusEl.textContent = "テーマ設定を保存できませんでした。";
+      }
+    });
+  };
+
+  if (themeDarkBtn) {
+    themeDarkBtn.addEventListener("click", () => handleSelectTheme("dark"));
+  }
+  if (themeLightBtn) {
+    themeLightBtn.addEventListener("click", () => handleSelectTheme("light"));
+  }
+
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === "local" && changes[THEME_STORAGE_KEY]) {
+      applyThemeToDocument(changes[THEME_STORAGE_KEY].newValue === "light" ? "light" : "dark");
+    }
+  });
+}
 
 function autoResizeManualTransInput() {
   if (!manualTransInput) return;
@@ -602,4 +645,5 @@ if (openReviewBtn) {
   });
 }
 
+initThemeSetting();
 init();

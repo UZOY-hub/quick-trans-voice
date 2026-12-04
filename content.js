@@ -2,6 +2,36 @@ let popupEl = null;
 let selectionRequestToken = 0;
 let cachedVoices = [];
 let lastSelectedVoiceLabel = "Default";
+let currentThemeMode = "dark";
+
+function applyContentPopupTheme(theme) {
+  currentThemeMode = theme === "light" ? "light" : "dark";
+  if (!popupEl) return;
+  const isLight = currentThemeMode === "light";
+  popupEl.classList.toggle("qtv-light-theme", isLight);
+  popupEl.style.setProperty("--qtv-popup-alt-bg", isLight ? "#a39d9a" : "#0f172a");
+  popupEl.style.setProperty("--qtv-popup-bg", isLight ? "#c2bdbc" : "#1e293b");
+  popupEl.style.setProperty("--qtv-popup-border", isLight ? "#8f8885" : "#334155");
+  popupEl.style.setProperty("--qtv-popup-text", isLight ? "#453936" : "#f8fafc");
+  popupEl.style.setProperty("--qtv-popup-text-secondary", isLight ? "#635551" : "#cbd5e1");
+  popupEl.style.setProperty("--text-secondary", isLight ? "#635551" : "#cbd5e1");
+  popupEl.style.setProperty("--qtv-popup-muted", isLight ? "#635551" : "#94a3b8");
+}
+
+if (isExtensionContextValid() && chrome.storage && chrome.storage.local) {
+  chrome.storage.local.get({ themeMode: "dark" }, (prefs) => {
+    if (chrome.runtime.lastError) {
+      console.error("テーマ設定を読み込めませんでした。", chrome.runtime.lastError);
+      return;
+    }
+    applyContentPopupTheme(prefs.themeMode === "light" ? "light" : "dark");
+  });
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === "local" && changes.themeMode) {
+      applyContentPopupTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
+    }
+  });
+}
 
 let voicePrefs = {
   popupEnabled: true,
@@ -272,13 +302,14 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   const safeTop = Math.max(8, Math.min(y + 12, window.innerHeight - 175));
 
   popupEl = document.createElement("div");
+  popupEl.classList.add("quick-trans-popup");
   popupEl.style.cssText = `
     position: fixed;
     left: ${safeLeft}px;
     top: ${safeTop}px;
     z-index: 2147483647;
-    background: #1e293b;
-    color: #f8fafc;
+    background: var(--qtv-popup-bg);
+    color: var(--qtv-popup-text);
     padding: 18px 17px;
     border-radius: 10px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
@@ -288,8 +319,9 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     width: max-content;
     max-width: min(440px, calc(100vw - 24px));
     line-height: 1.5;
-    border: 1px solid #334155;
+    border: 1px solid var(--qtv-popup-border);
   `;
+  applyContentPopupTheme(currentThemeMode);
 
   // フラッシュカード等のクリック反転イベントに干渉しないよう伝播を止める
   ["mousedown", "mouseup", "click"].forEach((ev) => {
@@ -371,13 +403,13 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   `;
 
   const editTransBox = document.createElement("div");
-  editTransBox.style.cssText = "display:none; margin-top:8px; padding:8px 10px; border-radius:7px; background:#0f172a; border:1px solid #3b82f6;";
+  editTransBox.style.cssText = "display:none; margin-top:8px; padding:8px 10px; border-radius:7px; background:var(--qtv-popup-alt-bg); border:1px solid #3b82f6;";
 
   const editTransInput = document.createElement("textarea");
   editTransInput.rows = 1;
   editTransInput.value = currentTranslatedText;
   editTransInput.setAttribute("aria-label", "翻訳文を上書き編集");
-  editTransInput.style.cssText = "width:100%; min-height:32px; max-height:180px; box-sizing:border-box; padding:6px 8px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#f8fafc; font-family:'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif; font-size:13.5px; line-height:1.45; margin-bottom:6px; resize:none; overflow-y:auto; white-space:pre-wrap;";
+  editTransInput.style.cssText = "width:100%; min-height:32px; max-height:180px; box-sizing:border-box; padding:6px 8px; border-radius:6px; border:1px solid var(--qtv-popup-border); background:var(--qtv-popup-bg); color:var(--qtv-popup-text); font-family:'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif; font-size:13.5px; line-height:1.45; margin-bottom:6px; resize:none; overflow-y:auto; white-space:pre-wrap;";
   editTransInput.addEventListener("input", () => autoResizeTextarea(editTransInput));
 
   const editTransSaveBtn = createButton("保存", "#3b82f6", () => handleEditedTranslationSave());
@@ -438,7 +470,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     margin-top: 8px;
     padding: 8px 10px;
     border-radius: 7px;
-    background: #0f172a;
+    background: var(--qtv-popup-alt-bg);
     border: 1px solid #f59e0b;
   `;
 
@@ -459,9 +491,9 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     box-sizing: border-box;
     padding: 6px 8px;
     border-radius: 6px;
-    border: 1px solid #334155;
-    background: #1e293b;
-    color: #f8fafc;
+    border: 1px solid var(--qtv-popup-border);
+    background: var(--qtv-popup-bg);
+    color: var(--qtv-popup-text);
     font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
     font-size: 12.5px;
     line-height: 1.4;
@@ -567,7 +599,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   });
   btnGroup.appendChild(favBtn);
 
-  const tagToggleBtn = createButton("🏷", "#334155", async () => {
+  const tagToggleBtn = createButton("🏷", "var(--qtv-popup-border)", async () => {
     if (!tagBarEl) return;
     const willOpen = tagBarEl.style.display === "none";
     if (!willOpen) {
@@ -582,7 +614,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     if (!availableTags || availableTags.length === 0) {
       const emptyNote = document.createElement("span");
       emptyNote.textContent = "タグなし（一覧ページで作成できます）";
-      emptyNote.style.cssText = "font-size:11px; color:#94a3b8;";
+      emptyNote.style.cssText = "font-size:11px; color:var(--qtv-popup-muted);";
       tagBarEl.appendChild(emptyNote);
       return;
     }
@@ -592,7 +624,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
       chipBtn.type = "button";
       chipBtn.textContent = `#${tagName}`;
       chipBtn.style.cssText = `
-        background: #0f172a;
+        background: var(--qtv-popup-alt-bg);
         color: #7dd3fc;
         border: 1px solid #38bdf8;
         border-radius: 999px;
@@ -633,7 +665,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   closeBtn.textContent = "✕";
   closeBtn.style.cssText = `
     background: transparent;
-    color: #94a3b8;
+    color: var(--qtv-popup-muted);
     border: none;
     font-size: 16px;
     cursor: pointer;
@@ -654,8 +686,8 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     gap: 5px;
     margin-bottom: 8px;
     padding: 6px 8px;
-    background: #0f172a;
-    border: 1px solid #334155;
+    background: var(--qtv-popup-alt-bg);
+    border: 1px solid var(--qtv-popup-border);
     border-radius: 7px;
   `;
 

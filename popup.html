@@ -4,6 +4,36 @@
   <meta charset="UTF-8" />
   <title>音声設定</title>
   <style>
+    :root {
+      --bg-body: #0f172a;
+      --bg-surface: #1e293b;
+      --bg-surface-alt: #0f172a;
+      --border-color: #334155;
+      --text-main: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --text-muted: #94a3b8;
+      --theme-btn-bg: #0f172a;
+      --theme-btn-border: #334155;
+      --theme-btn-text: #cbd5e1;
+      --theme-btn-active-bg: #2563eb;
+      --theme-btn-active-border: #3b82f6;
+      --theme-btn-active-text: #ffffff;
+    }
+    body.light-theme {
+      --bg-body: #b3adaa;
+      --bg-surface: #c2bdbc;
+      --bg-surface-alt: #a39d9a;
+      --border-color: #8f8885;
+      --text-main: #453936;
+      --text-secondary: #635551;
+      --text-muted: #635551;
+      --theme-btn-bg: #a39d9a;
+      --theme-btn-border: #8f8885;
+      --theme-btn-text: #453936;
+      --theme-btn-active-bg: #453936;
+      --theme-btn-active-border: #453936;
+      --theme-btn-active-text: #f7f4f2;
+    }
     * {
       box-sizing: border-box;
     }
@@ -13,8 +43,8 @@
       margin: 0;
       padding:5px 16px;
       font-family: system-ui, -apple-system, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
+      background: var(--bg-body);
+      color: var(--text-main);
       overflow-y: auto;
     }
     h1 {
@@ -30,7 +60,7 @@
       margin-bottom: 10px;
       border-radius: 8px;
       background: transparent;
-      color: #f8fafc;
+      color: var(--text-main);
       font-family: inherit;
       font-size: 15px;
       font-weight: 700;
@@ -44,9 +74,9 @@
       width: 22px;
       height: 22px;
       border-radius: 6px;
-      background: #1e293b;
-      border: 1px solid #475569;
-      color: #e2e8f0;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
       font-size: 14px;
       font-weight: 700;
       line-height: 1;
@@ -55,7 +85,7 @@
       justify-content: center;
     }
     .voice-settings-header:hover .voice-collapse-badge {
-      background: #334155;
+      background: var(--border-color);
       color: #ffffff;
     }
     .voice-settings-body.is-collapsed {
@@ -64,7 +94,7 @@
     h2 {
       font-size: 13px;
       margin: 0 0 8px;
-      color: #e2e8f0;
+      color: var(--text-secondary);
     }
     .header-row {
       display: flex;
@@ -90,13 +120,13 @@
     }
     hr {
       border: none;
-      border-top: 1px solid #334155;
+      border-top: 1px solid var(--border-color);
       margin: 14px 0;
     }
     label {
       display: block;
       font-size: 12px;
-      color: #cbd5e1;
+      color: var(--text-secondary);
       margin-bottom: 4px;
     }
     select,
@@ -104,9 +134,9 @@
       width: 100%;
       padding: 6px 8px;
       border-radius: 6px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #f8fafc;
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-main);
       font-size: 12px;
       font-family: inherit;
     }
@@ -128,14 +158,14 @@
       padding: 6px 8px;
       margin-bottom: 10px;
       border-radius: 6px;
-      background: #1e293b;
-      border: 1px solid #334155;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
       font-size: 12px;
       transition: opacity 0.15s ease;
     }
     .toggle-row label {
       margin: 0;
-      color: #f8fafc;
+      color: var(--text-main);
       cursor: pointer;
     }
     .toggle-row input[type="checkbox"] {
@@ -198,8 +228,8 @@
       color: #fff;
     }
     .btn-secondary {
-      background: #334155;
-      color: #f8fafc;
+      background: var(--border-color);
+      color: var(--text-main);
     }
     
     .btn-accent {
@@ -223,21 +253,21 @@
       margin-top: 8px;
       padding: 8px 10px;
       border-radius: 6px;
-      background: #1e293b;
-      border: 1px solid #334155;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
       max-height: 150px;
       overflow-y: auto;
       display: none;
     }
     #manualTranslationLabel {
       font-size: 10px;
-      color: #94a3b8;
+      color: var(--text-muted);
       margin-bottom: 4px;
     }
     #manualTranslationText {
       font-size: 12px;
       line-height: 1.5;
-      color: #f8fafc;
+      color: var(--text-main);
       white-space: pre-wrap;
       overflow-wrap: anywhere;
       word-break: break-word;
@@ -249,6 +279,49 @@
       min-height: 16px;
       overflow-wrap: anywhere;
       word-break: break-word;
+    }
+    .theme-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .section {
+      margin-top: 12px;
+      padding: 8px;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      background: var(--bg-surface);
+    }
+    .section-title {
+      margin-bottom: 6px;
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .theme-label {
+      font-size: 12px;
+      color: var(--text-main);
+    }
+    .theme-switch-group {
+      display: inline-flex;
+      gap: 6px;
+    }
+    .theme-btn {
+      padding: 4px 10px;
+      font-size: 11px;
+      line-height: 1.2;
+      border-radius: 6px;
+      border: 1px solid var(--theme-btn-border);
+      background: var(--theme-btn-bg);
+      color: var(--theme-btn-text);
+      cursor: pointer;
+    }
+    .theme-btn.is-active {
+      background: var(--theme-btn-active-bg);
+      border-color: var(--theme-btn-active-border);
+      color: var(--theme-btn-active-text);
+      font-weight: 600;
     }
   </style>
 </head>
@@ -264,19 +337,19 @@
   <textarea id="manualTextInput" placeholder="貼り付けると自動で翻訳・発音されます"></textarea>
 
   <div id="manualActionBtns"></div>
-  <div id="manualTagBar" style="display:none; flex-wrap:wrap; gap:5px; margin-top:6px; padding:6px 8px; border-radius:6px; background:#0f172a; border:1px solid #334155;"></div>
+  <div id="manualTagBar" style="display:none; flex-wrap:wrap; gap:5px; margin-top:6px; padding:6px 8px; border-radius:6px; background:var(--bg-surface-alt); border:1px solid var(--border-color);"></div>
 
   <div id="manualTranslationBox">
     <div id="manualTranslationLabel"></div>
     <div id="manualTranslationText"></div>
   </div>
 
-  <div id="manualTransEditorBox" style="display:none; margin-top:8px; padding:8px 10px; border-radius:6px; background:#0f172a; border:1px solid #3b82f6;">
+  <div id="manualTransEditorBox" style="display:none; margin-top:8px; padding:8px 10px; border-radius:6px; background:var(--bg-surface-alt); border:1px solid #3b82f6;">
     <textarea
       id="manualTransInput"
       rows="1"
       aria-label="翻訳文を上書き編集"
-      style="width:100%; min-height:32px; max-height:160px; padding:6px 8px; border-radius:6px; border:1px solid #334155; background:#1e293b; color:#f8fafc; font-size:12.5px; line-height:1.45; margin-bottom:6px; resize:none; overflow-y:auto; white-space:pre-wrap;"
+      style="width:100%; min-height:32px; max-height:160px; padding:6px 8px; border-radius:6px; border:1px solid var(--border-color); background:var(--bg-surface); color:var(--text-main); font-size:12.5px; line-height:1.45; margin-bottom:6px; resize:none; overflow-y:auto; white-space:pre-wrap;"
     ></textarea>
     <div style="display:flex; align-items:center; gap:8px;">
       <button
@@ -290,7 +363,7 @@
     </div>
   </div>
 
-  <div id="manualMemoEditorBox" style="display:none; margin-top:8px; padding:8px 10px; border-radius:6px; background:#0f172a; border:1px solid #f59e0b;">
+  <div id="manualMemoEditorBox" style="display:none; margin-top:8px; padding:8px 10px; border-radius:6px; background:var(--bg-surface-alt); border:1px solid #f59e0b;">
     <div style="font-size:11px; color:#fde68a; margin-bottom:5px; font-weight:600;">
       📝 メモ
     </div>
@@ -298,7 +371,7 @@
       id="manualMemoTextarea"
       rows="2"
       placeholder="メモを入力..."
-      style="min-height:44px; max-height:100px; margin-bottom:6px; background:#1e293b; border-color:#334155;"
+      style="min-height:44px; max-height:100px; margin-bottom:6px; background:var(--bg-surface); border-color:var(--border-color);"
     ></textarea>
     <div style="display:flex; align-items:center; gap:8px;">
       <button
@@ -353,6 +426,16 @@
     <div class="row">
       <button id="testBtn" class="btn-secondary" type="button">🔊 テスト再生</button>
       <button id="saveBtn" class="btn-primary" type="button">保存</button>
+    </div>
+  </div>
+  <div class="section">
+    <div class="section-title">テーマ設定</div>
+    <div class="theme-row">
+      <span class="theme-label">表示テーマ</span>
+      <div class="theme-switch-group" role="group" aria-label="表示テーマ切り替え">
+        <button type="button" id="themeDarkBtn" class="theme-btn is-active" data-theme="dark">ダーク</button>
+        <button type="button" id="themeLightBtn" class="theme-btn" data-theme="light">ライト</button>
+      </div>
     </div>
   </div>
   <div class="bottom-spacer" aria-hidden="true"></div>

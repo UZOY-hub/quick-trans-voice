@@ -1694,7 +1694,7 @@ async function updateListDailyCountBadge() {
     dailyBadge.type = "button";
     dailyBadge.title = "クリックで本日追加分のみ絞り込み";
     dailyBadge.style.cssText =
-      "margin-left:8px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:#1e293b; color:#cbd5e1; cursor:pointer;";
+      "margin-left:8px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:var(--fav-card-bg); color:var(--text-secondary); cursor:pointer;";
     dailyBadge.addEventListener("click", () => {
       filterTodayOnly = !filterTodayOnly;
       syncDailyBadgeStyle(dailyBadge, currentTodayCount);
@@ -1715,13 +1715,13 @@ function syncDailyBadgeStyle(dailyBadge, todayCount) {
     dailyBadge.style.borderColor = "#60a5fa";
     dailyBadge.style.color = "#ffffff";
   } else if (todayCount > DAILY_ADD_LIMIT) {
-    dailyBadge.style.background = "#1e293b";
+    dailyBadge.style.background = "var(--fav-card-bg)";
     dailyBadge.style.borderColor = "#f59e0b";
     dailyBadge.style.color = "#fcd34d";
   } else {
-    dailyBadge.style.background = "#1e293b";
-    dailyBadge.style.borderColor = "#334155";
-    dailyBadge.style.color = "#cbd5e1";
+    dailyBadge.style.background = "var(--fav-card-bg)";
+    dailyBadge.style.borderColor = "var(--fav-border)";
+    dailyBadge.style.color = "var(--text-secondary)";
   }
 }
 
@@ -1902,12 +1902,12 @@ async function renderHallOfFameSection() {
     const topLine = document.createElement("div");
     topLine.className = "hof-phrase-text";
     topLine.style.cssText =
-      "font-weight:700; font-size:15px; color:#f8fafc; margin-bottom:4px;";
+      "font-weight:700; font-size:15px; color:var(--fav-text); margin-bottom:4px;";
     topLine.textContent = `${idx + 1}. ${enText}`;
 
     const subLine = document.createElement("div");
     subLine.className = "hof-phrase-text";
-    subLine.style.cssText = "font-weight:500; font-size:14px; color:#cbd5e1;";
+    subLine.style.cssText = "font-weight:500; font-size:14px; color:var(--text-secondary);";
     subLine.textContent = jaText;
 
     const actionsWrap = document.createElement("div");
@@ -2241,7 +2241,24 @@ function initBulkImportUI() {
   });
 }
 
+function applyFavoritesTheme(theme) {
+  document.body.classList.toggle("light-theme", theme === "light");
+}
+
 if (window.location.protocol === "chrome-extension:" && document.getElementById("favoritesList")) {
+  chrome.storage.local.get({ themeMode: "dark" }, (res) => {
+    if (chrome.runtime.lastError) {
+      console.error("テーマ設定を読み込めませんでした。", chrome.runtime.lastError);
+      return;
+    }
+    applyFavoritesTheme(res.themeMode === "light" ? "light" : "dark");
+  });
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === "local" && changes.themeMode) {
+      applyFavoritesTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
+    }
+  });
+
   updateListDailyCountBadge();
   initHallOfFameUI();
   initBulkImportUI();

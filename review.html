@@ -7,13 +7,33 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap" rel="stylesheet" />
   <style>
+    :root {
+      --rev-bg: #0f172a;
+      --rev-card-bg: #1e293b;
+      --rev-card-alt: #0f172a;
+      --rev-border: #334155;
+      --rev-text: #f8fafc;
+      --rev-text-secondary: #cbd5e1;
+      --rev-muted: #94a3b8;
+      --text-secondary: #cbd5e1;
+    }
+    body.light-theme {
+      --rev-bg: #b3adaa;
+      --rev-card-bg: #c2bdbc;
+      --rev-card-alt: #a39d9a;
+      --rev-border: #8f8885;
+      --rev-text: #453936;
+      --rev-text-secondary: #635551;
+      --rev-muted: #635551;
+      --text-secondary: #635551;
+    }
     * { box-sizing: border-box; }
     body {
       margin: 0;
       padding: 24px;
       font-family: system-ui, -apple-system, sans-serif;
-      background: #0f172a;
-      color: #f8fafc;
+      background: var(--rev-bg);
+      color: var(--rev-text);
     }
     .container {
       max-width: 760px;
@@ -49,9 +69,9 @@
       transition: opacity 0.15s ease, background-color 0.15s ease;
     }
     .mode-switch-btn.is-inactive {
-      background: #1e293b;
-      border-color: #334155;
-      color: #94a3b8;
+      background: var(--rev-card-bg);
+      border-color: var(--rev-border);
+      color: var(--rev-muted);
       opacity: 0.55;
     }
     .mode-switch-btn.is-inactive:hover {
@@ -67,7 +87,7 @@
     }
     .btn-sub {
       background: #16a34a;
-      color: #f8fafc;
+      color: var(--rev-text);
     }
     .btn-primary {
       background: #3b82f6;
@@ -138,22 +158,21 @@
       transition: width 0.25s ease;
     }
     .quiz-cushion-box {
-      background: #1e293b;
-      border: 1px solid #334155;
+      background: var(--rev-card-bg);
+      border: 1px solid var(--rev-border);
       border-radius: 14px;
       padding: 45px 24px;
       text-align: center;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
     }
     .quiz-cushion-box h2 {
       margin: 0 0 10px;
       font-size: 24px;
-      color: #f8fafc;
+      color: var(--rev-text);
     }
     .quiz-cushion-box p {
       margin: 0 32px 18px;
       font-size: 17px;
-      color: #cbd5e1;
+      color: var(--text-secondary);
       line-height: 1.6;
     }
     .quiz-time-setting {
@@ -162,7 +181,7 @@
       gap: 8px;
       padding: 10px 14px;
       border-radius: 10px;
-      background: #0f172a;
+      background: var(--rev-card-alt);
       margin-bottom: 20px;
       font-size: 14px;
     }
@@ -171,8 +190,8 @@
       padding: 6px 8px;
       border-radius: 6px;
       border: 1px solid #38bdf8;
-      background: #1e293b;
-      color: #f8fafc;
+      background: var(--rev-card-bg);
+      color: var(--rev-text);
       font-size: 15px;
       font-weight: 700;
       text-align: center;
@@ -184,7 +203,7 @@
       gap: 14px;
       padding: 5px 14px;
       border-radius: 10px;
-      background: #0f172a;
+      background: var(--rev-card-alt);
       margin-bottom: 15px;
       font-size: 14px;
       font-weight: 700;
@@ -194,7 +213,7 @@
       min-width: 80px;
       height: 4px;
       border-radius: 999px;
-      background: #1e293b;
+      background: var(--rev-card-bg);
       overflow: hidden;
     }
     .quiz-elapsed-fill {
@@ -207,7 +226,7 @@
     .quiz-timer-value {
       flex: 0 0 auto;
       white-space: nowrap;
-      color: #cbd5e1;
+      color: var(--text-secondary);
     }
     .quiz-timer-value.urgent { color: #fbbf24; }
     .quiz-timer-value.expired { color: #f87171; }
@@ -222,9 +241,9 @@
       text-align: left;
       padding: 13px 16px;
       border-radius: 10px;
-      border: 0px solid #475569;
-      background: #0f172a;
-      color: #f8fafc;
+      border: 0px solid var(--rev-border);
+      background: var(--rev-card-alt);
+      color: var(--rev-text);
       font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
       font-size: 16px;
       font-weight: 500;
@@ -234,7 +253,6 @@
       gap: 10px;
     }
     .quiz-option-btn:hover:not(:disabled) {
-      border-color: #38bdf8;
       background: #172554;
     }
     .quiz-option-key {
@@ -242,9 +260,9 @@
       width: 24px;
       height: 24px;
       border-radius: 6px;
-      background: #1e293b;
-      border: 0px solid #475569;
-      color: #94a3b8;
+      background: var(--rev-card-bg);
+      border: 0px solid var(--rev-border);
+      color: var(--rev-muted);
       font-size: 12px;
       font-weight: 700;
       display: inline-flex;
@@ -268,7 +286,7 @@
       margin-top: 16px;
       padding: 25px;
       border-radius: 10px;
-      background: #0f172a;
+      background: var(--rev-card-alt);
     }
     .quiz-feedback-status {
       font-size: 15px;
@@ -284,7 +302,7 @@
       color: #ffffff;
     }
     .controls-panel {
-      background: #1e293b;
+      background: var(--rev-card-bg);
       border-radius: 12px;
       padding: 23px 27px;
       margin-bottom: 16px;
@@ -306,7 +324,7 @@
       align-items: center;
       gap: 8px;
       background: none;
-      color: #cbd5e1;
+      color: var(--text-secondary);
       font-size: 16px;
       padding: 6px 10px;
       border-radius: 8px;
@@ -318,9 +336,9 @@
       width: 22px;
       height: 22px;
       border-radius: 6px;
-      background: #1e293b;
-      border: 1px solid #475569;
-      color: #e2e8f0;
+      background: var(--rev-card-bg);
+      border: 1px solid var(--rev-border);
+      color: var(--text-secondary);
       font-size: 14px;
       font-weight: 700;
       line-height: 1;
@@ -331,7 +349,7 @@
       transition: background-color 0.15s ease, color 0.15s ease;
     }
     .controls-toggle-btn:hover .review-controls-collapse-badge {
-      background: #334155;
+      background: var(--rev-border);
       color: #ffffff;
     }
     .control-group {
@@ -341,16 +359,16 @@
       font-size: 15px;
     }
     .control-group label {
-      color: #cbd5e1;
+      color: var(--text-secondary);
       font-weight: 600;
       font-size: 12px;
     }
     select {
       padding: 10px 12px;
       border-radius: 6px;
-      border: 0px solid #475569;
-      background: #0f172a;
-      color: #f8fafc;
+      border: 0px solid var(--rev-border);
+      background: var(--rev-card-alt);
+      color: var(--rev-text);
       font-size: 16px;
     }
     .auto-speak-group {
@@ -365,7 +383,7 @@
       align-items: center;
       gap: 8px;
       cursor: pointer;
-      color: #e2e8f0;
+      color: var(--text-secondary);
       font-size: 14px;
       font-weight: 500;
     }
@@ -380,19 +398,18 @@
       align-items: center;
       justify-content: space-between;
       font-size: 13px;
-      color: #94a3b8;
+      color: var(--rev-muted);
       margin: 30px 12px 12px;
     }
     .flashcard {
-      background: #1e293b;
-      border: 1px solid #334155;
+      background: var(--rev-card-bg);
+      border: 1px solid var(--rev-border);
       border-radius: 14px;
       padding: 24px 22px;
       min-height: 290px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
     }
     .card-header {
       display: flex;
@@ -410,14 +427,14 @@
     .tag-pill {
       padding: 3px 9px;
       border-radius: 999px;
-      background: #0f172a;
+      background: var(--rev-card-alt);
       color: #7dd3fc;
       font-size: 12px;
     }
     .srs-badge {
       font-size: 12px;
-      color: #94a3b8;
-      background: #0f172a;
+      color: var(--rev-muted);
+      background: var(--rev-card-alt);
       padding: 4px 10px;
       border-radius: 6px;
     }
@@ -428,7 +445,7 @@
       font-size: 14px;
       font-weight: 700;
       letter-spacing: 0.04em;
-      color: #94a3b8;
+      color: var(--rev-muted);
       margin-bottom: 10px;
       display: flex;
       align-items: center;
@@ -448,7 +465,7 @@
       font-size: 18px;
       font-weight: 500;
       line-height: 1.55;
-      color: #e2e8f0;
+      color: var(--text-secondary);
       white-space: pre-line;
       word-break: break-word;
     }
@@ -472,7 +489,7 @@
     }
     .divider {
       border: none;
-      border-top: 1px solid #334155;
+      border-top: 1px solid var(--rev-border);
       margin: 14px 0;
     }
     .card-actions {
@@ -513,14 +530,14 @@
       color: #64748b;
     }
     .empty-box {
-      background: #1e293b;
-      border: 1px dashed #475569;
+      background: var(--rev-card-bg);
+      border: 1px dashed var(--rev-border);
       border-radius: 14px;
       padding: 36px 24px;
       text-align: center;
     }
     .empty-box p {
-      color: #cbd5e1;
+      color: var(--text-secondary);
       font-size: 15px;
       margin: 0 0 16px;
       line-height: 1.6;

@@ -33,6 +33,24 @@ const dailyGoalInput = document.getElementById("dailyGoalInput");
 const dailyGoalProgress = document.getElementById("dailyGoalProgress");
 const dailyGoalProgressFill = document.getElementById("dailyGoalProgressFill");
 
+function applyReviewTheme(theme) {
+  document.body.classList.toggle("light-theme", theme === "light");
+}
+
+chrome.storage.local.get({ themeMode: "dark" }, (res) => {
+  if (chrome.runtime.lastError) {
+    console.error("テーマ設定を読み込めませんでした。", chrome.runtime.lastError);
+    return;
+  }
+  applyReviewTheme(res.themeMode === "light" ? "light" : "dark");
+});
+
+chrome.storage.onChanged.addListener((changes, areaName) => {
+  if (areaName === "local" && changes.themeMode) {
+    applyReviewTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
+  }
+});
+
 let voiceSettings = {
   customVoiceEn: "",
   customVoiceJa: "",
