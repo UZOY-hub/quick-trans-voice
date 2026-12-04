@@ -553,10 +553,15 @@ function syncReviewFormatButtons() {
 
 function updateShortcutHint() {
   if (!shortcutHint) return;
-  shortcutHint.textContent =
-    reviewFormat === "quiz"
-      ? "ショートカット: [1]〜[4] 回答 / [Enter]・[Space] 次へ / [R] 再生"
-      : "ショートカット: [Space] 答え表示 / [1]〜[3] 評価 / [R] 再生";
+  if (reviewFormat === "quiz") {
+    shortcutHint.textContent = "ショートカット: [1]〜[4] 回答 / [Enter]・[Space] 次へ / [R] 再生";
+  } else if (isPracticeMode()) {
+    shortcutHint.textContent = isAnswerRevealed
+      ? "ショートカット: [Enter]・[Space] 次へ / [R] 再生"
+      : "ショートカット: [Space] 答え表示 / [R] 再生";
+  } else {
+    shortcutHint.textContent = "ショートカット: [Space] 答え表示 / [1]〜[3] 評価 / [R] 再生";
+  }
 }
 
 async function setReviewFormatMode(nextFormat) {
@@ -1102,6 +1107,7 @@ function formatNextIntervalPreview(item, rating) {
 }
 
 function renderCurrentCard() {
+  updateShortcutHint();
   cardStage.innerHTML = "";
 
   const totalInSession = sessionQueue.length;
@@ -1280,33 +1286,42 @@ function renderCurrentCard() {
     });
     actionsDiv.appendChild(revealBtn);
   } else {
-    const grid = document.createElement("div");
-    grid.className = "rating-grid";
+    if (isPracticeMode()) {
+      const nextButton = document.createElement("button");
+      nextButton.type = "button";
+      nextButton.className = "quiz-next-btn";
+      nextButton.textContent = "次の問題へ";
+      nextButton.addEventListener("click", advancePracticeCard);
+      actionsDiv.appendChild(nextButton);
+    } else {
+      const grid = document.createElement("div");
+      grid.className = "rating-grid";
 
-    const ratings = [
-      { key: "again", label: "もう一度", cls: "rate-again" },
-      { key: "good", label: "普通", cls: "rate-good" },
-      { key: "easy", label: "簡単", cls: "rate-easy" }
-    ];
+      const ratings = [
+        { key: "again", label: "もう一度", cls: "rate-again" },
+        { key: "good", label: "普通", cls: "rate-good" },
+        { key: "easy", label: "簡単", cls: "rate-easy" }
+      ];
 
-    ratings.forEach((r) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `rate-btn ${r.cls}`;
-      const titleSpan = document.createElement("span");
-      titleSpan.textContent = r.label;
-      const subSmall = document.createElement("small");
-      subSmall.textContent = formatNextIntervalPreview(item, r.key);
-      btn.appendChild(titleSpan);
-      btn.appendChild(subSmall);
+      ratings.forEach((r) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `rate-btn ${r.cls}`;
+        const titleSpan = document.createElement("span");
+        titleSpan.textContent = r.label;
+        const subSmall = document.createElement("small");
+        subSmall.textContent = formatNextIntervalPreview(item, r.key);
+        btn.appendChild(titleSpan);
+        btn.appendChild(subSmall);
 
-      btn.addEventListener("click", async () => {
-        await handleRateCard(r.key);
+        btn.addEventListener("click", async () => {
+          await handleRateCard(r.key);
+        });
+        grid.appendChild(btn);
       });
-      grid.appendChild(btn);
-    });
 
-    actionsDiv.appendChild(grid);
+      actionsDiv.appendChild(grid);
+    }
   }
 
   card.appendChild(bodyWrap);
@@ -1392,6 +1407,16 @@ async function handleRateCard(rating) {
   renderCurrentCard();
 }
 
+async function advancePracticeCard() {
+  if (!isPracticeMode() || !sessionQueue[currentIndex]) return;
+
+  await incrementTodayLearnedCount();
+  completedCount += 1;
+  currentIndex += 1;
+  isAnswerRevealed = false;
+  renderCurrentCard();
+}
+
 studyModeSelect.addEventListener("change", () => {
   saveReviewSelectionPref(REVIEW_STUDY_MODE_KEY, studyModeSelect.value);
   rebuildSession();
@@ -1461,16 +1486,21 @@ document.addEventListener("keydown", (e) => {
     if (!isAnswerRevealed) {
       isAnswerRevealed = true;
       renderCurrentCard();
+    } else if (isPracticeMode()) {
+      advancePracticeCard();
     }
+  } else if (isAnswerRevealed && isPracticeMode() && e.key === "Enter") {
+    e.preventDefault();
+    advancePracticeCard();
   } else if (e.key === "r" || e.key === "R") {
     const { englishText, japaneseText } = getCardTexts(currentItem);
     const isEnToJa = directionSelect.value === "en-to-ja";
     speakText(isEnToJa ? englishText : japaneseText, isEnToJa ? "en-US" : "ja-JP");
-  } else if (isAnswerRevealed && e.key === "1") {
+  } else if (isAnswerRevealed && !isPracticeMode() && e.key === "1") {
     handleRateCard("again");
-  } else if (isAnswerRevealed && e.key === "2") {
+  } else if (isAnswerRevealed && !isPracticeMode() && e.key === "2") {
     handleRateCard("good");
-  } else if (isAnswerRevealed && e.key === "3") {
+  } else if (isAnswerRevealed && !isPracticeMode() && e.key === "3") {
     handleRateCard("easy");
   }
 });
