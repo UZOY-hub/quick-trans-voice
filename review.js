@@ -845,6 +845,7 @@ function advanceQuizNext() {
 }
 
 function renderQuizQuestionCard() {
+  const isLightTheme = document.body.classList.contains("light-theme");
   clearQuizTimer();
   cardStage.innerHTML = "";
   if (!quizStarted) {
@@ -934,6 +935,7 @@ function renderQuizQuestionCard() {
   const questionSpeakButton = document.createElement("button");
   questionSpeakButton.type = "button";
   questionSpeakButton.className = "btn-primary speak-mini-btn";
+  if (isEnToJa) questionSpeakButton.classList.add("speak-en-action");
   questionSpeakButton.textContent = isEnToJa ? "🔊 発音（EN）" : "🔊 発音（JA）";
   questionSpeakButton.addEventListener("click", () => speakText(questionText, questionLang));
   questionLabel.append(questionTitle, questionSpeakButton);
@@ -974,7 +976,7 @@ function renderQuizQuestionCard() {
     status.className = "quiz-feedback-status";
     if (currentQuizOutcome.isPractice) {
       if (!currentQuizOutcome.isCorrect) {
-        status.style.color = "#f87171";
+        status.style.color = isLightTheme ? "#d12a2a" : "#f87171";
         status.textContent = "❌ 不正解…";
       } else if (currentQuizOutcome.isWithinTimeLimit) {
         status.style.color = "#4ade80";
@@ -987,7 +989,7 @@ function renderQuizQuestionCard() {
       status.style.color = "#facc15";
       status.textContent = `🏆 正解！「${englishText}」が殿堂入りしました！`;
     } else if (!currentQuizOutcome.isCorrect) {
-      status.style.color = "#f87171";
+      status.style.color = isLightTheme ? "#d12a2a" : "#f87171";
       status.textContent = "❌ 不正解…もう一度出題されます";
     } else if (currentQuizOutcome.isWithinTimeLimit) {
       status.style.color = "#4ade80";
@@ -1207,6 +1209,7 @@ function renderCurrentCard() {
   const frontSpeakBtn = document.createElement("button");
   frontSpeakBtn.type = "button";
   frontSpeakBtn.className = "btn-primary speak-mini-btn";
+  if (isEnToJa) frontSpeakBtn.classList.add("speak-en-action");
   frontSpeakBtn.textContent = isEnToJa ? "🔊 発音（EN）" : "🔊 発音（JA）";
   frontSpeakBtn.addEventListener("click", () => speakText(frontText, frontLang));
   frontLabelRow.appendChild(frontTitle);

@@ -347,6 +347,7 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
     const enBtn = createActionButton("🔊 発音 (EN)", "btn-primary", () => {
       speakWithCurrentSettings(originalText, "en-US");
     });
+    enBtn.classList.add("speak-en-action");
     manualActionBtns.appendChild(enBtn);
   }
 
@@ -401,10 +402,11 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
         const chipBtn = document.createElement("button");
         chipBtn.type = "button";
         chipBtn.textContent = `#${tagName}`;
+        const isLight = document.body.classList.contains("light-theme");
         chipBtn.style.cssText = `
           background: #1e293b;
-          color: #7dd3fc;
-          border: 1px solid #38bdf8;
+          color: ${isLight ? "#ffdac2" : "#7dd3fc"};
+          border: ${isLight ? "none" : "1px solid #38bdf8"};
           border-radius: 999px;
           padding: 3px 8px;
           font-size: 11px;

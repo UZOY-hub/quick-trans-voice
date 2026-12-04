@@ -112,6 +112,7 @@
       font-size: 15px;
       border-radius: 7px;
       background: #16a34a;
+      color: #f8fafc;
     }
     .header-actions {
       display: flex;
@@ -322,6 +323,22 @@
       border-color: var(--theme-btn-active-border);
       color: var(--theme-btn-active-text);
       font-weight: 600;
+    }
+    body.light-theme .btn-primary {
+      background: #db7d46;
+    }
+    body.light-theme #manualActionBtns .btn-primary.speak-en-action {
+      background: #3b82f6;
+    }
+    body.light-theme input[type="range"] {
+      accent-color: #db7d46;
+    }
+    body.light-theme #manualMemoEditorBox > div:first-child {
+      color: #6e2c00 !important;
+    }
+    body.light-theme #manualTagBar button {
+      color: #ffdac2 !important;
+      border: none !important;
     }
   </style>
 </head>

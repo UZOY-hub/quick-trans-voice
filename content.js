@@ -478,7 +478,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   postSaveMemoLabel.textContent = "📝 メモ";
   postSaveMemoLabel.style.cssText = `
     font-size: 11px;
-    color: #fde68a;
+    color: ${currentThemeMode === "light" ? "#6e2c00" : "#fde68a"};
     margin-bottom: 5px;
     font-weight: 600;
   `;
@@ -623,10 +623,11 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
       const chipBtn = document.createElement("button");
       chipBtn.type = "button";
       chipBtn.textContent = `#${tagName}`;
+      const isLight = currentThemeMode === "light";
       chipBtn.style.cssText = `
         background: var(--qtv-popup-alt-bg);
-        color: #7dd3fc;
-        border: 1px solid #38bdf8;
+        color: ${isLight ? "#ffdac2" : "#7dd3fc"};
+        border: ${isLight ? "none" : "1px solid #38bdf8"};
         border-radius: 999px;
         padding: 3px 8px;
         font-size: 11px;
