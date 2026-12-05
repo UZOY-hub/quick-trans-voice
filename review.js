@@ -74,6 +74,7 @@ let quizTimeLimitSec = DEFAULT_QUIZ_TIME_LIMIT;
 let quizStarted = false;
 let quizTimerId = null;
 let quizRafId = null;
+let answerScrollAnimationFrameId = null;
 let quizDeadlineMs = 0;
 let quizStartedAtMs = 0;
 let quizDurationMs = DEFAULT_QUIZ_TIME_LIMIT * 1000;
@@ -105,6 +106,50 @@ function getLocalDateKey(date = new Date()) {
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
   return `${y}-${m}-${d}`;
+}
+
+function cancelAnswerScrollAnimation() {
+  if (answerScrollAnimationFrameId !== null) {
+    window.cancelAnimationFrame(answerScrollAnimationFrameId);
+    answerScrollAnimationFrameId = null;
+  }
+}
+
+function scrollToPageBottomIfContentOverflows(element) {
+  cancelAnswerScrollAnimation();
+  if (!element) return;
+
+  answerScrollAnimationFrameId = window.requestAnimationFrame(() => {
+    answerScrollAnimationFrameId = null;
+    if (!element.isConnected || element.getBoundingClientRect().bottom <= window.innerHeight) {
+      return;
+    }
+
+    const scrollHeight = Math.max(
+      document.documentElement.scrollHeight,
+      document.body.scrollHeight
+    );
+    const startY = window.scrollY;
+    const targetY = Math.max(0, scrollHeight - window.innerHeight);
+    if (targetY <= startY) return;
+
+    const durationMs = 180;
+    let startTime = null;
+    const animateScroll = (timestamp) => {
+      if (startTime === null) startTime = timestamp;
+      const progress = Math.min(1, (timestamp - startTime) / durationMs);
+      const easedProgress = 1 - (1 - progress) ** 3;
+      window.scrollTo(0, startY + (targetY - startY) * easedProgress);
+
+      if (progress < 1) {
+        answerScrollAnimationFrameId = window.requestAnimationFrame(animateScroll);
+      } else {
+        answerScrollAnimationFrameId = null;
+      }
+    };
+
+    answerScrollAnimationFrameId = window.requestAnimationFrame(animateScroll);
+  });
 }
 
 function hasReviewLocalStorage() {
@@ -837,6 +882,7 @@ function advanceQuizNext() {
   if (!quizAnsweredCurrent || !currentQuizOutcome) return;
   const item = sessionQueue[currentIndex];
   if (!item) return;
+  cancelAnswerScrollAnimation();
   if (currentQuizOutcome.isCorrect) {
     completedCount += 1;
   } else {
@@ -870,7 +916,7 @@ function renderQuizQuestionCard() {
         : "この条件で出題できるカードがありません。";
     const backButton = document.createElement("button");
     backButton.type = "button";
-    backButton.className = "btn-sub";
+    backButton.className = "btn-sub quiz-settings-back-btn";
     backButton.textContent = "クイズ設定画面に戻る";
     backButton.addEventListener("click", () => {
       quizStarted = false;
@@ -1046,6 +1092,9 @@ function renderQuizQuestionCard() {
   }
 
   cardStage.appendChild(card);
+  if (currentQuizOutcome) {
+    scrollToPageBottomIfContentOverflows(card.querySelector(".quiz-feedback-box"));
+  }
   if (currentQuizOutcome) {
     elapsedFill.style.width = `${(quizProgressRatio * 100).toFixed(2)}%`;
     timerValue.textContent = quizIsExpired
@@ -1327,6 +1376,9 @@ function renderCurrentCard() {
   card.appendChild(bodyWrap);
   card.appendChild(actionsDiv);
   cardStage.appendChild(card);
+  if (isAnswerRevealed) {
+    scrollToPageBottomIfContentOverflows(actionsDiv);
+  }
 
   if (!isAnswerRevealed) {
     if (isEnToJa) {
@@ -1365,6 +1417,7 @@ async function handleRateCard(rating) {
   const item = sessionQueue[currentIndex];
   if (!item) return;
 
+  cancelAnswerScrollAnimation();
   await incrementTodayLearnedCount();
 
   if (!isPracticeMode()) {
@@ -1410,6 +1463,7 @@ async function handleRateCard(rating) {
 async function advancePracticeCard() {
   if (!isPracticeMode() || !sessionQueue[currentIndex]) return;
 
+  cancelAnswerScrollAnimation();
   await incrementTodayLearnedCount();
   completedCount += 1;
   currentIndex += 1;
