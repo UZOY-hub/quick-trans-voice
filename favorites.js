@@ -839,6 +839,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       chip.className = "filter-chip" + (selectedTagFilter === filterKey ? " active" : "");
       chip.textContent = label;
       chip.addEventListener("click", () => {
+        selectedItemIds.clear();
         selectedTagFilter = filterKey;
         renderTagFilters();
         renderList();
@@ -851,6 +852,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         delX.title = `タグ「${removableTagName}」を削除`;
         delX.addEventListener("click", async (e) => {
           e.stopPropagation();
+          selectedItemIds.clear();
           await deleteCustomTag(removableTagName);
           if (selectedTagFilter === removableTagName) {
             selectedTagFilter = "__ALL__";
@@ -2041,13 +2043,11 @@ function initHallOfFameUI() {
 // --- テキスト一括登録（Markdown形式） ---
 function buildBulkImportPromptText() {
   return [
-    "以下の英語表現リストを、指定のMarkdown形式で出力してください。",
+    "以下の英語表現リストを、指定の形式で出力してください。",
     "前置き・解説は不要です。",
     "",
     "【出力ルール】",
-    "- 各項目の先頭に番号なしの「##」を1行置き、その下に項目を並べること",
-    "- 1項目につき以下の形式で出力すること：",
-    "##",
+    "- 1項目につき以下の形式で出力し、項目と項目の間は空行を1行入れること：",
     " **英文**: <英語の単語・熟語・フレーズ>",
     " **日本文**: <日本語訳>",
     " **タグ**: <タグ1, タグ2>",
@@ -2057,13 +2057,11 @@ function buildBulkImportPromptText() {
     "- 「メモ」は指定がある場合のみ記載し、ない場合は「**メモ**:」の行自体を省略すること",
     "",
     "【出力例】",
-    "##",
     " **英文**: world",
     " **日本文**: 世界",
     " **タグ**: テスト1, テスト2",
     " **メモ**: メモテスト1",
     "",
-    "##",
     " **英文**: break a leg",
     " **日本文**: 頑張って",
     "",
@@ -2082,6 +2080,12 @@ function parseBulkFavoriteMarkdown(rawText) {
   let current = null;
   let lastField = null;
 
+  const ensureCurrent = () => {
+    if (!current) {
+      current = { enText: "", jaText: "", tags: [], memo: "" };
+    }
+  };
+
   const flushCurrent = () => {
     if (current && current.enText && current.jaText) {
       current.memo = String(current.memo || "").trim();
@@ -2097,7 +2101,6 @@ function parseBulkFavoriteMarkdown(rawText) {
 
     if (/^#{1,6}(?:\s+|$)/.test(line)) {
       flushCurrent();
-      current = { enText: "", jaText: "", tags: [], memo: "" };
       continue;
     }
 
@@ -2118,30 +2121,25 @@ function parseBulkFavoriteMarkdown(rawText) {
       if (current && current.enText) {
         flushCurrent();
       }
-      if (!current) {
-        current = { enText: "", jaText: "", tags: [], memo: "" };
-      }
+      ensureCurrent();
       current.enText = value;
       lastField = "en";
     } else if (label === "日本文") {
-      if (!current) {
-        current = { enText: "", jaText: "", tags: [], memo: "" };
+      if (current && current.jaText) {
+        flushCurrent();
       }
+      ensureCurrent();
       current.jaText = value;
       lastField = "ja";
     } else if (label === "タグ") {
-      if (!current) {
-        current = { enText: "", jaText: "", tags: [], memo: "" };
-      }
+      ensureCurrent();
       current.tags = value
         .split(",")
         .map((t) => normalizeTagName(t))
         .filter(Boolean);
       lastField = "tags";
     } else if (label === "メモ") {
-      if (!current) {
-        current = { enText: "", jaText: "", tags: [], memo: "" };
-      }
+      ensureCurrent();
       current.memo = value;
       lastField = "memo";
     }
@@ -2264,7 +2262,7 @@ function initBulkImportUI() {
   submitBtn.addEventListener("click", async () => {
     const entries = parseBulkFavoriteMarkdown(textarea.value);
     if (entries.length === 0) {
-      notify("有効なデータが見つかりませんでした。「- **英文**:」と「- **日本文**:」を含めて入力してください。");
+      notify("有効なデータが見つかりませんでした。「**英文**:」と「**日本文**:」を含めて入力してください。");
       return;
     }
 
