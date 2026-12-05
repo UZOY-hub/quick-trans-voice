@@ -368,9 +368,7 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
         const baseMsg = res.status === "updated"
           ? "既存のお気に入りを更新しました。"
           : "お気に入りに保存しました。";
-        statusEl.textContent = res.isOverDailyLimit
-          ? `${baseMsg}（⚠️ 本日${res.todayAddedCount}件目：1日20件の目安を超えました）`
-          : baseMsg;
+        statusEl.textContent = baseMsg;
         if (res.item && res.item.id) {
           const savedPayload = syncManualSavedTranslation(res.item, sourceIsJa, payload);
           openManualPostSaveEditors(res.item.id, res.item.memo || "", savedPayload);
@@ -402,17 +400,6 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
         const chipBtn = document.createElement("button");
         chipBtn.type = "button";
         chipBtn.textContent = `#${tagName}`;
-        const isLight = document.body.classList.contains("light-theme");
-        chipBtn.style.cssText = `
-          background: #1e293b;
-          color: ${isLight ? "#ffdac2" : "#7dd3fc"};
-          border: ${isLight ? "none" : "1px solid #38bdf8"};
-          border-radius: 999px;
-          padding: 3px 8px;
-          font-size: 11px;
-          font-weight: 600;
-          cursor: pointer;
-        `;
         chipBtn.addEventListener("click", async () => {
           const taggedPayload = {
             ...payload,
@@ -421,14 +408,10 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
           };
           const res = await addFavoriteItem(taggedPayload);
           if (res.ok) {
-            chipBtn.style.background = "#0284c7";
-            chipBtn.style.color = "#ffffff";
+            chipBtn.classList.add("is-selected");
             chipBtn.textContent = `✓ #${tagName}`;
             favBtn.textContent = "⭐️ 保存済";
-            const baseMsg = `「#${tagName}」を付けて保存しました。`;
-            statusEl.textContent = res.isOverDailyLimit
-              ? `${baseMsg}（⚠️ 本日${res.todayAddedCount}件目：1日20件の目安を超えました）`
-              : baseMsg;
+            statusEl.textContent = `「#${tagName}」を付けて保存しました。`;
             if (res.item && res.item.id) {
               const savedPayload = syncManualSavedTranslation(res.item, sourceIsJa, taggedPayload);
               openManualPostSaveEditors(res.item.id, res.item.memo || "", savedPayload);

@@ -852,6 +852,11 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         delX.title = `タグ「${removableTagName}」を削除`;
         delX.addEventListener("click", async (e) => {
           e.stopPropagation();
+          const confirmed = window.confirm(
+            `タグ「#${removableTagName}」を削除しますか？\n（付与されているお気に入りからもこのタグが外れます）`
+          );
+          if (!confirmed) return;
+
           selectedItemIds.clear();
           await deleteCustomTag(removableTagName);
           if (selectedTagFilter === removableTagName) {

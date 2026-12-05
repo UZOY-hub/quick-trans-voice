@@ -12,8 +12,12 @@ function applyContentPopupTheme(theme) {
   popupEl.style.setProperty("--qtv-popup-alt-bg", isLight ? "#a39d9a" : "#0f172a");
   popupEl.style.setProperty("--qtv-popup-bg", isLight ? "#c2bdbc" : "#1e293b");
   popupEl.style.setProperty("--qtv-popup-border", isLight ? "#8f8885" : "#334155");
-  popupEl.style.setProperty("--qtv-popup-text", isLight ? "#453936" : "#f8fafc");
+  popupEl.style.setProperty("--qtv-popup-text", isLight ? "#453936" : "#ffffff");
   popupEl.style.setProperty("--qtv-popup-muted", isLight ? "#635551" : "#94a3b8");
+  popupEl.style.setProperty("--qtv-tag-bg", isLight ? "#c2bdbc" : "#1e293b");
+  popupEl.style.setProperty("--qtv-tag-text", isLight ? "#453936" : "#ffffff");
+  popupEl.style.setProperty("--qtv-tag-active-bg", isLight ? "#8f8885" : "#334155");
+  popupEl.style.setProperty("--qtv-tag-active-text", "#ffffff");
 }
 
 if (isExtensionContextValid() && chrome.storage && chrome.storage.local) {
@@ -344,27 +348,6 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     btnGroup.appendChild(enBtn);
   }
 
-  const dailyWarnEl = document.createElement("div");
-  dailyWarnEl.style.cssText = `
-    display: none;
-    margin-bottom: 8px;
-    padding: 6px 9px;
-    border-radius: 6px;
-    background: rgba(245, 158, 11, 0.16);
-    border: 1px solid #f59e0b;
-    color: #fcd34d;
-    font-size: 11.5px;
-    font-weight: 600;
-    line-height: 1.4;
-  `;
-
-  function showDailyLimitWarningIfNeeded(res) {
-    if (res && res.isOverDailyLimit) {
-      dailyWarnEl.textContent = `⚠️ 本日${res.todayAddedCount}件目の追加です（1日20件の目安を超えました）`;
-      dailyWarnEl.style.display = "block";
-    }
-  }
-
   let savedTargetId = null;
   let savedTags = [];
   let currentTranslatedText = String(translatedText || "");
@@ -588,7 +571,6 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     if (res.ok) {
       favBtn.textContent = res.status === "updated" ? "⭐️ 更新済" : "⭐️ 保存済";
       favBtn.style.background = "#15803d";
-      showDailyLimitWarningIfNeeded(res);
       if (res.item && res.item.id) {
         syncSavedTranslation(res.item);
         openPostSaveMemoForItem(res.item.id, res.item.memo || "", res.item.tags || []);
@@ -621,16 +603,16 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
       const chipBtn = document.createElement("button");
       chipBtn.type = "button";
       chipBtn.textContent = `#${tagName}`;
-      const isLight = currentThemeMode === "light";
       chipBtn.style.cssText = `
-        background: var(--qtv-popup-alt-bg);
-        color: ${isLight ? "#ffdac2" : "#7dd3fc"};
-        border: ${isLight ? "none" : "1px solid #38bdf8"};
+        background: var(--qtv-tag-bg);
+        color: var(--qtv-tag-text);
+        border: none;
         border-radius: 999px;
-        padding: 3px 8px;
-        font-size: 11px;
+        padding: 4px 10px;
+        font-size: 11.5px;
         font-weight: 600;
         cursor: pointer;
+        line-height: 1.3;
       `;
       chipBtn.addEventListener("click", async () => {
         if (typeof addFavoriteItem !== "function") return;
@@ -643,12 +625,11 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
           tags: [tagName]
         });
         if (res.ok) {
-          chipBtn.style.background = "#0284c7";
-          chipBtn.style.color = "#ffffff";
+          chipBtn.style.background = "var(--qtv-tag-active-bg)";
+          chipBtn.style.color = "var(--qtv-tag-active-text)";
           chipBtn.textContent = `✓ #${tagName}`;
           favBtn.textContent = "⭐️ 保存済";
           favBtn.style.background = "#15803d";
-          showDailyLimitWarningIfNeeded(res);
           if (res.item && res.item.id) {
             syncSavedTranslation(res.item);
             openPostSaveMemoForItem(res.item.id, res.item.memo || "", res.item.tags || [tagName]);
@@ -691,7 +672,6 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   `;
 
   popupEl.appendChild(header);
-  popupEl.appendChild(dailyWarnEl);
   popupEl.appendChild(tagBarEl);
   popupEl.appendChild(resultDiv);
   popupEl.appendChild(editTransBox);
