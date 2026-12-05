@@ -533,10 +533,119 @@
       color: var(--fav-muted);
       font-size: 14px;
     }
+    .review-mode-btn {
+      background: #16a34a;
+      color: #fff;
+      font-size: 15px;
+    }
+    .top-action-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .hof-toggle-btn,
+    .bulk-import-toggle-btn {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .hof-toggle-btn {
+      background: #eab308;
+      color: #241f10;
+    }
+    .bulk-import-toggle-btn {
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
+    }
+    .hof-notify-banner {
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(234, 179, 8, 0.2);
+      border: 1px solid #facc15;
+      color: #fef08a;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .hof-section,
+    .bulk-import-section {
+      margin-bottom: 18px;
+      padding: 16px;
+      border-radius: 12px;
+      background: var(--fav-card-bg);
+      border: 2px solid #eab308;
+    }
+    .bulk-import-section {
+      border-color: #a3a3a3;
+    }
+    .hof-section-header,
+    .bulk-import-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .bulk-import-header {
+      margin-bottom: 10px;
+    }
+    .hof-title,
+    .bulk-import-title {
+      font-size: 15px;
+    }
+    .hof-title {
+      color: #fde047;
+    }
+    .bulk-import-heading-group,
+    .bulk-import-tag-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .bulk-import-title {
+      color: #a3a3a3;
+    }
+    .bulk-import-prompt-btn {
+      padding: 10px;
+      font-size: 12px;
+    }
+    .bulk-import-textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--fav-border);
+      background: var(--fav-card-alt);
+      color: var(--fav-text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      resize: vertical;
+      margin-bottom: 10px;
+    }
+    .bulk-import-tag-label {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--fav-text-secondary);
+    }
+    .bulk-import-submit-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+    .hof-empty-message {
+      margin: 0;
+      font-size: 13px;
+      color: var(--fav-muted);
+    }
     body.light-theme .btn-primary,
     body.light-theme .filter-chip.active {
-      background: #e5833d
-;
+      background: #e5833d;
     }
     body.light-theme .memo-toggle-btn,
     body.light-theme .memo-toggle-btn.has-memo,
@@ -605,7 +714,7 @@
     <div class="top-bar">
       <h1>⭐️ お気に入り</h1>
       <div class="export-group">
-        <button id="openReviewFromListBtn" style="background:#16a34a; color:#fff; font-size:15px;" type="button">🧠 復習モード</button>
+        <button id="openReviewFromListBtn" class="review-mode-btn" type="button">🧠 復習モード</button>
         <div class="export-action-group" role="group" aria-label="MD・CSV出力">
           <button id="exportMdBtn" class="btn-md export-run-btn" type="button">MD コピー</button>
           <button id="exportCsvBtn" class="btn-csv export-run-btn" type="button">CSV コピー</button>
@@ -620,33 +729,35 @@
       </div>
     </div>
 
-    <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px;">
+    <div class="top-action-row">
       <button
         id="toggleHallOfFameBtn"
+        class="hof-toggle-btn"
         type="button"
-        style="padding: 8px 14px; border-radius: 8px; background: #eab308; color: #241f10; font-size: 13px; font-weight: 700; cursor: pointer;"
       >
         🏆 殿堂入り（0件）
       </button>
       <button
         id="toggleBulkImportBtn"
+        class="bulk-import-toggle-btn"
         type="button"
-        style="padding: 8px 14px; border-radius: 8px; background: var(--fav-card-bg); font-size: 13px; font-weight: 700; cursor: pointer; color: var(--fav-text);"
       >
         📋 テキスト登録
       </button>
       <div
         id="hallOfFameNotifyBanner"
-        style="display: none; padding: 8px 12px; border-radius: 8px; background: rgba(234, 179, 8, 0.2); border: 1px solid #facc15; color: #fef08a; font-size: 13px; font-weight: 700;"
+        class="hof-notify-banner"
+        style="display: none;"
       ></div>
     </div>
 
     <div
       id="hallOfFameSection"
-      style="display: none; margin-bottom: 18px; padding: 16px; border-radius: 12px; background: var(--fav-card-bg); border: 2px solid #eab308;"
+      class="hof-section"
+      style="display: none;"
     >
-      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
-        <strong style="font-size: 15px; color: #fde047;">🏆 殿堂入り一覧</strong>
+      <div class="hof-section-header">
+        <strong class="hof-title">🏆 殿堂入り一覧</strong>
         <div class="export-action-group" role="group" aria-label="殿堂入りMD・CSV出力">
           <button id="hofExportMdBtn" class="btn-md export-run-btn" type="button">MD コピー</button>
           <button id="hofExportCsvBtn" class="btn-csv export-run-btn" type="button">CSV コピー</button>
@@ -660,7 +771,7 @@
         </div>
       </div>
 
-      <p id="hallOfFameEmptyMsg" style="display: none; margin: 0; font-size: 13px; color: var(--fav-muted);">
+      <p id="hallOfFameEmptyMsg" class="hof-empty-message" style="display: none;">
         まだ殿堂入りしたカードはありません
       </p>
       <div id="hallOfFameList"></div>
@@ -668,36 +779,36 @@
 
     <div
       id="bulkImportSection"
-      style="display: none; margin-bottom: 18px; padding: 16px; border-radius: 12px; background: var(--fav-card-bg); border: 2px solid #a3a3a3;"
+      class="bulk-import-section"
+      style="display: none;"
     >
-      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;">
-        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
-          <strong style="font-size: 15px; color: #a3a3a3;">📋 テキスト登録</strong>
+      <div class="bulk-import-header">
+        <div class="bulk-import-heading-group">
+          <strong class="bulk-import-title">📋 テキスト登録</strong>
         </div>
         <button
           id="copyBulkPromptBtn"
-          class="btn-sub"
+          class="btn-sub bulk-import-prompt-btn"
           type="button"
-          style="padding: 10px 10px; font-size: 12px;"
         >
           プロンプト
         </button>
       </div>
       <textarea
         id="bulkImportTextarea"
+        class="bulk-import-textarea"
         rows="10"
-        style="width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--fav-border); background: var(--fav-card-alt); color: var(--fav-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; line-height: 1.5; resize: vertical; margin-bottom: 10px;"
         placeholder="##&#10; **英文**: world&#10; **日本文**: 世界&#10; **タグ**: テスト1, テスト2&#10; **メモ**: メモテスト1&#10;&#10;##&#10; **英文**: break a leg&#10; **日本文**: 頑張って"
       ></textarea>
-      <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
-        <label for="bulkImportCommonTagSelect" style="font-size: 13px; font-weight: 600; color: var(--fav-text-secondary);">
+      <div class="bulk-import-tag-row">
+        <label for="bulkImportCommonTagSelect" class="bulk-import-tag-label">
           共通タグ
         </label>
         <select id="bulkImportCommonTagSelect" class="tag-assign-select">
           <option value="">選択しない</option>
         </select>
       </div>
-      <div style="display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
+      <div class="bulk-import-submit-row">
         <button id="bulkImportClearBtn" class="btn-sub" type="button">クリア</button>
         <button id="bulkImportSubmitBtn" class="btn-md" type="button">登録する</button>
       </div>
