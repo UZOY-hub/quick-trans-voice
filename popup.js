@@ -388,7 +388,8 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
       manualTagBar.style.display = "flex";
 
       const availableTags = typeof getCustomTags === "function" ? await getCustomTags() : [];
-      if (!availableTags || availableTags.length === 0) {
+      const parentTags = getParentTagNames(availableTags || []);
+      if (parentTags.length === 0) {
         const emptyNote = document.createElement("span");
         emptyNote.textContent = "タグなし（一覧ページで作成できます）";
         emptyNote.style.cssText = "font-size:11px; color:#94a3b8;";
@@ -396,7 +397,7 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
         return;
       }
 
-      availableTags.forEach((tagName) => {
+      parentTags.forEach((tagName) => {
         const chipBtn = document.createElement("button");
         chipBtn.type = "button";
         chipBtn.textContent = `#${tagName}`;

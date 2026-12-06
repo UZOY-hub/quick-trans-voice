@@ -4,6 +4,23 @@ let cachedVoices = [];
 let lastSelectedVoiceLabel = "Default";
 let currentThemeMode = "dark";
 
+function extractParentTagsOnly(rawTags) {
+  const tags = Array.isArray(rawTags) ? rawTags : [];
+  const base = typeof getParentTagNames === "function"
+    ? getParentTagNames(tags)
+    : tags;
+
+  return Array.from(
+    new Set(
+      base
+        .map((tag) => String(tag || "").trim().replace(/^#+/, ""))
+        .filter(Boolean)
+        .map((tag) => (tag.includes("/") ? tag.split("/")[0].trim() : tag))
+        .filter(Boolean)
+    )
+  );
+}
+
 function applyContentPopupTheme(theme) {
   currentThemeMode = theme === "light" ? "light" : "dark";
   if (!popupEl) return;
@@ -299,7 +316,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   }
   removePopup();
 
-  const estimatedWidth = sourceIsJa ? 470 : 360;
+  const estimatedWidth = 380;
   const safeLeft = Math.max(8, Math.min(x, window.innerWidth - estimatedWidth - 12));
   const safeTop = Math.max(8, Math.min(y + 12, window.innerHeight - 175));
 
@@ -312,14 +329,15 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     z-index: 2147483647;
     background: var(--qtv-popup-bg);
     color: var(--qtv-popup-text);
-    padding: 18px 17px;
+    padding: 14px 15px;
     border-radius: 10px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     font-family: system-ui, -apple-system, sans-serif;
     font-size: 14px;
     box-sizing: border-box;
-    width: max-content;
-    max-width: min(440px, calc(100vw - 24px));
+    width: fit-content;
+    min-width: 260px;
+    max-width: min(380px, calc(100vw - 24px));
     line-height: 1.5;
     border: 1px solid var(--qtv-popup-border);
   `;
@@ -591,7 +609,8 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     tagBarEl.style.display = "flex";
 
     const availableTags = typeof getCustomTags === "function" ? await getCustomTags() : [];
-    if (!availableTags || availableTags.length === 0) {
+    const parentTags = extractParentTagsOnly(availableTags);
+    if (parentTags.length === 0) {
       const emptyNote = document.createElement("span");
       emptyNote.textContent = "タグなし（一覧ページで作成できます）";
       emptyNote.style.cssText = "font-size:11px; color:var(--qtv-popup-muted);";
@@ -599,7 +618,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
       return;
     }
 
-    availableTags.forEach((tagName) => {
+    parentTags.forEach((tagName) => {
       const chipBtn = document.createElement("button");
       chipBtn.type = "button";
       chipBtn.textContent = `#${tagName}`;
@@ -613,6 +632,9 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
         font-weight: 600;
         cursor: pointer;
         line-height: 1.3;
+        max-width: 100%;
+        box-sizing: border-box;
+        overflow-wrap: anywhere;
       `;
       chipBtn.addEventListener("click", async () => {
         if (typeof addFavoriteItem !== "function") return;
@@ -662,6 +684,10 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   const tagBarEl = document.createElement("div");
   tagBarEl.style.cssText = `
     display: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     flex-wrap: wrap;
     gap: 5px;
     margin-bottom: 8px;

@@ -1419,7 +1419,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
         const placeholderOpt = document.createElement("option");
         placeholderOpt.value = "";
-        placeholderOpt.textContent = "＋ 親タグ追加";
+        placeholderOpt.textContent = "＋ 親タグ";
         select.appendChild(placeholderOpt);
 
         unassignedParentTags.forEach((tag) => {
