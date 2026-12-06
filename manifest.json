@@ -1,6 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Quick Translate & Voice",
+  "name": "Quick翻訳",
+  "short_name": "Q訳",
   "version": "1.1",
   "description": "選択したテキストをすぐに翻訳し、発音を読み上げます。",
   "permissions": [

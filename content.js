@@ -239,7 +239,7 @@ function updateVoiceInfoDisplay(voice, resolvedLang) {
   const label = voice ? `${voice.name} (${voice.lang})` : `Browser Default (${resolvedLang})`;
   lastSelectedVoiceLabel = label;
 
-  console.log("[Quick Translate & Voice] Selected voice:", {
+  console.log("[Quick翻訳] Selected voice:", {
     name: voice ? voice.name : null,
     lang: voice ? voice.lang : resolvedLang,
     localService: voice ? voice.localService : null,
@@ -316,7 +316,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   }
   removePopup();
 
-  const estimatedWidth = 380;
+  const estimatedWidth = 470;
   const safeLeft = Math.max(8, Math.min(x, window.innerWidth - estimatedWidth - 12));
   const safeTop = Math.max(8, Math.min(y + 12, window.innerHeight - 175));
 
@@ -337,7 +337,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     box-sizing: border-box;
     width: fit-content;
     min-width: 260px;
-    max-width: min(380px, calc(100vw - 24px));
+    max-width: min(470px, calc(100vw - 24px));
     line-height: 1.5;
     border: 1px solid var(--qtv-popup-border);
   `;
@@ -349,10 +349,10 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   });
 
   const header = document.createElement("div");
-  header.style.cssText = "display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:8px;";
+  header.style.cssText = "display:flex; align-items:center; justify-content:space-between; flex-wrap:nowrap; gap:8px; margin-bottom:8px;";
 
   const btnGroup = document.createElement("div");
-  btnGroup.style.cssText = "display:flex; align-items:center; gap:6px; flex-wrap:wrap;";
+  btnGroup.style.cssText = "display:flex; align-items:center; gap:6px; flex-wrap:nowrap; min-width:0;";
 
   if (sourceIsJa) {
     // 日本語選択時：選択した日本語（ja-JP）と英語訳（en-US）の両方を選べる
