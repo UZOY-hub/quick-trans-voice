@@ -113,11 +113,59 @@ function normalizeText(text) {
 }
 
 function normalizeTagName(raw) {
-  return (raw || "")
+  const name = String(raw || "")
     .trim()
     .replace(/^#+/, "")
     .replace(/\s+/g, " ")
     .trim();
+
+  if (!name.includes("/")) return name;
+
+  const parts = name.split("/").map((part) => part.trim().replace(/\s+/g, " "));
+  if (parts.length !== 2 || !parts[0] || !parts[1]) return "";
+  return `${parts[0]}/${parts[1]}`;
+}
+
+function getParentTagNames(tags) {
+  return Array.from(
+    new Set(
+      tags
+        .map((tag) => normalizeTagName(tag))
+        .filter(Boolean)
+        .map((tag) => tag.split("/")[0])
+    )
+  );
+}
+
+function getChildTagNames(parentTag, tags) {
+  const prefix = `${parentTag}/`;
+  return Array.from(
+    new Set(
+      tags
+        .map((tag) => normalizeTagName(tag))
+        .filter((tag) => tag.startsWith(prefix) && !tag.slice(prefix.length).includes("/"))
+    )
+  );
+}
+
+function getHierarchicalTagOptions(tags, includeInferredParents = false) {
+  const available = new Set(tags);
+  const options = [];
+
+  for (const parentTag of getParentTagNames(tags)) {
+    if (available.has(parentTag) || includeInferredParents) {
+      options.push({ value: parentTag, label: `#${parentTag}` });
+    }
+
+    for (const childTag of getChildTagNames(parentTag, tags)) {
+      options.push({
+        value: childTag,
+        label: `└ #${childTag.slice(parentTag.length + 1)}`
+      });
+    }
+  }
+
+  return options;
 }
 
 function getFavorites() {
@@ -209,27 +257,55 @@ function saveCustomTags(tags) {
 
 async function createCustomTag(rawName) {
   const name = normalizeTagName(rawName);
-  if (!name) return { ok: false, reason: "empty" };
+  if (!name) {
+    return {
+      ok: false,
+      reason: String(rawName || "").trim() ? "invalid" : "empty"
+    };
+  }
 
   const current = await getCustomTags();
+  const parentName = name.includes("/") ? name.split("/")[0] : null;
+  const next = [...current];
+
+  if (parentName && !next.includes(parentName)) {
+    next.push(parentName);
+  }
+
   if (current.includes(name)) {
+    if (next.length !== current.length) {
+      const savedParent = await saveCustomTags(next);
+      if (!savedParent) return { ok: false, reason: "storage", tag: name };
+    }
     return { ok: false, reason: "duplicate", tag: name };
   }
 
-  const next = [...current, name];
+  next.push(name);
   const saved = await saveCustomTags(next);
-  return { ok: saved, tag: name };
+  return saved
+    ? { ok: true, tag: name }
+    : { ok: false, reason: "storage", tag: name };
 }
 
 async function deleteCustomTag(tagName) {
+  const normalizedTagName = normalizeTagName(tagName);
+  if (!normalizedTagName) return false;
+
+  const isParentTag = !normalizedTagName.includes("/");
   const currentTags = await getCustomTags();
-  const nextTags = currentTags.filter((t) => t !== tagName);
-  await saveCustomTags(nextTags);
+  const shouldDelete = (tag) => {
+    const normalized = normalizeTagName(tag);
+    return normalized === normalizedTagName ||
+      (isParentTag && normalized.startsWith(`${normalizedTagName}/`));
+  };
+  const nextTags = currentTags.filter((tag) => !shouldDelete(tag));
+  const savedTags = await saveCustomTags(nextTags);
+  if (!savedTags) return false;
 
   const currentItems = await getFavorites();
   const nextItems = currentItems.map((item) => ({
     ...item,
-    tags: (item.tags || []).filter((t) => t !== tagName)
+    tags: (item.tags || []).filter((tag) => !shouldDelete(tag))
   }));
   return saveFavoritesList(nextItems);
 }
@@ -723,9 +799,11 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   const exportMdBtn = document.getElementById("exportMdBtn");
   const exportCsvBtn = document.getElementById("exportCsvBtn");
   const toggleExportActionBtn = document.getElementById("toggleExportActionBtn");
+  const parentTagSelect = document.getElementById("parentTagSelect");
   const newTagInput = document.getElementById("newTagInput");
   const addTagBtn = document.getElementById("addTagBtn");
   const tagFilterList = document.getElementById("tagFilterList");
+  const subTagFilterList = document.getElementById("subTagFilterList");
   const selectAllCheckbox = document.getElementById("selectAllCheckbox");
   const selectedCountLabel = document.getElementById("selectedCountLabel");
   const deleteSelectedBtn = document.getElementById("deleteSelectedBtn");
@@ -733,7 +811,8 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   let allItems = [];
   let customTags = [];
   let exportActionMode = "copy";
-  let selectedTagFilter = "__ALL__"; // "__ALL__" | "__UNTAGGED__" | "<tagName>"
+  let selectedTagFilter = "__ALL__"; // "__ALL__" | "__UNTAGGED__" | "<parentTag>"
+  let selectedSubTagFilter = "__ALL__"; // "__ALL__" | "<parentTag/childTag>"
   const openMemoCardIds = new Set();
   const editingJaCardIds = new Set();
   const selectedItemIds = new Set();
@@ -748,7 +827,41 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
   function getAllAvailableTags() {
     const fromItems = allItems.flatMap((item) => (Array.isArray(item.tags) ? item.tags : []));
-    return Array.from(new Set([...customTags, ...fromItems]));
+    const tags = Array.from(new Set([...customTags, ...fromItems]));
+    const parentTags = tags
+      .map((tag) => normalizeTagName(tag))
+      .filter((tag) => tag.includes("/"))
+      .map((tag) => tag.split("/")[0]);
+    return Array.from(new Set([...tags, ...parentTags]));
+  }
+
+  function updateNewTagPlaceholder() {
+    if (!newTagInput) return;
+    newTagInput.placeholder =
+      parentTagSelect && parentTagSelect.value ? "の子タグ名を入力" : "新しい親タグ名を入力";
+  }
+
+  function syncParentTagSelect() {
+    if (!parentTagSelect) return;
+
+    const selectedParentTag = parentTagSelect.value;
+    const parentTags = getParentTagNames(getAllAvailableTags());
+    parentTagSelect.replaceChildren();
+
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = "親タグ追加";
+    parentTagSelect.appendChild(placeholder);
+
+    for (const tag of parentTags) {
+      const option = document.createElement("option");
+      option.value = tag;
+      option.textContent = `#${tag}`;
+      parentTagSelect.appendChild(option);
+    }
+
+    parentTagSelect.value = parentTags.includes(selectedParentTag) ? selectedParentTag : "";
+    updateNewTagPlaceholder();
   }
 
   function getFilteredItems() {
@@ -765,7 +878,15 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       if (selectedTagFilter === "__UNTAGGED__") {
         if (itemTags.length > 0) return false;
       } else if (selectedTagFilter !== "__ALL__") {
-        if (!itemTags.includes(selectedTagFilter)) return false;
+        if (selectedSubTagFilter !== "__ALL__") {
+          if (!itemTags.includes(selectedSubTagFilter)) return false;
+        } else if (
+          !itemTags.some(
+            (tag) => tag === selectedTagFilter || tag.startsWith(`${selectedTagFilter}/`)
+          )
+        ) {
+          return false;
+        }
       }
 
       if (!q) return true;
@@ -782,7 +903,14 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       return allItems.filter((item) => !Array.isArray(item.tags) || item.tags.length === 0);
     }
     if (selectedTagFilter !== "__ALL__") {
-      return allItems.filter((item) => Array.isArray(item.tags) && item.tags.includes(selectedTagFilter));
+      return allItems.filter((item) => {
+        const itemTags = Array.isArray(item.tags) ? item.tags : [];
+        return selectedSubTagFilter === "__ALL__"
+          ? itemTags.some(
+              (tag) => tag === selectedTagFilter || tag.startsWith(`${selectedTagFilter}/`)
+            )
+          : itemTags.includes(selectedSubTagFilter);
+      });
     }
     return allItems;
   }
@@ -824,23 +952,49 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   function renderTagFilters() {
     if (!tagFilterList) return;
     tagFilterList.innerHTML = "";
+    if (subTagFilterList) {
+      subTagFilterList.innerHTML = "";
+      subTagFilterList.style.display = "none";
+    }
 
     const availableTags = getAllAvailableTags();
+    const parentTags = getParentTagNames(availableTags);
     if (
       selectedTagFilter !== "__ALL__" &&
       selectedTagFilter !== "__UNTAGGED__" &&
-      !availableTags.includes(selectedTagFilter)
+      !parentTags.includes(selectedTagFilter)
     ) {
       selectedTagFilter = "__ALL__";
+      selectedSubTagFilter = "__ALL__";
     }
 
-    const createFilterChip = (label, filterKey, removableTagName = null) => {
+    const childTags = parentTags.includes(selectedTagFilter)
+      ? getChildTagNames(selectedTagFilter, availableTags)
+      : [];
+    if (!childTags.includes(selectedSubTagFilter)) {
+      selectedSubTagFilter = "__ALL__";
+    }
+
+    const createFilterChip = (
+      label,
+      filterKey,
+      { isSubTag = false, removableTagName = null } = {}
+    ) => {
       const chip = document.createElement("span");
-      chip.className = "filter-chip" + (selectedTagFilter === filterKey ? " active" : "");
+      const isActive = isSubTag
+        ? selectedSubTagFilter === filterKey
+        : selectedTagFilter === filterKey;
+      chip.className = (isSubTag ? "sub-filter-chip" : "filter-chip") +
+        (isActive ? " active" : "");
       chip.textContent = label;
       chip.addEventListener("click", () => {
         selectedItemIds.clear();
-        selectedTagFilter = filterKey;
+        if (isSubTag) {
+          selectedSubTagFilter = filterKey;
+        } else {
+          selectedTagFilter = filterKey;
+          selectedSubTagFilter = "__ALL__";
+        }
         renderTagFilters();
         renderList();
       });
@@ -852,15 +1006,27 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         delX.title = `タグ「${removableTagName}」を削除`;
         delX.addEventListener("click", async (e) => {
           e.stopPropagation();
+          const hasChildTags = !removableTagName.includes("/") &&
+            getChildTagNames(removableTagName, availableTags).length > 0;
+          const deleteNote = hasChildTags
+            ? "（紐づく子タグも一緒に削除され、付与されているお気に入りからも外れます）"
+            : "（付与されているお気に入りからもこのタグが外れます）";
           const confirmed = window.confirm(
-            `タグ「#${removableTagName}」を削除しますか？\n（付与されているお気に入りからもこのタグが外れます）`
+            `タグ「#${removableTagName}」を削除しますか？\n${deleteNote}`
           );
           if (!confirmed) return;
 
           selectedItemIds.clear();
-          await deleteCustomTag(removableTagName);
-          if (selectedTagFilter === removableTagName) {
+          const deleted = await deleteCustomTag(removableTagName);
+          if (!deleted) {
+            showToast(`タグ「#${removableTagName}」を削除できませんでした。`);
+            return;
+          }
+          if (!removableTagName.includes("/") && selectedTagFilter === removableTagName) {
             selectedTagFilter = "__ALL__";
+            selectedSubTagFilter = "__ALL__";
+          } else if (isSubTag && selectedSubTagFilter === removableTagName) {
+            selectedSubTagFilter = "__ALL__";
           }
           await refreshAndRender();
           showToast(`タグ「#${removableTagName}」を削除しました。`);
@@ -874,9 +1040,27 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     tagFilterList.appendChild(createFilterChip("すべて", "__ALL__"));
     tagFilterList.appendChild(createFilterChip("タグ未設定", "__UNTAGGED__"));
 
-    availableTags.forEach((tag) => {
-      tagFilterList.appendChild(createFilterChip(`#${tag}`, tag, tag));
+    parentTags.forEach((tag) => {
+      tagFilterList.appendChild(
+        createFilterChip(`#${tag}`, tag, { removableTagName: tag })
+      );
     });
+
+    if (subTagFilterList && parentTags.includes(selectedTagFilter) && childTags.length > 0) {
+      subTagFilterList.style.display = "flex";
+      subTagFilterList.appendChild(
+        createFilterChip("すべて", "__ALL__", { isSubTag: true })
+      );
+      childTags.forEach((tag) => {
+        const childName = tag.slice(selectedTagFilter.length + 1);
+        subTagFilterList.appendChild(
+          createFilterChip(`#${childName}`, tag, {
+            isSubTag: true,
+            removableTagName: tag
+          })
+        );
+      });
+    }
   }
 
   function renderList() {
@@ -1126,10 +1310,54 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       tagsRow.className = "card-tags-row";
 
       const itemTags = Array.isArray(item.tags) ? item.tags : [];
+      const normalizedItemTags = new Set(itemTags.map((tag) => normalizeTagName(tag)));
+      const parentsWithChildSelect = new Set();
+
+      const appendSubTagSelect = (parentTag) => {
+        if (parentsWithChildSelect.has(parentTag)) return;
+        const unassignedChildTags = getChildTagNames(parentTag, availableTags)
+          .filter((tag) => !normalizedItemTags.has(tag));
+        if (unassignedChildTags.length === 0) return;
+
+        parentsWithChildSelect.add(parentTag);
+        const select = document.createElement("select");
+        select.className = "tag-assign-select sub-tag-assign-select";
+        select.setAttribute("aria-label", `#${parentTag} の子タグを追加`);
+
+        const placeholderOpt = document.createElement("option");
+        placeholderOpt.value = "";
+        placeholderOpt.textContent = "＋ 子タグ";
+        select.appendChild(placeholderOpt);
+
+        unassignedChildTags.forEach((tag) => {
+          const option = document.createElement("option");
+          option.value = tag;
+          option.textContent = `#${tag.slice(parentTag.length + 1)}`;
+          select.appendChild(option);
+        });
+
+        select.addEventListener("change", async () => {
+          const chosenSubTag = select.value;
+          if (!chosenSubTag) return;
+          await toggleItemTag(item.id, chosenSubTag, true);
+          await refreshAndRender();
+        });
+
+        tagsRow.appendChild(select);
+      };
+
       itemTags.forEach((tag) => {
+        const normalizedTag = normalizeTagName(tag);
+        const separatorIndex = normalizedTag.indexOf("/");
+        const isSubTag = separatorIndex >= 0;
+        const parentTag = isSubTag
+          ? normalizedTag.slice(0, separatorIndex)
+          : normalizedTag;
         const tagBadge = document.createElement("span");
-        tagBadge.className = "item-tag";
-        tagBadge.textContent = `#${tag}`;
+        tagBadge.className = isSubTag ? "item-tag sub-item-tag" : "item-tag";
+        tagBadge.textContent = isSubTag
+          ? `#${normalizedTag.slice(separatorIndex + 1)}`
+          : `#${tag}`;
 
         const removeBtn = document.createElement("button");
         removeBtn.type = "button";
@@ -1142,22 +1370,28 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
         tagBadge.appendChild(removeBtn);
         tagsRow.appendChild(tagBadge);
+
+        if (!isSubTag || !normalizedItemTags.has(parentTag)) {
+          appendSubTagSelect(parentTag);
+        }
       });
 
-      const unassignedTags = availableTags.filter((t) => !itemTags.includes(t));
-      if (unassignedTags.length > 0) {
+      const assignedParentTags = new Set(getParentTagNames(itemTags));
+      const unassignedParentTags = getParentTagNames(availableTags)
+        .filter((tag) => !assignedParentTags.has(tag));
+      if (unassignedParentTags.length > 0) {
         const select = document.createElement("select");
         select.className = "tag-assign-select";
 
         const placeholderOpt = document.createElement("option");
         placeholderOpt.value = "";
-        placeholderOpt.textContent = "＋ タグを付ける...";
+        placeholderOpt.textContent = "＋ 親タグ追加";
         select.appendChild(placeholderOpt);
 
-        unassignedTags.forEach((t) => {
+        unassignedParentTags.forEach((tag) => {
           const opt = document.createElement("option");
-          opt.value = t;
-          opt.textContent = `#${t}`;
+          opt.value = tag;
+          opt.textContent = `#${tag}`;
           select.appendChild(opt);
         });
 
@@ -1225,6 +1459,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   async function refreshAndRender() {
     [allItems, customTags] = await Promise.all([getFavorites(), getCustomTags()]);
     syncBulkImportCommonTagOptions(customTags);
+    syncParentTagSelect();
     renderTagFilters();
     renderList();
   }
@@ -1234,10 +1469,29 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
   async function handleCreateTag() {
     if (!newTagInput) return;
-    const res = await createCustomTag(newTagInput.value);
+    const childName = String(newTagInput.value || "")
+      .trim()
+      .replace(/^#+/, "")
+      .trim();
+    if (!childName) {
+      showToast("タグ名を入力してください。");
+      return;
+    }
+    if (childName.includes("/")) {
+      showToast("子タグ名に「/」は使わず、親タグを選択してください。");
+      return;
+    }
+
+    const parentTag = parentTagSelect ? normalizeTagName(parentTagSelect.value) : "";
+    const tagName = parentTag ? `${parentTag}/${childName}` : childName;
+    const res = await createCustomTag(tagName);
     if (!res.ok) {
       if (res.reason === "duplicate") {
         showToast(`タグ「#${res.tag}」は既に存在します。`);
+      } else if (res.reason === "invalid") {
+        showToast("親タグ/子タグの形式で入力してください。");
+      } else if (res.reason === "storage") {
+        showToast("タグを保存できませんでした。");
       } else {
         showToast("タグ名を入力してください。");
       }
@@ -1250,6 +1504,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
   if (addTagBtn) {
     addTagBtn.addEventListener("click", handleCreateTag);
+  }
+  if (parentTagSelect) {
+    parentTagSelect.addEventListener("change", updateNewTagPlaceholder);
   }
   if (newTagInput) {
     newTagInput.addEventListener("keydown", (e) => {
@@ -2159,6 +2416,7 @@ function syncBulkImportCommonTagOptions(tags) {
   if (!select) return;
 
   const selectedTag = select.value;
+  const hierarchicalOptions = getHierarchicalTagOptions(tags, true);
   select.replaceChildren();
 
   const placeholder = document.createElement("option");
@@ -2166,14 +2424,16 @@ function syncBulkImportCommonTagOptions(tags) {
   placeholder.textContent = "選択しない";
   select.appendChild(placeholder);
 
-  for (const tag of tags) {
+  for (const { value, label } of hierarchicalOptions) {
     const option = document.createElement("option");
-    option.value = tag;
-    option.textContent = `#${tag}`;
+    option.value = value;
+    option.textContent = label;
     select.appendChild(option);
   }
 
-  select.value = tags.includes(selectedTag) ? selectedTag : "";
+  select.value = hierarchicalOptions.some((option) => option.value === selectedTag)
+    ? selectedTag
+    : "";
 }
 
 async function registerBulkFavoriteEntries(entries) {

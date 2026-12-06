@@ -171,11 +171,28 @@
       color: var(--fav-text);
       font-size: 13px;
     }
+    #parentTagSelect {
+      padding: 7px 10px;
+      border-radius: 6px;
+      border: 0;
+      background: var(--fav-card-alt);
+      color: var(--fav-text);
+      font-size: 13px;
+    }
     .tag-filter-list {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
       align-items: center;
+    }
+    .sub-tag-filter-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--fav-border);
     }
     .filter-chip {
       display: inline-flex;
@@ -189,11 +206,28 @@
       cursor: pointer;
       user-select: none;
     }
+    .sub-filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--fav-card-alt);
+      color: var(--fav-text-secondary);
+      font-size: 12.5px;
+      cursor: pointer;
+      user-select: none;
+    }
     .filter-chip.active {
       background: #2563eb;
       color: #fff;
     }
-    .filter-chip .tag-del-x {
+    .sub-filter-chip.active {
+      background: #3b82f6;
+      color: #fff;
+    }
+    .filter-chip .tag-del-x,
+    .sub-filter-chip .tag-del-x {
       font-size: 11px;
       color: var(--fav-muted);
       padding: 0 2px;
@@ -483,8 +517,13 @@
       border-radius: 999px;
       background: var(--fav-card-alt);
       color: var(--fav-text-secondary);
-      font-size: 13px;
+      font-size: 14px;
       font-weight: 500;
+    }
+    .item-tag.sub-item-tag {
+      padding: 4px 9px;
+      background: rgba(148, 163, 184, 0.14);
+      font-size: 12.5px;
     }
     .item-tag button {
       background: transparent;
@@ -502,7 +541,11 @@
       border: 0px;
       background: var(--fav-card-alt);
       color: var(--fav-text-secondary);
-      font-size: 13px;
+      font-size: 14px;
+    }
+    .sub-tag-assign-select {
+      padding: 5px 8px;
+      font-size: 12px;
     }
 
     .card-footer {
@@ -647,6 +690,9 @@
     body.light-theme .filter-chip.active {
       background: #e5833d;
     }
+    body.light-theme .sub-filter-chip.active {
+      background: #ee9f66;
+    }
     body.light-theme .memo-toggle-btn,
     body.light-theme .memo-toggle-btn.has-memo,
     body.light-theme .memo-display-text,
@@ -656,12 +702,15 @@
     body.light-theme .card {
       background: #dfd8d3;
     }
-    body.light-theme .filter-chip {
+    body.light-theme .filter-chip,
+    body.light-theme .sub-filter-chip {
       background: #a39d9ae6;
     }
     body.light-theme .btn-sub,
     body.light-theme .filter-chip,
-    body.light-theme .filter-chip .tag-del-x {
+    body.light-theme .sub-filter-chip,
+    body.light-theme .filter-chip .tag-del-x,
+    body.light-theme .sub-filter-chip .tag-del-x {
       color: #ffffff;
     }
     body.light-theme .memo-toggle-btn,
@@ -680,6 +729,12 @@
       color: #491b10;
       background: #a39d9a73;
     }
+    body.light-theme .item-tag.sub-item-tag {
+      background: #a39d9a42;
+    }
+    body.light-theme .sub-tag-assign-select {
+      background: #a39d9a42;
+    }
     body.light-theme .speak-en-btn {
       background: #bcada2;
     }
@@ -689,13 +744,18 @@
     body.light-theme #newTagInput {
       background: #a39d9a91;
     }
+    body.light-theme #parentTagSelect {
+      background: #a39d9a91;
+      color: var(--fav-text);
+    }
     body.light-theme .card-footer {
       color: #945818;
     }
     body.light-theme .card-footer a {
       color: #6e3f0e;
     }
-    body.light-theme .filter-chip.active .tag-del-x {
+    body.light-theme .filter-chip.active .tag-del-x,
+    body.light-theme .sub-filter-chip.active .tag-del-x {
       color: #ffffff;
     }
     body.light-theme #hallOfFameSection > div:first-child > strong {
@@ -816,10 +876,14 @@
 
     <div class="tag-panel">
       <div class="tag-create-row">
-        <input id="newTagInput" type="text" maxlength="30" placeholder="新しいタグ名を入力" />
+        <select id="parentTagSelect" aria-label="親タグ選択">
+          <option value="">親タグなし（新規親タグ）</option>
+        </select>
+        <input id="newTagInput" type="text" maxlength="30" placeholder="新しい親タグ名を入力" />
         <button id="addTagBtn" class="btn-sub" type="button">＋ タグ追加</button>
       </div>
       <div id="tagFilterList" class="tag-filter-list"></div>
+      <div id="subTagFilterList" class="sub-tag-filter-list" style="display: none;"></div>
     </div>
 
     <div class="toolbar">
