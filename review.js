@@ -14,6 +14,7 @@ const DEFAULT_QUIZ_TIME_LIMIT = 10;
 
 const studyModeSelect = document.getElementById("studyModeSelect");
 const tagFilterSelect = document.getElementById("tagFilterSelect");
+const subTagFilterLabel = document.getElementById("subTagFilterLabel");
 const subTagFilterSelect = document.getElementById("subTagFilterSelect");
 const modeFlashcardBtn = document.getElementById("modeFlashcardBtn");
 const modeQuizBtn = document.getElementById("modeQuizBtn");
@@ -512,6 +513,7 @@ function syncSubTagSelect(parentTag, initialSubTag = "") {
     subTagFilterSelect.innerHTML = '<option value="">選択しない</option>';
     subTagFilterSelect.value = "";
     subTagFilterSelect.style.display = "none";
+    if (subTagFilterLabel) subTagFilterLabel.style.display = "none";
     return;
   }
 
@@ -521,6 +523,7 @@ function syncSubTagSelect(parentTag, initialSubTag = "") {
     subTagFilterSelect.innerHTML = '<option value="">選択しない</option>';
     subTagFilterSelect.value = "";
     subTagFilterSelect.style.display = "none";
+    if (subTagFilterLabel) subTagFilterLabel.style.display = "none";
     return;
   }
 
@@ -540,6 +543,7 @@ function syncSubTagSelect(parentTag, initialSubTag = "") {
   const normalizedSubTag = String(initialSubTag || "").trim().replace(/^#+/, "");
   subTagFilterSelect.value = children.includes(normalizedSubTag) ? normalizedSubTag : "";
   subTagFilterSelect.style.display = "";
+  if (subTagFilterLabel) subTagFilterLabel.style.display = "";
 }
 
 function getTagFilteredItems() {

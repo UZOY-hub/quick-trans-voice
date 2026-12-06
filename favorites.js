@@ -1628,11 +1628,16 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   function syncExportActionUi() {
     const isDownload = exportActionMode === "download";
     const actionLabel = isDownload ? "DL" : "コピー";
+    const toggleIcon = isDownload ? "⬇️" : "📋";
     if (exportMdBtn) exportMdBtn.textContent = `MD ${actionLabel}`;
     if (exportCsvBtn) exportCsvBtn.textContent = `CSV ${actionLabel}`;
     if (toggleExportActionBtn) {
-      toggleExportActionBtn.textContent = actionLabel;
+      toggleExportActionBtn.textContent = toggleIcon;
       toggleExportActionBtn.setAttribute("aria-pressed", String(isDownload));
+      toggleExportActionBtn.setAttribute(
+        "aria-label",
+        `出力モード切り替え（現在: ${actionLabel}）`
+      );
     }
   }
 
@@ -2089,12 +2094,17 @@ function syncHofExportActionUi() {
   const toggleBtn = document.getElementById("hofToggleExportActionBtn");
   const isDownload = hofExportActionMode === "download";
   const actionLabel = isDownload ? "DL" : "コピー";
+  const toggleIcon = isDownload ? "⬇️" : "📋";
 
   if (mdBtn) mdBtn.textContent = `MD ${actionLabel}`;
   if (csvBtn) csvBtn.textContent = `CSV ${actionLabel}`;
   if (toggleBtn) {
-    toggleBtn.textContent = actionLabel;
+    toggleBtn.textContent = toggleIcon;
     toggleBtn.setAttribute("aria-pressed", String(isDownload));
+    toggleBtn.setAttribute(
+      "aria-label",
+      `殿堂入りの出力モード切り替え（現在: ${actionLabel}）`
+    );
   }
 }
 syncHofExportActionUiFn = syncHofExportActionUi;

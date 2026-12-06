@@ -438,7 +438,8 @@
       font-size: 13.5px;
     }
     .tag-pill.is-child-tag {
-      font-size: 12px;
+      color: #85bcd7;
+      font-size: 13px;
       background: rgba(15, 23, 42, 0.45);
     }
     .srs-badge {
@@ -575,6 +576,7 @@
       border: none;
     }
     body.light-theme .tag-pill.is-child-tag {
+      color: #ea8749;
       background: rgba(187, 181, 179, 0.28);
     }
     body.light-theme .memo-back-box {
@@ -708,10 +710,11 @@
       </div>
 
       <div class="control-group tag-filter-group">
-        <label for="tagFilterSelect">タグ</label>
+        <label for="tagFilterSelect">親タグ</label>
         <select id="tagFilterSelect">
           <option value="__ALL__">すべて</option>
         </select>
+        <label id="subTagFilterLabel" for="subTagFilterSelect" style="display: none;">子タグ</label>
         <select id="subTagFilterSelect" aria-label="子タグ絞り込み" style="display: none;">
           <option value="">選択しない</option>
         </select>
