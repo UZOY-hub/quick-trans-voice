@@ -1155,6 +1155,38 @@ function formatNextIntervalPreview(item, rating) {
   return `${Math.round(preview.intervalDays)}日後`;
 }
 
+function buildOrderedCardTags(rawTags) {
+  const tags = Array.isArray(rawTags) ? rawTags : [];
+  const parentSet = new Set();
+  const childSet = new Set();
+
+  tags.forEach((rawTag) => {
+    const cleaned = String(rawTag || "").trim().replace(/^#+/, "");
+    if (!cleaned) return;
+
+    if (cleaned.includes("/")) {
+      const slashIndex = cleaned.indexOf("/");
+      const parentName = cleaned.slice(0, slashIndex).trim();
+      const childName = cleaned.slice(slashIndex + 1).trim();
+      if (parentName) parentSet.add(parentName);
+      if (childName) childSet.add(childName);
+    } else {
+      parentSet.add(cleaned);
+    }
+  });
+
+  const ordered = [];
+  parentSet.forEach((name) => {
+    ordered.push({ name, isChild: false });
+  });
+  childSet.forEach((name) => {
+    if (!parentSet.has(name)) {
+      ordered.push({ name, isChild: true });
+    }
+  });
+  return ordered;
+}
+
 function renderCurrentCard() {
   updateShortcutHint();
   cardStage.innerHTML = "";
@@ -1239,10 +1271,10 @@ function renderCurrentCard() {
 
   const tagsWrap = document.createElement("div");
   tagsWrap.className = "card-tags";
-  (item.tags || []).forEach((t) => {
+  buildOrderedCardTags(item.tags).forEach(({ name, isChild }) => {
     const pill = document.createElement("span");
-    pill.className = "tag-pill";
-    pill.textContent = `#${t}`;
+    pill.className = isChild ? "tag-pill is-child-tag" : "tag-pill is-parent-tag";
+    pill.textContent = `#${name}`;
     tagsWrap.appendChild(pill);
   });
 
@@ -1504,7 +1536,7 @@ autoSpeakJaCheckbox.addEventListener("change", () => {
 });
 
 backToListBtn.addEventListener("click", () => {
-  window.location.href = chrome.runtime.getURL("favorites.html");
+  window.open(chrome.runtime.getURL("favorites.html"), "_blank");
 });
 
 document.addEventListener("keydown", (e) => {

@@ -419,6 +419,7 @@
     .card-tags {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: 6px;
     }
     .tag-pill {
@@ -427,6 +428,13 @@
       background: var(--rev-card-alt);
       color: #7dd3fc;
       font-size: 12px;
+    }
+    .tag-pill.is-parent-tag {
+      font-size: 13.5px;
+    }
+    .tag-pill.is-child-tag {
+      font-size: 12px;
+      background: rgba(15, 23, 42, 0.45);
     }
     .srs-badge {
       font-size: 12px;
@@ -560,6 +568,9 @@
       color: #de5700;
       background: #bbb5b37a;
       border: none;
+    }
+    body.light-theme .tag-pill.is-child-tag {
+      background: rgba(187, 181, 179, 0.28);
     }
     body.light-theme .memo-back-box {
       color: #6e2c00;
