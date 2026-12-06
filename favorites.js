@@ -2449,6 +2449,14 @@ function parseBulkFavoriteMarkdown(rawText) {
   let current = null;
   let lastField = null;
 
+  const cleanFieldValue = (rawValue) =>
+    String(rawValue || "")
+      .trim()
+      .replace(/\s*\[\d+\]\s*$/g, "")
+      .trim();
+  const fieldTokenRegex =
+    /(?:^|(?<=[\s\]\)\u3000]))(?:[-*・]\s*)?(?:\*\*)?(英文|日本文|タグ|メモ)(?:\*\*)?\s*[:：]\s*/g;
+
   const ensureCurrent = () => {
     if (!current) {
       current = { enText: "", jaText: "", tags: [], memo: "" };
@@ -2473,44 +2481,58 @@ function parseBulkFavoriteMarkdown(rawText) {
       continue;
     }
 
-    const fieldMatch = line.match(
-      /^(?:[-*・]\s*)?(?:\*\*)?(英文|日本文|タグ|メモ)(?:\*\*)?\s*[:：]\s*(.*)$/
-    );
-    if (!fieldMatch) {
+    fieldTokenRegex.lastIndex = 0;
+    const matches = Array.from(line.matchAll(fieldTokenRegex));
+    if (matches.length === 0) {
       if (current && lastField === "memo") {
-        current.memo = current.memo ? `${current.memo}\n${line}` : line;
+        const cleanedLine = cleanFieldValue(line);
+        if (cleanedLine) {
+          current.memo = current.memo ? `${current.memo}\n${cleanedLine}` : cleanedLine;
+        }
       }
       continue;
     }
 
-    const [, label, rawValue] = fieldMatch;
-    const value = rawValue.trim();
+    if (matches[0].index > 0 && current && lastField === "memo") {
+      const prefix = cleanFieldValue(line.slice(0, matches[0].index));
+      if (prefix) {
+        current.memo = current.memo ? `${current.memo}\n${prefix}` : prefix;
+      }
+    }
 
-    if (label === "英文") {
-      if (current && current.enText) {
-        flushCurrent();
+    for (let i = 0; i < matches.length; i += 1) {
+      const match = matches[i];
+      const label = match[1];
+      const valueStart = match.index + match[0].length;
+      const valueEnd = i + 1 < matches.length ? matches[i + 1].index : line.length;
+      const value = cleanFieldValue(line.slice(valueStart, valueEnd));
+
+      if (label === "英文") {
+        if (current && current.enText) {
+          flushCurrent();
+        }
+        ensureCurrent();
+        current.enText = value;
+        lastField = "en";
+      } else if (label === "日本文") {
+        if (current && current.jaText) {
+          flushCurrent();
+        }
+        ensureCurrent();
+        current.jaText = value;
+        lastField = "ja";
+      } else if (label === "タグ") {
+        ensureCurrent();
+        current.tags = value
+          .split(",")
+          .map((t) => normalizeTagName(t))
+          .filter(Boolean);
+        lastField = "tags";
+      } else if (label === "メモ") {
+        ensureCurrent();
+        current.memo = value;
+        lastField = "memo";
       }
-      ensureCurrent();
-      current.enText = value;
-      lastField = "en";
-    } else if (label === "日本文") {
-      if (current && current.jaText) {
-        flushCurrent();
-      }
-      ensureCurrent();
-      current.jaText = value;
-      lastField = "ja";
-    } else if (label === "タグ") {
-      ensureCurrent();
-      current.tags = value
-        .split(",")
-        .map((t) => normalizeTagName(t))
-        .filter(Boolean);
-      lastField = "tags";
-    } else if (label === "メモ") {
-      ensureCurrent();
-      current.memo = value;
-      lastField = "memo";
     }
   }
 
