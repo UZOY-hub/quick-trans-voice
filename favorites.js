@@ -2,6 +2,8 @@ const FAVORITES_STORAGE_KEY = "qtvFavorites";
 const CUSTOM_TAGS_STORAGE_KEY = "qtvCustomTags";
 const FAVORITES_EXPORT_ACTION_KEY = "qtvFavoritesExportAction";
 const HALL_OF_FAME_EXPORT_ACTION_KEY = "qtvHofExportAction";
+const BULK_IMPORT_COMMON_TAG_KEY = "qtvBulkImportCommonTag";
+const BULK_IMPORT_COMMON_SUB_TAG_KEY = "qtvBulkImportCommonSubTag";
 let hofExportActionMode = "copy";
 let hofExportActionReady = Promise.resolve();
 let syncHofExportActionUiFn = null;
@@ -13,6 +15,50 @@ function isFavoritesContextValid() {
   } catch (_) {
     return false;
   }
+}
+
+function saveBulkImportTagPrefs(parentTag, subTag) {
+  if (!isFavoritesContextValid()) return;
+  try {
+    chrome.storage.local.set({
+      [BULK_IMPORT_COMMON_TAG_KEY]: String(parentTag || ""),
+      [BULK_IMPORT_COMMON_SUB_TAG_KEY]: String(subTag || "")
+    });
+  } catch (_) {}
+}
+
+function loadBulkImportTagPrefs() {
+  return new Promise((resolve) => {
+    const fallback = { parentTag: "", subTag: "" };
+    if (!isFavoritesContextValid()) {
+      resolve(fallback);
+      return;
+    }
+    try {
+      chrome.storage.local.get(
+        {
+          [BULK_IMPORT_COMMON_TAG_KEY]: "",
+          [BULK_IMPORT_COMMON_SUB_TAG_KEY]: ""
+        },
+        (prefs) => {
+          if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+            resolve(fallback);
+            return;
+          }
+          resolve({
+            parentTag: typeof prefs[BULK_IMPORT_COMMON_TAG_KEY] === "string"
+              ? prefs[BULK_IMPORT_COMMON_TAG_KEY]
+              : "",
+            subTag: typeof prefs[BULK_IMPORT_COMMON_SUB_TAG_KEY] === "string"
+              ? prefs[BULK_IMPORT_COMMON_SUB_TAG_KEY]
+              : ""
+          });
+        }
+      );
+    } catch (_) {
+      resolve(fallback);
+    }
+  });
 }
 
 let favoriteCachedVoices = [];
@@ -1515,7 +1561,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
   async function refreshAndRender() {
     [allItems, customTags] = await Promise.all([getFavorites(), getCustomTags()]);
-    syncBulkImportCommonTagOptions(customTags);
+    await syncBulkImportCommonTagOptions(customTags);
     syncParentTagSelect();
     renderTagFilters();
     renderList();
@@ -2472,11 +2518,12 @@ function parseBulkFavoriteMarkdown(rawText) {
   return entries;
 }
 
-function syncBulkImportCommonTagOptions(tags) {
+async function syncBulkImportCommonTagOptions(tags, preferred = null) {
   const select = document.getElementById("bulkImportCommonTagSelect");
   if (!select) return;
 
-  const selectedTag = select.value;
+  const savedPrefs = preferred || (await loadBulkImportTagPrefs());
+  const candidateTag = select.value || savedPrefs.parentTag || "";
   const parentTags = getParentTagNames(tags);
   select.replaceChildren();
 
@@ -2492,18 +2539,27 @@ function syncBulkImportCommonTagOptions(tags) {
     select.appendChild(option);
   }
 
-  select.value = parentTags.includes(selectedTag) ? selectedTag : "";
-  syncBulkImportCommonSubTagOptions(tags);
+  const nextParentTag = parentTags.includes(candidateTag) ? candidateTag : "";
+  select.value = nextParentTag;
+  await syncBulkImportCommonSubTagOptions(
+    tags,
+    nextParentTag,
+    nextParentTag ? savedPrefs.subTag : ""
+  );
 }
 
-function syncBulkImportCommonSubTagOptions(tags, parentTag = null) {
+async function syncBulkImportCommonSubTagOptions(tags, parentTag = null, preferredSubTag = null) {
   const parentSelect = document.getElementById("bulkImportCommonTagSelect");
   const subTagLabel = document.querySelector('label[for="bulkImportCommonSubTagSelect"]');
   const subTagSelect = document.getElementById("bulkImportCommonSubTagSelect");
   if (!parentSelect || !subTagLabel || !subTagSelect) return;
 
   const selectedParentTag = parentTag === null ? parentSelect.value : parentTag;
-  const selectedSubTag = subTagSelect.value;
+  const savedPrefs = preferredSubTag === null ? await loadBulkImportTagPrefs() : null;
+  const candidateSubTag =
+    preferredSubTag !== null
+      ? preferredSubTag
+      : (subTagSelect.value || (savedPrefs ? savedPrefs.subTag : "") || "");
   const childTags = selectedParentTag
     ? getChildTagNames(selectedParentTag, tags)
     : [];
@@ -2518,6 +2574,7 @@ function syncBulkImportCommonSubTagOptions(tags, parentTag = null) {
     subTagLabel.style.display = "none";
     subTagSelect.style.display = "none";
     subTagSelect.value = "";
+    saveBulkImportTagPrefs(selectedParentTag, "");
     return;
   }
 
@@ -2528,9 +2585,11 @@ function syncBulkImportCommonSubTagOptions(tags, parentTag = null) {
     subTagSelect.appendChild(option);
   }
 
+  const nextSubTag = childTags.includes(candidateSubTag) ? candidateSubTag : "";
   subTagLabel.style.display = "";
   subTagSelect.style.display = "";
-  subTagSelect.value = childTags.includes(selectedSubTag) ? selectedSubTag : "";
+  subTagSelect.value = nextSubTag;
+  saveBulkImportTagPrefs(selectedParentTag, nextSubTag);
 }
 
 async function registerBulkFavoriteEntries(entries) {
@@ -2610,7 +2669,16 @@ function initBulkImportUI() {
 
   if (commonTagSelect) {
     commonTagSelect.addEventListener("change", async () => {
-      syncBulkImportCommonSubTagOptions(await getCustomTags());
+      await syncBulkImportCommonSubTagOptions(await getCustomTags(), commonTagSelect.value, "");
+    });
+  }
+
+  if (commonSubTagSelect) {
+    commonSubTagSelect.addEventListener("change", () => {
+      saveBulkImportTagPrefs(
+        commonTagSelect ? commonTagSelect.value : "",
+        commonSubTagSelect.value || ""
+      );
     });
   }
 
@@ -2618,7 +2686,7 @@ function initBulkImportUI() {
     const isHidden = sectionEl.style.display === "none" || !sectionEl.style.display;
     sectionEl.style.display = isHidden ? "block" : "none";
     if (isHidden) {
-      syncBulkImportCommonTagOptions(await getCustomTags());
+      await syncBulkImportCommonTagOptions(await getCustomTags());
       const hofSection = document.getElementById("hallOfFameSection");
       if (hofSection) {
         hofSection.style.display = "none";
@@ -2662,8 +2730,6 @@ function initBulkImportUI() {
       }
 
       textarea.value = "";
-      if (commonTagSelect) commonTagSelect.value = "";
-      syncBulkImportCommonSubTagOptions([], "");
       sectionEl.style.display = "none";
       notify(`${totalCount}件を登録しました（新規${addedCount}件 / 更新${updatedCount}件）`);
     } finally {
