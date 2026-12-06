@@ -355,6 +355,11 @@
       gap: 8px;
       font-size: 15px;
     }
+    .tag-filter-group {
+      flex-wrap: wrap;
+      flex-shrink: 0;
+      max-width: 100%;
+    }
     .control-group label {
       color: var(--rev-text-secondary);
       font-weight: 600;
@@ -366,7 +371,7 @@
       border: 0px solid var(--rev-border);
       background: var(--rev-card-alt);
       color: var(--rev-text);
-      font-size: 16px;
+      font-size: 15px;
     }
     .auto-speak-group {
       display: flex;
@@ -695,17 +700,20 @@
       </div>
 
       <div class="control-group">
-        <label for="tagFilterSelect">タグ</label>
-        <select id="tagFilterSelect">
-          <option value="__ALL__">すべて</option>
-        </select>
-      </div>
-
-      <div class="control-group">
         <label for="directionSelect">出題方向</label>
         <select id="directionSelect">
           <option value="en-to-ja">英 → 日</option>
           <option value="ja-to-en">日 → 英</option>
+        </select>
+      </div>
+
+      <div class="control-group tag-filter-group">
+        <label for="tagFilterSelect">タグ</label>
+        <select id="tagFilterSelect">
+          <option value="__ALL__">すべて</option>
+        </select>
+        <select id="subTagFilterSelect" aria-label="子タグ絞り込み" style="display: none;">
+          <option value="">選択しない</option>
         </select>
       </div>
 

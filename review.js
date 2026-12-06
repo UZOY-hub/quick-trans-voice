@@ -7,12 +7,14 @@ const QUIZ_TIME_LIMIT_KEY = "qtvQuizTimeLimitSec";
 const REVIEW_CONTROLS_COLLAPSED_KEY = "qtvReviewControlsCollapsed";
 const REVIEW_STUDY_MODE_KEY = "qtvReviewStudyMode";
 const REVIEW_TAG_FILTER_KEY = "qtvReviewTagFilter";
+const REVIEW_SUB_TAG_FILTER_KEY = "qtvReviewSubTagFilter";
 const REVIEW_DIRECTION_KEY = "qtvReviewDirection";
 const DEFAULT_DAILY_GOAL = 15;
 const DEFAULT_QUIZ_TIME_LIMIT = 10;
 
 const studyModeSelect = document.getElementById("studyModeSelect");
 const tagFilterSelect = document.getElementById("tagFilterSelect");
+const subTagFilterSelect = document.getElementById("subTagFilterSelect");
 const modeFlashcardBtn = document.getElementById("modeFlashcardBtn");
 const modeQuizBtn = document.getElementById("modeQuizBtn");
 const controlsPanel = document.getElementById("controlsPanel");
@@ -370,6 +372,7 @@ async function loadReviewSelectionPrefs() {
   const fallback = {
     mode: "srs",
     tag: "",
+    subTag: "",
     direction: "en-to-ja"
   };
   if (!hasReviewLocalStorage()) {
@@ -379,6 +382,7 @@ async function loadReviewSelectionPrefs() {
     const prefs = await getReviewStorage({
       [REVIEW_STUDY_MODE_KEY]: "srs",
       [REVIEW_TAG_FILTER_KEY]: "",
+      [REVIEW_SUB_TAG_FILTER_KEY]: "",
       [REVIEW_DIRECTION_KEY]: "en-to-ja"
     });
     const mode = ["srs", "manual", "practice"].includes(prefs[REVIEW_STUDY_MODE_KEY])
@@ -390,7 +394,10 @@ async function loadReviewSelectionPrefs() {
     const tag = typeof prefs[REVIEW_TAG_FILTER_KEY] === "string"
       ? prefs[REVIEW_TAG_FILTER_KEY].trim()
       : "";
-    return { mode, tag, direction };
+    const subTag = typeof prefs[REVIEW_SUB_TAG_FILTER_KEY] === "string"
+      ? prefs[REVIEW_SUB_TAG_FILTER_KEY].trim()
+      : "";
+    return { mode, tag, subTag, direction };
   } catch (error) {
     console.error("Failed to load review selection preferences.", error);
     return fallback;
@@ -463,18 +470,105 @@ function isCardDue(item, nowMs = Date.now()) {
   return dueMs <= nowMs;
 }
 
-function getTagFilteredItems() {
-  const selectedTag = tagFilterSelect.value;
-  if (selectedTag === "__ALL__") return allItems;
-  if (selectedTag === "__UNTAGGED__") {
-    return allItems.filter((item) => !item.tags || item.tags.length === 0);
-  }
-  return allItems.filter((item) => Array.isArray(item.tags) && item.tags.includes(selectedTag));
+function parseTagHierarchy(rawTags) {
+  const tags = Array.isArray(rawTags) ? rawTags : [];
+  const parentSet = new Set();
+  const childMap = new Map();
+
+  tags.forEach((rawTag) => {
+    const cleaned = String(rawTag || "").trim().replace(/^#+/, "");
+    if (!cleaned) return;
+
+    if (cleaned.includes("/")) {
+      const slashIndex = cleaned.indexOf("/");
+      const parentName = cleaned.slice(0, slashIndex).trim();
+      const childName = cleaned.slice(slashIndex + 1).trim();
+      if (!parentName) return;
+      parentSet.add(parentName);
+      if (childName) {
+        if (!childMap.has(parentName)) childMap.set(parentName, new Set());
+        childMap.get(parentName).add(childName);
+      }
+    } else {
+      parentSet.add(cleaned);
+    }
+  });
+
+  return {
+    parents: Array.from(parentSet),
+    childMap
+  };
 }
 
-function populateTagSelect(initialTag = "__ALL__") {
-  const fromItems = allItems.flatMap((i) => (Array.isArray(i.tags) ? i.tags : []));
-  const merged = Array.from(new Set([...customTags, ...fromItems]));
+function getAllMergedRawTags() {
+  const fromItems = allItems.flatMap((item) => (Array.isArray(item.tags) ? item.tags : []));
+  return Array.from(new Set([...customTags, ...fromItems]));
+}
+
+function syncSubTagSelect(parentTag, initialSubTag = "") {
+  if (!subTagFilterSelect) return;
+
+  if (!parentTag || parentTag === "__ALL__" || parentTag === "__UNTAGGED__") {
+    subTagFilterSelect.innerHTML = '<option value="">選択しない</option>';
+    subTagFilterSelect.value = "";
+    subTagFilterSelect.style.display = "none";
+    return;
+  }
+
+  const { childMap } = parseTagHierarchy(getAllMergedRawTags());
+  const children = childMap.has(parentTag) ? Array.from(childMap.get(parentTag)) : [];
+  if (children.length === 0) {
+    subTagFilterSelect.innerHTML = '<option value="">選択しない</option>';
+    subTagFilterSelect.value = "";
+    subTagFilterSelect.style.display = "none";
+    return;
+  }
+
+  subTagFilterSelect.innerHTML = "";
+  const defaultOption = document.createElement("option");
+  defaultOption.value = "";
+  defaultOption.textContent = "選択しない";
+  subTagFilterSelect.appendChild(defaultOption);
+
+  children.forEach((childName) => {
+    const option = document.createElement("option");
+    option.value = childName;
+    option.textContent = `#${childName}`;
+    subTagFilterSelect.appendChild(option);
+  });
+
+  const normalizedSubTag = String(initialSubTag || "").trim().replace(/^#+/, "");
+  subTagFilterSelect.value = children.includes(normalizedSubTag) ? normalizedSubTag : "";
+  subTagFilterSelect.style.display = "";
+}
+
+function getTagFilteredItems() {
+  const selectedParent = tagFilterSelect.value;
+  const selectedSub =
+    subTagFilterSelect && subTagFilterSelect.style.display !== "none"
+      ? String(subTagFilterSelect.value || "").trim()
+      : "";
+
+  if (selectedParent === "__ALL__") return allItems;
+  if (selectedParent === "__UNTAGGED__") {
+    return allItems.filter((item) => !item.tags || item.tags.length === 0);
+  }
+
+  return allItems.filter((item) => {
+    const tags = Array.isArray(item.tags) ? item.tags : [];
+    return tags.some((rawTag) => {
+      const cleaned = String(rawTag || "").trim().replace(/^#+/, "");
+      if (!cleaned) return false;
+      if (selectedSub) {
+        return cleaned === `${selectedParent}/${selectedSub}`;
+      }
+      return cleaned === selectedParent || cleaned.startsWith(`${selectedParent}/`);
+    });
+  });
+}
+
+function populateTagSelect(initialTag = "__ALL__", initialSubTag = "") {
+  const { parents } = parseTagHierarchy(getAllMergedRawTags());
 
   tagFilterSelect.innerHTML = "";
   const allOpt = document.createElement("option");
@@ -487,23 +581,34 @@ function populateTagSelect(initialTag = "__ALL__") {
   untaggedOpt.textContent = "タグ未設定";
   tagFilterSelect.appendChild(untaggedOpt);
 
-  merged.forEach((t) => {
+  parents.forEach((parentName) => {
     const opt = document.createElement("option");
-    opt.value = t;
-    opt.textContent = `#${t}`;
+    opt.value = parentName;
+    opt.textContent = `#${parentName}`;
     tagFilterSelect.appendChild(opt);
   });
 
-  const normalizedInitial = String(initialTag || "").trim();
+  let resolvedParent = String(initialTag || "").trim().replace(/^#+/, "");
+  let resolvedSubTag = String(initialSubTag || "").trim().replace(/^#+/, "");
+  if (resolvedParent.includes("/")) {
+    const slashIndex = resolvedParent.indexOf("/");
+    if (!resolvedSubTag) {
+      resolvedSubTag = resolvedParent.slice(slashIndex + 1).trim();
+    }
+    resolvedParent = resolvedParent.slice(0, slashIndex).trim();
+  }
+
   if (
-    normalizedInitial === "__ALL__" ||
-    normalizedInitial === "__UNTAGGED__" ||
-    merged.includes(normalizedInitial)
+    resolvedParent === "__ALL__" ||
+    resolvedParent === "__UNTAGGED__" ||
+    parents.includes(resolvedParent)
   ) {
-    tagFilterSelect.value = normalizedInitial || "__ALL__";
+    tagFilterSelect.value = resolvedParent || "__ALL__";
   } else {
     tagFilterSelect.value = "__ALL__";
   }
+
+  syncSubTagSelect(tagFilterSelect.value, resolvedSubTag);
 }
 
 function clearQuizTimer() {
@@ -1508,9 +1613,17 @@ studyModeSelect.addEventListener("change", () => {
   rebuildSession();
 });
 tagFilterSelect.addEventListener("change", () => {
+  syncSubTagSelect(tagFilterSelect.value, "");
   saveReviewSelectionPref(REVIEW_TAG_FILTER_KEY, tagFilterSelect.value);
+  saveReviewSelectionPref(REVIEW_SUB_TAG_FILTER_KEY, "");
   rebuildSession();
 });
+if (subTagFilterSelect) {
+  subTagFilterSelect.addEventListener("change", () => {
+    saveReviewSelectionPref(REVIEW_SUB_TAG_FILTER_KEY, subTagFilterSelect.value);
+    rebuildSession();
+  });
+}
 if (toggleControlsBtn) {
   toggleControlsBtn.addEventListener("click", toggleReviewControls);
 }
@@ -1618,6 +1731,7 @@ async function initReviewPage() {
       : "";
   const initialTag =
     savedTag || (queryTag && queryTag.trim() ? queryTag.trim() : "__ALL__");
+  const initialSubTag = savedTag ? selectionPrefs.subTag : "";
   const initialMode = params.get("mode");
   if (initialMode === "manual" || initialMode === "srs" || initialMode === "practice") {
     studyModeSelect.value = initialMode;
@@ -1626,7 +1740,7 @@ async function initReviewPage() {
   }
   directionSelect.value = selectionPrefs.direction;
 
-  populateTagSelect(initialTag);
+  populateTagSelect(initialTag, initialSubTag);
   await loadDailyGoalAndLearned();
   if (todayAddedSummaryText && typeof getTodayAddedCount === "function") {
     const todayCount = await getTodayAddedCount();

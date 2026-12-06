@@ -152,6 +152,20 @@ function normalizeItemTagList(tags) {
   return result;
 }
 
+function countChildTagsForParent(tags, parentTag) {
+  const cleanParent = normalizeTagName(parentTag);
+  if (!cleanParent || !Array.isArray(tags)) return 0;
+
+  const prefix = `${cleanParent}/`;
+  return Array.from(
+    new Set(
+      tags
+        .map((tag) => normalizeTagName(tag))
+        .filter((tag) => tag.startsWith(prefix) && !tag.slice(prefix.length).includes("/"))
+    )
+  ).length;
+}
+
 function getParentTagNames(tags) {
   return Array.from(
     new Set(
@@ -341,12 +355,20 @@ async function toggleItemTag(itemId, tagName, shouldAttach) {
   if (!normalizedTagName) return false;
 
   const isParentTag = !normalizedTagName.includes("/");
+  const targetParentTag = isParentTag ? "" : normalizedTagName.split("/")[0];
   const currentItems = await getFavorites();
   const nextItems = currentItems.map((item) => {
     if (item.id !== itemId) return item;
     const prevTags = Array.isArray(item.tags) ? item.tags : [];
     const nextTags = shouldAttach
-      ? normalizeItemTagList([...prevTags, normalizedTagName])
+      ? normalizeItemTagList([
+          ...prevTags.filter((tag) => {
+            const normalized = normalizeTagName(tag);
+            if (!targetParentTag) return true;
+            return !normalized.startsWith(`${targetParentTag}/`);
+          }),
+          normalizedTagName
+        ])
       : normalizeItemTagList(
           prevTags.filter((tag) => {
             const normalized = normalizeTagName(tag);
@@ -1349,6 +1371,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
       const appendSubTagSelect = (parentTag) => {
         if (parentsWithChildSelect.has(parentTag)) return;
+        if (countChildTagsForParent(itemTags, parentTag) >= 1) return;
         const unassignedChildTags = getChildTagNames(parentTag, availableTags)
           .filter((tag) => !normalizedItemTags.has(tag));
         if (unassignedChildTags.length === 0) return;
