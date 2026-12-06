@@ -862,9 +862,23 @@
       ></textarea>
       <div class="bulk-import-tag-row">
         <label for="bulkImportCommonTagSelect" class="bulk-import-tag-label">
-          共通タグ
+          共通親タグ
         </label>
         <select id="bulkImportCommonTagSelect" class="tag-assign-select">
+          <option value="">選択しない</option>
+        </select>
+        <label
+          for="bulkImportCommonSubTagSelect"
+          class="bulk-import-tag-label bulk-import-subtag-label"
+          style="display: none;"
+        >
+          共通子タグ
+        </label>
+        <select
+          id="bulkImportCommonSubTagSelect"
+          class="tag-assign-select"
+          style="display: none;"
+        >
           <option value="">選択しない</option>
         </select>
       </div>

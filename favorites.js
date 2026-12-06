@@ -126,6 +126,32 @@ function normalizeTagName(raw) {
   return `${parts[0]}/${parts[1]}`;
 }
 
+function normalizeItemTagList(tags) {
+  const normalizedTags = Array.isArray(tags)
+    ? Array.from(new Set(tags.map((tag) => normalizeTagName(tag)).filter(Boolean)))
+    : [];
+  const result = [];
+  const seen = new Set();
+
+  for (const tag of normalizedTags) {
+    const separatorIndex = tag.indexOf("/");
+    if (separatorIndex >= 0) {
+      const parentTag = tag.slice(0, separatorIndex);
+      if (!seen.has(parentTag)) {
+        result.push(parentTag);
+        seen.add(parentTag);
+      }
+    }
+
+    if (!seen.has(tag)) {
+      result.push(tag);
+      seen.add(tag);
+    }
+  }
+
+  return result;
+}
+
 function getParentTagNames(tags) {
   return Array.from(
     new Set(
@@ -184,7 +210,7 @@ function getFavorites() {
         resolve(
           list.map((item) => ({
             ...item,
-            tags: Array.isArray(item.tags) ? item.tags : []
+            tags: normalizeItemTagList(item.tags)
           }))
         );
       });
@@ -311,13 +337,23 @@ async function deleteCustomTag(tagName) {
 }
 
 async function toggleItemTag(itemId, tagName, shouldAttach) {
+  const normalizedTagName = normalizeTagName(tagName);
+  if (!normalizedTagName) return false;
+
+  const isParentTag = !normalizedTagName.includes("/");
   const currentItems = await getFavorites();
   const nextItems = currentItems.map((item) => {
     if (item.id !== itemId) return item;
     const prevTags = Array.isArray(item.tags) ? item.tags : [];
     const nextTags = shouldAttach
-      ? Array.from(new Set([...prevTags, tagName]))
-      : prevTags.filter((t) => t !== tagName);
+      ? normalizeItemTagList([...prevTags, normalizedTagName])
+      : normalizeItemTagList(
+          prevTags.filter((tag) => {
+            const normalized = normalizeTagName(tag);
+            return normalized !== normalizedTagName &&
+              (!isParentTag || !normalized.startsWith(`${normalizedTagName}/`));
+          })
+        );
     return {
       ...item,
       tags: nextTags,
@@ -411,9 +447,7 @@ async function addFavoriteItem({
     return { ok: false, status: "error" };
   }
 
-  const normalizedIncomingTags = Array.isArray(tags)
-    ? Array.from(new Set(tags.map((t) => normalizeTagName(t)).filter(Boolean)))
-    : [];
+  const normalizedIncomingTags = normalizeItemTagList(tags);
 
   const currentList = await getFavorites();
   const nowIso = new Date().toISOString();
@@ -495,7 +529,7 @@ async function addFavoriteItem({
   if (mergeIndex >= 0) {
     const existingItem = currentList[mergeIndex];
     const prevTags = Array.isArray(existingItem.tags) ? existingItem.tags : [];
-    const mergedTags = Array.from(new Set([...prevTags, ...normalizedIncomingTags]));
+    const mergedTags = normalizeItemTagList([...prevTags, ...normalizedIncomingTags]);
     const currentPair = getItemEnJa(existingItem);
     let mergedEnText = currentPair.enText;
     let mergedJaText = currentPair.jaText;
@@ -2312,27 +2346,21 @@ function buildBulkImportPromptText() {
     "- 1項目につき以下の形式で出力し、項目と項目の間は空行を1行入れること：",
     " **英文**: <英語の単語・熟語・フレーズ>",
     " **日本文**: <日本語訳>",
-    " **タグ**: <タグ1, タグ2>",
+    " **タグ**: <タグ1, 親タグ/子タグ>",
     " **メモ**: <補足メモや例文など>",
     "",
-    "- 「タグ」は指定がある場合のみ半角カンマ区切りで記載し、ない場合は「**タグ**:」の行自体を省略すること",
+    "- 「タグ」は指定がある場合のみ半角カンマ区切りで記載すること。子タグは「親タグ/子タグ」形式（例：ビジネス/メール）で指定でき、通常タグと混在してもよい。タグがない場合は「**タグ**:」の行自体を省略すること",
     "- 「メモ」は指定がある場合のみ記載し、ない場合は「**メモ**:」の行自体を省略すること",
     "",
     "【出力例】",
     " **英文**: world",
     " **日本文**: 世界",
-    " **タグ**: テスト1, テスト2",
+    " **タグ**: テスト1, テスト2, ビジネス/メール",
     " **メモ**: メモテスト1",
     "",
     " **英文**: break a leg",
     " **日本文**: 頑張って",
     "",
-    "【対象テキスト】",
-    "（ここに単語リストや文章を貼り付けてください）",
-    "",
-    "【タグ指定（全共通）】",
-    "（全共通のタグがある場合ここに入力してください）",
-    ""
   ].join("\n");
 }
 
@@ -2416,7 +2444,7 @@ function syncBulkImportCommonTagOptions(tags) {
   if (!select) return;
 
   const selectedTag = select.value;
-  const hierarchicalOptions = getHierarchicalTagOptions(tags, true);
+  const parentTags = getParentTagNames(tags);
   select.replaceChildren();
 
   const placeholder = document.createElement("option");
@@ -2424,21 +2452,61 @@ function syncBulkImportCommonTagOptions(tags) {
   placeholder.textContent = "選択しない";
   select.appendChild(placeholder);
 
-  for (const { value, label } of hierarchicalOptions) {
+  for (const tag of parentTags) {
     const option = document.createElement("option");
-    option.value = value;
-    option.textContent = label;
+    option.value = tag;
+    option.textContent = `#${tag}`;
     select.appendChild(option);
   }
 
-  select.value = hierarchicalOptions.some((option) => option.value === selectedTag)
-    ? selectedTag
-    : "";
+  select.value = parentTags.includes(selectedTag) ? selectedTag : "";
+  syncBulkImportCommonSubTagOptions(tags);
+}
+
+function syncBulkImportCommonSubTagOptions(tags, parentTag = null) {
+  const parentSelect = document.getElementById("bulkImportCommonTagSelect");
+  const subTagLabel = document.querySelector('label[for="bulkImportCommonSubTagSelect"]');
+  const subTagSelect = document.getElementById("bulkImportCommonSubTagSelect");
+  if (!parentSelect || !subTagLabel || !subTagSelect) return;
+
+  const selectedParentTag = parentTag === null ? parentSelect.value : parentTag;
+  const selectedSubTag = subTagSelect.value;
+  const childTags = selectedParentTag
+    ? getChildTagNames(selectedParentTag, tags)
+    : [];
+  subTagSelect.replaceChildren();
+
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = "選択しない";
+  subTagSelect.appendChild(placeholder);
+
+  if (childTags.length === 0) {
+    subTagLabel.style.display = "none";
+    subTagSelect.style.display = "none";
+    subTagSelect.value = "";
+    return;
+  }
+
+  for (const tag of childTags) {
+    const option = document.createElement("option");
+    option.value = tag;
+    option.textContent = `#${tag.slice(selectedParentTag.length + 1)}`;
+    subTagSelect.appendChild(option);
+  }
+
+  subTagLabel.style.display = "";
+  subTagSelect.style.display = "";
+  subTagSelect.value = childTags.includes(selectedSubTag) ? selectedSubTag : "";
 }
 
 async function registerBulkFavoriteEntries(entries) {
+  const normalizedEntries = entries.map((entry) => ({
+    ...entry,
+    tags: normalizeItemTagList(entry.tags)
+  }));
   const existingTags = new Set(await getCustomTags());
-  for (const entry of entries) {
+  for (const entry of normalizedEntries) {
     for (const tag of entry.tags) {
       if (!existingTags.has(tag)) {
         const created = await createCustomTag(tag);
@@ -2453,7 +2521,7 @@ async function registerBulkFavoriteEntries(entries) {
   let updatedCount = 0;
 
   // addFavoriteItem は先頭に追加するため、逆順で保存して貼り付け順（1→2→3）を維持する
-  for (const entry of [...entries].reverse()) {
+  for (const entry of [...normalizedEntries].reverse()) {
     const res = await addFavoriteItem({
       originalText: entry.enText,
       translatedText: entry.jaText,
@@ -2488,6 +2556,7 @@ function initBulkImportUI() {
   const sectionEl = document.getElementById("bulkImportSection");
   const textarea = document.getElementById("bulkImportTextarea");
   const commonTagSelect = document.getElementById("bulkImportCommonTagSelect");
+  const commonSubTagSelect = document.getElementById("bulkImportCommonSubTagSelect");
   const submitBtn = document.getElementById("bulkImportSubmitBtn");
   const clearBtn = document.getElementById("bulkImportClearBtn");
 
@@ -2503,6 +2572,12 @@ function initBulkImportUI() {
     copyPromptBtn.addEventListener("click", async () => {
       const ok = await copyTextToClipboard(buildBulkImportPromptText());
       notify(ok ? "プロンプトをクリップボードにコピーしました。" : "コピーに失敗しました。");
+    });
+  }
+
+  if (commonTagSelect) {
+    commonTagSelect.addEventListener("change", async () => {
+      syncBulkImportCommonSubTagOptions(await getCustomTags());
     });
   }
 
@@ -2533,7 +2608,11 @@ function initBulkImportUI() {
 
     submitBtn.disabled = true;
     try {
-      const commonTag = commonTagSelect ? commonTagSelect.value : "";
+      const commonTag = commonSubTagSelect && commonSubTagSelect.value
+        ? commonSubTagSelect.value
+        : commonTagSelect
+          ? commonTagSelect.value
+          : "";
       const entriesWithCommonTag = entries.map((entry) => ({
         ...entry,
         tags: Array.from(new Set([...entry.tags, ...(commonTag ? [commonTag] : [])]))
@@ -2551,6 +2630,7 @@ function initBulkImportUI() {
 
       textarea.value = "";
       if (commonTagSelect) commonTagSelect.value = "";
+      syncBulkImportCommonSubTagOptions([], "");
       sectionEl.style.display = "none";
       notify(`${totalCount}件を登録しました（新規${addedCount}件 / 更新${updatedCount}件）`);
     } finally {
