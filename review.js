@@ -445,6 +445,35 @@ function speakText(text, lang) {
   window.speechSynthesis.speak(utter);
 }
 
+function canSpeakLanguage(langKey) {
+  const isEnToJa = directionSelect.value === "en-to-ja";
+  const isAnswerShown =
+    reviewFormat === "quiz"
+      ? Boolean(quizStarted && quizAnsweredCurrent)
+      : Boolean(isAnswerRevealed);
+
+  if (isAnswerShown) {
+    return true;
+  }
+  if (langKey === "en") {
+    return isEnToJa;
+  }
+  if (langKey === "ja") {
+    return !isEnToJa;
+  }
+  return false;
+}
+
+function handleSpeakShortcut(langKey, currentItem) {
+  if (!currentItem || !canSpeakLanguage(langKey)) return;
+  const { englishText, japaneseText } = getCardTexts(currentItem);
+  if (langKey === "en") {
+    speakText(englishText, "en-US");
+  } else if (langKey === "ja") {
+    speakText(japaneseText, "ja-JP");
+  }
+}
+
 function autoSpeakByLanguage(isEnglish, text) {
   if (!text) return;
   if (isEnglish && autoSpeakEnCheckbox && autoSpeakEnCheckbox.checked) {
@@ -708,13 +737,13 @@ function syncReviewFormatButtons() {
 function updateShortcutHint() {
   if (!shortcutHint) return;
   if (reviewFormat === "quiz") {
-    shortcutHint.textContent = "ショートカット: [1]〜[4] 回答 / [Enter]・[Space] 次へ / [R] 再生";
+    shortcutHint.textContent = "ショートカット: [1]〜[4] 回答 / [Enter]・[Space] 次へ / [E] 英語 / [J] 日本語";
   } else if (isPracticeMode()) {
     shortcutHint.textContent = isAnswerRevealed
-      ? "ショートカット: [Enter]・[Space] 次へ / [R] 再生"
-      : "ショートカット: [Space] 答え表示 / [R] 再生";
+      ? "ショートカット: [Enter]・[Space] 次へ / [E] 英語 / [J] 日本語"
+      : "ショートカット: [Space] 答え表示 / [E] 英語 / [J] 日本語";
   } else {
-    shortcutHint.textContent = "ショートカット: [Space] 答え表示 / [1]〜[3] 評価 / [R] 再生";
+    shortcutHint.textContent = "ショートカット: [Space] 答え表示 / [1]〜[3] 評価 / [E] 英語 / [J] 日本語";
   }
 }
 
@@ -1672,14 +1701,18 @@ document.addEventListener("keydown", (e) => {
           e.preventDefault();
           handleSelectQuizOption(selectedIndex);
         }
-      } else if (e.key === "r" || e.key === "R") {
-        const { englishText, japaneseText } = getCardTexts(currentItem);
-        const isEnToJa = directionSelect.value === "en-to-ja";
-        speakText(isEnToJa ? englishText : japaneseText, isEnToJa ? "en-US" : "ja-JP");
+      } else if (e.key === "e" || e.key === "E") {
+        handleSpeakShortcut("en", currentItem);
+      } else if (e.key === "j" || e.key === "J") {
+        handleSpeakShortcut("ja", currentItem);
       }
     } else if (e.key === "Enter" || e.code === "Space") {
       e.preventDefault();
       advanceQuizNext();
+    } else if (e.key === "e" || e.key === "E") {
+      handleSpeakShortcut("en", currentItem);
+    } else if (e.key === "j" || e.key === "J") {
+      handleSpeakShortcut("ja", currentItem);
     }
     return;
   }
@@ -1695,10 +1728,10 @@ document.addEventListener("keydown", (e) => {
   } else if (isAnswerRevealed && isPracticeMode() && e.key === "Enter") {
     e.preventDefault();
     advancePracticeCard();
-  } else if (e.key === "r" || e.key === "R") {
-    const { englishText, japaneseText } = getCardTexts(currentItem);
-    const isEnToJa = directionSelect.value === "en-to-ja";
-    speakText(isEnToJa ? englishText : japaneseText, isEnToJa ? "en-US" : "ja-JP");
+  } else if (e.key === "e" || e.key === "E") {
+    handleSpeakShortcut("en", currentItem);
+  } else if (e.key === "j" || e.key === "J") {
+    handleSpeakShortcut("ja", currentItem);
   } else if (isAnswerRevealed && !isPracticeMode() && e.key === "1") {
     handleRateCard("again");
   } else if (isAnswerRevealed && !isPracticeMode() && e.key === "2") {
