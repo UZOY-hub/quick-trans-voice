@@ -396,6 +396,134 @@ async function deleteCustomTag(tagName) {
   return saveFavoritesList(nextItems);
 }
 
+async function renameCustomTag(oldTagName, nextRawName) {
+  const normalizedOld = normalizeTagName(oldTagName);
+  if (!normalizedOld) {
+    return { ok: false, reason: "invalid" };
+  }
+
+  const trimmedInput = String(nextRawName || "").trim().replace(/^#+/, "").trim();
+  if (!trimmedInput) {
+    return { ok: false, reason: "empty" };
+  }
+
+  const isSubTag = normalizedOld.includes("/");
+  if (trimmedInput.includes("/")) {
+    return { ok: false, reason: isSubTag ? "slash_in_child" : "slash_in_parent" };
+  }
+
+  const parentPrefix = isSubTag ? normalizedOld.slice(0, normalizedOld.indexOf("/") + 1) : "";
+  const candidateTag = isSubTag ? `${parentPrefix}${trimmedInput}` : trimmedInput;
+  const normalizedNew = normalizeTagName(candidateTag);
+  if (!normalizedNew) {
+    return { ok: false, reason: "invalid" };
+  }
+
+  if (normalizedNew === normalizedOld) {
+    return {
+      ok: true,
+      reason: "unchanged",
+      oldTag: normalizedOld,
+      newTag: normalizedNew,
+      merged: false
+    };
+  }
+
+  const mapTagName = (rawTag) => {
+    const norm = normalizeTagName(rawTag);
+    if (!norm) return "";
+    if (!isSubTag) {
+      if (norm === normalizedOld) return normalizedNew;
+      if (norm.startsWith(`${normalizedOld}/`)) {
+        return `${normalizedNew}/${norm.slice(normalizedOld.length + 1)}`;
+      }
+      return norm;
+    }
+    return norm === normalizedOld ? normalizedNew : norm;
+  };
+
+  const [currentTags, currentItems, savedPrefs] = await Promise.all([
+    getCustomTags(),
+    getFavorites(),
+    loadBulkImportTagPrefs()
+  ]);
+  const favoriteTags = currentItems.flatMap((item) =>
+    Array.isArray(item.tags) ? item.tags : []
+  );
+  const existingNormalizedTags = new Set(
+    [...currentTags, ...favoriteTags, ...getParentTagNames(favoriteTags)]
+      .map((tag) => normalizeTagName(tag))
+      .filter(Boolean)
+  );
+  const willMerge = existingNormalizedTags.has(normalizedNew);
+
+  if (willMerge) {
+    const confirmed = window.confirm(
+      `変更後のタグ「#${normalizedNew}」は既に存在します。\n既存のタグと統合してよろしいですか？`
+    );
+    if (!confirmed) {
+      return { ok: false, reason: "cancelled" };
+    }
+  }
+
+  const nextTags = Array.from(
+    new Set(currentTags.map((tag) => mapTagName(tag)).filter(Boolean))
+  );
+  if (!nextTags.includes(normalizedNew)) {
+    nextTags.push(normalizedNew);
+  }
+  const nextItems = currentItems.map((item) => ({
+    ...item,
+    tags: normalizeItemTagList(
+      (Array.isArray(item.tags) ? item.tags : []).map((tag) => mapTagName(tag))
+    )
+  }));
+  const nextParentPref = savedPrefs.parentTag
+    ? mapTagName(savedPrefs.parentTag).split("/")[0]
+    : "";
+  const nextSubPref = savedPrefs.subTag ? mapTagName(savedPrefs.subTag) : "";
+  const storedSubPref =
+    nextSubPref && nextSubPref.startsWith(`${nextParentPref}/`) ? nextSubPref : "";
+  const prefsChanged =
+    nextParentPref !== savedPrefs.parentTag || storedSubPref !== savedPrefs.subTag;
+  const updates = {
+    [CUSTOM_TAGS_STORAGE_KEY]: nextTags,
+    [FAVORITES_STORAGE_KEY]: nextItems
+  };
+  if (prefsChanged) {
+    updates[BULK_IMPORT_COMMON_TAG_KEY] = nextParentPref;
+    updates[BULK_IMPORT_COMMON_SUB_TAG_KEY] = storedSubPref;
+  }
+
+  const storageSaved = await new Promise((resolve) => {
+    if (!isFavoritesContextValid()) {
+      resolve(false);
+      return;
+    }
+    try {
+      chrome.storage.local.set(updates, () => {
+        resolve(
+          isFavoritesContextValid() &&
+            !(chrome.runtime && chrome.runtime.lastError)
+        );
+      });
+    } catch (_) {
+      resolve(false);
+    }
+  });
+  if (!storageSaved) {
+    return { ok: false, reason: "storage" };
+  }
+
+  return {
+    ok: true,
+    reason: "renamed",
+    oldTag: normalizedOld,
+    newTag: normalizedNew,
+    merged: willMerge
+  };
+}
+
 async function toggleItemTag(itemId, tagName, shouldAttach) {
   const normalizedTagName = normalizeTagName(tagName);
   if (!normalizedTagName) return false;
@@ -906,6 +1034,15 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   const addTagBtn = document.getElementById("addTagBtn");
   const tagFilterList = document.getElementById("tagFilterList");
   const subTagFilterList = document.getElementById("subTagFilterList");
+  const toggleTagEditModeBtn = document.getElementById("toggleTagEditModeBtn");
+  const tagRenameModal = document.getElementById("tagRenameModal");
+  const tagRenameBeforeText = document.getElementById("tagRenameBeforeText");
+  const tagRenameInputLabel = document.getElementById("tagRenameInputLabel");
+  const tagRenameInput = document.getElementById("tagRenameInput");
+  const tagRenameImpactText = document.getElementById("tagRenameImpactText");
+  const tagRenameErrorText = document.getElementById("tagRenameErrorText");
+  const tagRenameCancelBtn = document.getElementById("tagRenameCancelBtn");
+  const tagRenameConfirmBtn = document.getElementById("tagRenameConfirmBtn");
   const selectAllCheckbox = document.getElementById("selectAllCheckbox");
   const selectedCountLabel = document.getElementById("selectedCountLabel");
   const deleteSelectedBtn = document.getElementById("deleteSelectedBtn");
@@ -915,6 +1052,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   let exportActionMode = "copy";
   let selectedTagFilter = "__ALL__"; // "__ALL__" | "__UNTAGGED__" | "<parentTag>"
   let selectedSubTagFilter = "__ALL__"; // "__ALL__" | "<parentTag/childTag>"
+  let isTagEditMode = false;
+  let renamingTagName = null;
+  let tagRenameTrigger = null;
   const openMemoCardIds = new Set();
   const editingJaCardIds = new Set();
   const selectedItemIds = new Set();
@@ -926,6 +1066,149 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       if (toastEl.textContent === msg) toastEl.textContent = "";
     }, 2500);
   }
+
+  function syncTagEditModeButton() {
+    if (!toggleTagEditModeBtn) return;
+    toggleTagEditModeBtn.classList.toggle("is-active", isTagEditMode);
+    toggleTagEditModeBtn.setAttribute("aria-pressed", String(isTagEditMode));
+    toggleTagEditModeBtn.textContent = isTagEditMode ? "✓ 編集完了" : "✏️ タグ編集";
+  }
+
+  function closeTagRenameModal() {
+    renamingTagName = null;
+    if (tagRenameErrorText) tagRenameErrorText.textContent = "";
+    if (tagRenameModal) tagRenameModal.classList.remove("is-open");
+    if (
+      tagRenameTrigger &&
+      tagRenameTrigger.isConnected &&
+      typeof tagRenameTrigger.focus === "function"
+    ) {
+      tagRenameTrigger.focus();
+    } else if (toggleTagEditModeBtn) {
+      toggleTagEditModeBtn.focus();
+    }
+    tagRenameTrigger = null;
+  }
+
+  function openTagRenameModal(targetTagName, trigger = null) {
+    const normalized = normalizeTagName(targetTagName);
+    if (!normalized || !tagRenameModal || !tagRenameInput) return;
+
+    renamingTagName = normalized;
+    tagRenameTrigger = trigger;
+    const isSubTag = normalized.includes("/");
+    const affectedCount = allItems.filter((item) => {
+      const tags = Array.isArray(item.tags) ? item.tags : [];
+      return isSubTag
+        ? tags.includes(normalized)
+        : tags.some((tag) => tag === normalized || tag.startsWith(`${normalized}/`));
+    }).length;
+    const childCount = !isSubTag
+      ? getChildTagNames(normalized, getAllAvailableTags()).length
+      : 0;
+
+    if (tagRenameBeforeText) tagRenameBeforeText.textContent = `#${normalized}`;
+    if (tagRenameInputLabel) {
+      tagRenameInputLabel.textContent = isSubTag
+        ? `新しい子タグ名（親タグ: #${normalized.split("/")[0]}）`
+        : "新しい親タグ名";
+    }
+    tagRenameInput.value = isSubTag ? normalized.split("/")[1] : normalized;
+    if (tagRenameErrorText) tagRenameErrorText.textContent = "";
+    if (tagRenameImpactText) {
+      const childNote = childCount > 0
+        ? `、紐づく子タグ ${childCount}件も同時に更新されます`
+        : "";
+      tagRenameImpactText.textContent =
+        `このタグが付与されているお気に入り ${affectedCount}件が更新されます${childNote}。`;
+    }
+
+    tagRenameModal.classList.add("is-open");
+    requestAnimationFrame(() => {
+      tagRenameInput.focus();
+      tagRenameInput.select();
+    });
+  }
+
+  async function commitTagRenameModal() {
+    if (!renamingTagName || !tagRenameInput || tagRenameConfirmBtn?.disabled) return;
+    if (tagRenameConfirmBtn) tagRenameConfirmBtn.disabled = true;
+    let res;
+    try {
+      res = await renameCustomTag(renamingTagName, tagRenameInput.value);
+    } finally {
+      if (tagRenameConfirmBtn) tagRenameConfirmBtn.disabled = false;
+    }
+    if (!res.ok) {
+      if (res.reason === "cancelled") return;
+      const messages = {
+        empty: "タグ名を入力してください。",
+        slash_in_child: "子タグ名に「/」は使えません。",
+        slash_in_parent: "親タグ名に「/」は使えません。",
+        storage: "タグ名の更新に失敗しました。"
+      };
+      if (tagRenameErrorText) {
+        tagRenameErrorText.textContent = messages[res.reason] || "有効なタグ名を入力してください。";
+      }
+      tagRenameInput.focus();
+      return;
+    }
+
+    if (res.reason !== "unchanged") {
+      if (res.oldTag.includes("/")) {
+        if (selectedSubTagFilter === res.oldTag) selectedSubTagFilter = res.newTag;
+      } else {
+        if (selectedTagFilter === res.oldTag) selectedTagFilter = res.newTag;
+        if (selectedSubTagFilter.startsWith(`${res.oldTag}/`)) {
+          selectedSubTagFilter = `${res.newTag}/${selectedSubTagFilter.slice(res.oldTag.length + 1)}`;
+        }
+      }
+      await refreshAndRender();
+      showToast(
+        res.merged
+          ? `「#${res.oldTag}」を「#${res.newTag}」に統合しました。`
+          : `タグを「#${res.oldTag}」から「#${res.newTag}」に変更しました。`
+      );
+    }
+    closeTagRenameModal();
+  }
+
+  if (toggleTagEditModeBtn) {
+    toggleTagEditModeBtn.addEventListener("click", () => {
+      isTagEditMode = !isTagEditMode;
+      syncTagEditModeButton();
+      renderTagFilters();
+    });
+  }
+  if (tagRenameCancelBtn) {
+    tagRenameCancelBtn.addEventListener("click", closeTagRenameModal);
+  }
+  if (tagRenameConfirmBtn) {
+    tagRenameConfirmBtn.addEventListener("click", commitTagRenameModal);
+  }
+  if (tagRenameModal) {
+    tagRenameModal.addEventListener("click", (event) => {
+      if (event.target === tagRenameModal) closeTagRenameModal();
+    });
+  }
+  if (tagRenameInput) {
+    tagRenameInput.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.keyCode === 229) return;
+      if (event.key === "Enter") {
+        event.preventDefault();
+        commitTagRenameModal();
+      } else if (event.key === "Escape") {
+        event.preventDefault();
+        closeTagRenameModal();
+      }
+    });
+  }
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && tagRenameModal?.classList.contains("is-open")) {
+      event.preventDefault();
+      closeTagRenameModal();
+    }
+  });
 
   function getAllAvailableTags() {
     const fromItems = allItems.flatMap((item) => (Array.isArray(item.tags) ? item.tags : []));
@@ -1090,6 +1373,12 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         (isActive ? " active" : "");
       chip.textContent = label;
       chip.addEventListener("click", () => {
+        if (isTagEditMode) {
+          if (removableTagName) {
+            openTagRenameModal(removableTagName, chip.querySelector(".tag-edit-btn"));
+          }
+          return;
+        }
         selectedItemIds.clear();
         if (isSubTag) {
           selectedSubTagFilter = filterKey;
@@ -1102,6 +1391,20 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       });
 
       if (removableTagName) {
+        if (isTagEditMode) {
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "tag-edit-btn";
+          editBtn.textContent = "✏️";
+          editBtn.title = `タグ「${removableTagName}」を編集`;
+          editBtn.setAttribute("aria-label", `タグ「${removableTagName}」を編集`);
+          editBtn.addEventListener("click", (event) => {
+            event.stopPropagation();
+            openTagRenameModal(removableTagName, editBtn);
+          });
+          chip.appendChild(editBtn);
+        }
+
         const delX = document.createElement("span");
         delX.className = "tag-del-x";
         delX.textContent = "✕";

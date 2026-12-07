@@ -766,6 +766,112 @@
     body.light-theme #bulkImportSubmitBtn {
       background: #e5833d;
     }
+    .tag-edit-mode-btn.is-active {
+      background: #2563eb;
+      color: #fff;
+    }
+    body.light-theme .tag-edit-mode-btn.is-active {
+      background: #e5833d;
+      color: #fff;
+    }
+    .tag-edit-btn {
+      background: transparent;
+      color: inherit;
+      padding: 0 2px;
+      font-size: 11px;
+      line-height: 1;
+      opacity: 0.9;
+    }
+    .tag-edit-btn:hover {
+      opacity: 1;
+    }
+    .tag-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(0, 0, 0, 0.55);
+    }
+    .tag-modal-backdrop.is-open {
+      display: flex;
+    }
+    .tag-modal-dialog {
+      width: 100%;
+      max-width: 440px;
+      padding: 18px 20px;
+      border-radius: 12px;
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
+      border: 1px solid var(--fav-border);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+    .tag-modal-title {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .tag-modal-preview {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--fav-card-alt);
+      border: 1px solid var(--fav-border);
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+    .tag-modal-preview-label {
+      font-size: 11px;
+      color: var(--fav-muted);
+      margin-bottom: 4px;
+    }
+    .tag-modal-preview-value {
+      font-weight: 700;
+      font-size: 14px;
+      word-break: break-word;
+    }
+    .tag-modal-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--fav-text-secondary);
+      margin-bottom: 6px;
+    }
+    .tag-modal-input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--fav-border);
+      background: var(--fav-card-alt);
+      color: var(--fav-text);
+      font-size: 14px;
+      margin-bottom: 10px;
+    }
+    .tag-modal-impact {
+      font-size: 12px;
+      color: var(--fav-muted);
+      line-height: 1.5;
+      margin: 0 0 12px;
+    }
+    .tag-modal-error {
+      min-height: 18px;
+      font-size: 12px;
+      color: #f87171;
+      margin-bottom: 10px;
+    }
+    .tag-modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    #tagRenameConfirmBtn {
+      background: #2563eb;
+      color: #fff;
+    }
+    body.light-theme #tagRenameConfirmBtn {
+      background: #e5833d;
+    }
   </style>
 </head>
 <body>
@@ -896,6 +1002,7 @@
         </select>
         <input id="newTagInput" type="text" maxlength="30" placeholder="新しい親タグ名を入力" />
         <button id="addTagBtn" class="btn-sub" type="button">＋ タグ追加</button>
+        <button id="toggleTagEditModeBtn" class="btn-sub tag-edit-mode-btn" type="button">✏️ タグ編集</button>
       </div>
       <div id="tagFilterList" class="tag-filter-list"></div>
       <div id="subTagFilterList" class="sub-tag-filter-list" style="display: none;"></div>
@@ -918,6 +1025,37 @@
       <button id="deleteSelectedBtn" class="btn-danger" type="button" disabled>選択したものを削除</button>
     </div>
     <div id="favoritesList"></div>
+  </div>
+
+  <div
+    id="tagRenameModal"
+    class="tag-modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="tagRenameModalTitle"
+  >
+    <div class="tag-modal-dialog">
+      <h2 id="tagRenameModalTitle" class="tag-modal-title">タグ名の変更</h2>
+      <div class="tag-modal-preview">
+        <div class="tag-modal-preview-label">変更前のタグ</div>
+        <div id="tagRenameBeforeText" class="tag-modal-preview-value"></div>
+      </div>
+      <label id="tagRenameInputLabel" for="tagRenameInput" class="tag-modal-label">
+        新しいタグ名
+      </label>
+      <input
+        id="tagRenameInput"
+        class="tag-modal-input"
+        type="text"
+        maxlength="30"
+      />
+      <p id="tagRenameImpactText" class="tag-modal-impact"></p>
+      <div id="tagRenameErrorText" class="tag-modal-error" role="alert"></div>
+      <div class="tag-modal-actions">
+        <button id="tagRenameCancelBtn" class="btn-sub" type="button">キャンセル</button>
+        <button id="tagRenameConfirmBtn" class="btn-md" type="button">変更を確定</button>
+      </div>
+    </div>
   </div>
 
   <script src="favorites.js"></script>
