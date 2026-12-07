@@ -3,6 +3,17 @@ let selectionRequestToken = 0;
 let cachedVoices = [];
 let lastSelectedVoiceLabel = "Default";
 let currentThemeMode = "dark";
+const POPUP_FONT_FAMILY = "'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif";
+
+function ensurePopupFontLoaded() {
+  if (document.querySelector("link[data-quick-trans-voice-font]")) return;
+
+  const fontLink = document.createElement("link");
+  fontLink.rel = "stylesheet";
+  fontLink.href = "https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap";
+  fontLink.dataset.quickTransVoiceFont = "";
+  (document.head || document.documentElement).appendChild(fontLink);
+}
 
 function extractParentTagsOnly(rawTags) {
   const tags = Array.isArray(rawTags) ? rawTags : [];
@@ -314,6 +325,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     removePopup();
     return;
   }
+  ensurePopupFontLoaded();
   removePopup();
 
   const estimatedWidth = 470;
@@ -332,7 +344,6 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     padding: 14px 15px;
     border-radius: 10px;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-    font-family: system-ui, -apple-system, sans-serif;
     font-size: 14px;
     box-sizing: border-box;
     width: fit-content;
@@ -391,7 +402,6 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   resultDiv.style.cssText = `
     flex: 1 1 auto;
     min-width: 0;
-    font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
     font-size: 18px;
     max-width: 100%;
     line-height: 1.6;
@@ -408,7 +418,7 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   editTransInput.rows = 1;
   editTransInput.value = currentTranslatedText;
   editTransInput.setAttribute("aria-label", "翻訳文を上書き編集");
-  editTransInput.style.cssText = "width:100%; min-height:32px; max-height:180px; box-sizing:border-box; padding:6px 8px; border-radius:6px; border:1px solid var(--qtv-popup-border); background:var(--qtv-popup-bg); color:var(--qtv-popup-text); font-family:'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif; font-size:13.5px; line-height:1.45; margin-bottom:6px; resize:none; overflow-y:auto; white-space:pre-wrap;";
+  editTransInput.style.cssText = "width:100%; min-height:32px; max-height:180px; box-sizing:border-box; padding:6px 8px; border-radius:6px; border:1px solid var(--qtv-popup-border); background:var(--qtv-popup-bg); color:var(--qtv-popup-text); font-size:13.5px; line-height:1.45; margin-bottom:6px; resize:none; overflow-y:auto; white-space:pre-wrap;";
   editTransInput.addEventListener("input", () => autoResizeTextarea(editTransInput));
 
   const editTransSaveBtn = createButton("保存", "#3b82f6", () => handleEditedTranslationSave());
@@ -493,7 +503,6 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
     border: 1px solid var(--qtv-popup-border);
     background: var(--qtv-popup-bg);
     color: var(--qtv-popup-text);
-    font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
     font-size: 12.5px;
     line-height: 1.4;
     resize: vertical;
@@ -702,6 +711,10 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
   popupEl.appendChild(resultDiv);
   popupEl.appendChild(editTransBox);
   popupEl.appendChild(postSaveMemoBox);
+  popupEl.style.setProperty("font-family", POPUP_FONT_FAMILY, "important");
+  popupEl.querySelectorAll("*").forEach((element) => {
+    element.style.setProperty("font-family", POPUP_FONT_FAMILY, "important");
+  });
   document.body.appendChild(popupEl);
 
   // ポップアップ表示時に自動で1回発音（autoSpeakが有効な場合のみ）
