@@ -109,7 +109,8 @@
       margin: 0;
     }
     #openFavoritesBtn,
-    #openReviewBtn {
+    #openReviewBtn,
+    #openListeningBtn {
       padding: 6px 12px;
       font-size: 15px;
       border-radius: 7px;
@@ -375,8 +376,9 @@
   <div class="header-row">
     <h1>Quick翻訳</h1>
     <div class="header-actions">
-      <button id="openReviewBtn" class="btn-secondary" type="button">🧠 復習</button>
-      <button id="openFavoritesBtn" class="btn-secondary" type="button">⭐️ お気に入り</button>
+      <button id="openReviewBtn" class="btn-secondary" type="button" title="復習モード" aria-label="復習モードを開く">🧠</button>
+      <button id="openListeningBtn" class="btn-secondary" type="button" title="リスニング" aria-label="リスニングを開く">🎧</button>
+      <button id="openFavoritesBtn" class="btn-secondary" type="button" title="お気に入り" aria-label="お気に入り一覧を開く">⭐️</button>
     </div>
   </div>
   <label for="manualTextInput">英文または日本文を貼り付け</label>

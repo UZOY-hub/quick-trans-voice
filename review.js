@@ -1685,6 +1685,13 @@ backToListBtn.addEventListener("click", () => {
   window.open(chrome.runtime.getURL("favorites.html"), "_blank");
 });
 
+const openListeningFromReviewBtn = document.getElementById("openListeningFromReviewBtn");
+if (openListeningFromReviewBtn) {
+  openListeningFromReviewBtn.addEventListener("click", () => {
+    window.open(chrome.runtime.getURL("listening.html"), "_blank");
+  });
+}
+
 document.addEventListener("keydown", (e) => {
   if (e.target && ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
   if (currentIndex >= sessionQueue.length) return;

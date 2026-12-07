@@ -2361,12 +2361,20 @@ async function updateFavoriteQuizSrs(itemId, isCorrect, isWithinTimeLimit) {
   };
 }
 
-// favorites.html 上の「🧠 復習を始める」ボタン連携
+// favorites.html 上の「🧠 復習を始める」「🎧 リスニング」ボタン連携
 if (window.location.protocol === "chrome-extension:") {
   const openReviewFromListBtn = document.getElementById("openReviewFromListBtn");
   if (openReviewFromListBtn) {
     openReviewFromListBtn.addEventListener("click", () => {
       const url = chrome.runtime.getURL("review.html");
+      window.open(url, "_blank");
+    });
+  }
+
+  const openListeningFromListBtn = document.getElementById("openListeningFromListBtn");
+  if (openListeningFromListBtn) {
+    openListeningFromListBtn.addEventListener("click", () => {
+      const url = chrome.runtime.getURL("listening.html");
       window.open(url, "_blank");
     });
   }

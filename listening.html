@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>リスニング - Quick翻訳</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --fav-bg: #0f172a;
+      --fav-card-bg: #1e293b;
+      --fav-card-alt: #0f172a;
+      --fav-border: #334155;
+      --fav-text: #f8fafc;
+      --fav-text-secondary: #cbd5e1;
+      --fav-muted: #94a3b8;
+      --listen-card-surface: #1e293b;
+      --listen-accent: #3b82f6;
+      --listen-accent-hover: #2563eb;
+      --listen-accent-soft: rgba(59, 130, 246, 0.16);
+      --listen-speak-bg: #162b63;
+      --listen-speak-text: #eff6ff;
+      --listen-speak-hover: #1e3a8a;
+      --listen-tag-bg: #0f172a;
+      --listen-tag-text: #cbd5e1;
+      --listen-memo-bg: rgba(245, 158, 11, 0.12);
+      --listen-memo-text: #fde68a;
+      --listen-link: #60a5fa;
+    }
+
+    body.light-theme {
+      --fav-bg: #b3adaa;
+      --fav-card-bg: #c2bdbc;
+      --fav-card-alt: #a39d9a;
+      --fav-border: #8f8885;
+      --fav-text: #453936;
+      --fav-text-secondary: #635551;
+      --fav-muted: #635551;
+      --listen-card-surface: #dfd8d3;
+      --listen-accent: #e5833d;
+      --listen-accent-hover: #d47028;
+      --listen-accent-soft: rgba(229, 131, 61, 0.18);
+      --listen-speak-bg: #bcada2;
+      --listen-speak-text: #453936;
+      --listen-speak-hover: #a59387;
+      --listen-tag-bg: rgba(163, 157, 154, 0.55);
+      --listen-tag-text: #491b10;
+      --listen-memo-bg: rgba(245, 158, 11, 0.14);
+      --listen-memo-text: #6e2c00;
+      --listen-link: #6e3f0e;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      padding: 16px 14px 24px;
+      background: var(--fav-bg);
+      color: var(--fav-text);
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .player-shell {
+      width: 100%;
+      max-width: 460px;
+      min-height: calc(100dvh - 40px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    @media (min-width: 540px) {
+      body {
+        padding: 24px 16px;
+        align-items: center;
+      }
+      .player-shell {
+        min-height: 0;
+        padding: 18px 18px 22px;
+        border-radius: 22px;
+        background: rgba(15, 23, 42, 0.18);
+        border: 1px solid var(--fav-border);
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.28);
+      }
+      body.light-theme .player-shell {
+        background: rgba(223, 216, 211, 0.35);
+        box-shadow: 0 16px 36px rgba(69, 57, 54, 0.18);
+      }
+    }
+
+    button {
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+      color: inherit;
+      background: transparent;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    /* トップバー */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .icon-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 13px;
+      border-radius: 12px;
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .icon-pill-btn:hover {
+      border-color: var(--listen-accent);
+    }
+
+    .menu-trigger-btn {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      font-size: 20px;
+    }
+
+    .top-bar-center {
+      flex: 1;
+      min-width: 0;
+      text-align: center;
+    }
+
+    .top-bar-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+      line-height: 1.2;
+    }
+
+    .top-bar-subtitle {
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: var(--fav-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 再生モード切替 */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      padding: 5px;
+      border-radius: 14px;
+      background: var(--fav-card-bg);
+    }
+
+    .mode-tab-btn {
+      min-height: 36px;
+      padding: 6px 4px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      color: var(--fav-text-secondary);
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .mode-tab-btn.is-active {
+      background: var(--listen-accent);
+      color: #ffffff;
+    }
+
+    body.light-theme .transport-bar,
+    body.light-theme .mode-tabs {
+      background: #c8c2be;
+      border: none;
+    }
+
+    body.light-theme .icon-pill-btn {
+      background: #b0a8a2;
+    }
+
+    /* メインカード */
+    .phrase-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phrase-card {
+      flex: 1;
+      min-height: 290px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 18px 16px;
+      border-radius: 18px;
+      background: var(--listen-card-surface);
+      border: 1px solid var(--fav-border);
+    }
+
+    .phrase-card-status-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--fav-muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--fav-border);
+      color: var(--fav-text-secondary);
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .status-pill.is-playing {
+      border-color: var(--listen-accent);
+      background: var(--listen-accent-soft);
+      color: var(--fav-text);
+    }
+
+    .phrase-blocks {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .lang-block {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 12px;
+      border-radius: 14px;
+      background: var(--fav-card-alt);
+      border: 1.5px solid transparent;
+      transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    body.light-theme .lang-block {
+      background: rgba(163, 157, 154, 0.38);
+    }
+
+    .lang-block.is-speaking {
+      border-color: var(--listen-accent);
+      background: var(--listen-accent-soft);
+      box-shadow: 0 0 0 2px var(--listen-accent-soft);
+    }
+
+    .lang-block-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .lang-block-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--fav-muted);
+      margin-bottom: 4px;
+      letter-spacing: 0.03em;
+    }
+
+    .lang-block.is-speaking .lang-block-label {
+      color: var(--listen-accent);
+    }
+
+    .en-text {
+      font-size: 22px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--fav-text);
+      white-space: pre-line;
+      word-break: break-word;
+    }
+
+    .ja-text {
+      font-size: 17px;
+      font-weight: 500;
+      line-height: 1.5;
+      color: var(--fav-text-secondary);
+      white-space: pre-line;
+      word-break: break-word;
+    }
+
+    .lang-block.is-speaking .ja-text {
+      color: var(--fav-text);
+    }
+
+    .speak-single-btn {
+      width: 38px;
+      height: 38px;
+      flex: 0 0 38px;
+      align-self: center;
+      border-radius: 10px;
+      background: var(--listen-speak-bg);
+      color: var(--listen-speak-text);
+      font-size: 17px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .speak-single-btn:hover {
+      background: var(--listen-speak-hover);
+    }
+
+    /* カード下部メタ情報 */
+    .card-extra {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid var(--fav-border);
+    }
+
+    .card-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .card-tag-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tag-pill {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--listen-tag-bg);
+      color: var(--listen-tag-text);
+      font-size: 12px;
+      font-weight: 500;
+    }
+
+    .tag-pill.is-parent-tag {
+      font-size: 13px;
+    }
+
+    .tag-pill.is-child-tag {
+      color: #bbbbbb;
+      font-size: 11px;
+    }
+
+    body.light-theme .tag-pill.is-child-tag {
+      color: #735a53;
+    }
+
+    .card-memo {
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--listen-memo-bg);
+      border-left: 3px solid #f59e0b;
+      color: var(--listen-memo-text);
+      font-size: 12.5px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .card-source {
+      font-size: 12px;
+      color: var(--fav-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-source a {
+      color: var(--listen-link);
+      text-decoration: none;
+    }
+
+    .card-source a:hover {
+      text-decoration: underline;
+    }
+
+    .empty-card {
+      flex: 1;
+      min-height: 290px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 12px;
+      padding: 28px 20px;
+      border-radius: 18px;
+      background: var(--listen-card-surface);
+      border: 1px dashed var(--fav-border);
+      color: var(--fav-text-secondary);
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .primary-action-btn {
+      padding: 10px 18px;
+      border-radius: 10px;
+      background: var(--listen-accent);
+      color: #ffffff;
+      font-size: 13px;
+    }
+
+    .primary-action-btn:hover {
+      background: var(--listen-accent-hover);
+    }
+
+    /* 進捗バー・曲順 */
+    .progress-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 2px 4px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--fav-card-bg);
+      border: 1px solid var(--fav-border);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      border-radius: 999px;
+      background: var(--listen-accent);
+      transition: width 0.2s ease;
+    }
+
+    .progress-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--fav-muted);
+      font-weight: 500;
+    }
+
+    /* メイン再生コントロール */
+    .transport-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 18px;
+      background: var(--fav-card-bg);
+    }
+
+    .transport-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      font-size: 18px;
+      color: var(--fav-text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .transport-btn:hover:not(:disabled) {
+      background: var(--listen-accent-soft);
+      color: var(--fav-text);
+    }
+
+    .transport-btn.is-active {
+      color: var(--listen-accent);
+      background: var(--listen-accent-soft);
+    }
+
+    .repeat-badge {
+      position: absolute;
+      right: 4px;
+      bottom: 3px;
+      font-size: 9px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .play-pause-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: var(--listen-accent);
+      color: #ffffff;
+      font-size: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .play-pause-btn:hover:not(:disabled) {
+      background: var(--listen-accent-hover);
+      transform: scale(1.03);
+    }
+
+    /* 三点リーダー設定モーダル / ボトムシート */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 0;
+    }
+
+    .sheet-backdrop.is-open {
+      display: flex;
+    }
+
+    @media (min-width: 540px) {
+      .sheet-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+
+    .settings-sheet {
+      width: 100%;
+      max-width: 460px;
+      max-height: 88dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+
+    @media (min-width: 540px) {
+      .settings-sheet {
+        border-radius: 18px;
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
+      }
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--fav-border);
+    }
+
+    .sheet-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .sheet-close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--fav-card-alt);
+      color: var(--fav-text-secondary);
+      font-size: 16px;
+    }
+
+    body.light-theme .sheet-close-btn {
+      background: #b0a8a2;
+    }
+
+    .sheet-body {
+      padding: 14px 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .sheet-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--listen-card-surface);
+    }
+
+    .sheet-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .sheet-section-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .mini-btn-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: var(--fav-card-alt);
+      color: var(--fav-text);
+      font-size: 12px;
+    }
+
+    body.light-theme .mini-btn:not(.is-primary) {
+      background: #bab2af;
+    }
+
+    .mini-btn.is-primary {
+      background: var(--listen-accent);
+      border-color: var(--listen-accent);
+      color: #ffffff;
+    }
+
+    .tag-checklist {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 190px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .tag-check-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--fav-card-alt);
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    body.light-theme .tag-check-item {
+      background: rgba(163, 157, 154, 0.45);
+    }
+
+    .tag-check-item.is-child {
+      margin-left: 18px;
+      font-size: 12.5px;
+    }
+
+    .tag-check-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .tag-check-left input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--listen-accent);
+      cursor: pointer;
+    }
+
+    .tag-check-count {
+      font-size: 11.5px;
+      color: var(--fav-muted);
+      flex-shrink: 0;
+    }
+
+    .tag-apply-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 4px;
+    }
+
+    .tag-match-summary {
+      font-size: 12px;
+      color: var(--fav-muted);
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--fav-text-secondary);
+      font-weight: 600;
+    }
+
+    .field-val {
+      color: var(--listen-accent);
+      font-weight: 700;
+    }
+
+    .sheet-select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--fav-card-alt);
+      color: var(--fav-text);
+      font-size: 13px;
+      border: none;
+    }
+
+    body.light-theme .sheet-select {
+      background: #cac1bd;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--listen-accent);
+      cursor: pointer;
+    }
+
+    .shortcut-nav-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .nav-shortcut-btn {
+      padding: 8px 12px;
+      border-radius: 9px;
+      background: #16a34a;
+      color: #f8fafc;
+      font-size: 15px;
+      text-align: center;
+    }
+
+    .nav-shortcut-btn:hover {
+      border-color: var(--listen-accent);
+    }
+  </style>
+</head>
+<body>
+  <main class="player-shell">
+    <header class="top-bar">
+      <button id="backToListBtn" class="icon-pill-btn" type="button">← 一覧</button>
+      <div class="top-bar-center">
+        <h1 class="top-bar-title">リスニング</h1>
+        <div id="activeScopeLabel" class="top-bar-subtitle">すべてのお気に入り</div>
+      </div>
+      <button
+        id="openMenuBtn"
+        class="icon-pill-btn menu-trigger-btn"
+        type="button"
+        aria-label="設定とタグ絞り込みを開く"
+        aria-haspopup="dialog"
+        aria-controls="settingsBackdrop"
+      >⋮</button>
+    </header>
+
+    <nav class="mode-tabs" role="tablist" aria-label="再生モード">
+      <button class="mode-tab-btn is-active" type="button" role="tab" data-mode="en-ja" aria-selected="true">英→日</button>
+      <button class="mode-tab-btn" type="button" role="tab" data-mode="ja-en" aria-selected="false">日→英</button>
+      <button class="mode-tab-btn" type="button" role="tab" data-mode="en-only" aria-selected="false">英語のみ</button>
+      <button class="mode-tab-btn" type="button" role="tab" data-mode="ja-only" aria-selected="false">日本語のみ</button>
+    </nav>
+
+    <section id="phraseStage" class="phrase-stage" aria-live="polite"></section>
+
+    <section class="progress-section" aria-label="再生位置">
+      <div class="progress-track">
+        <div id="trackProgressFill" class="progress-fill"></div>
+      </div>
+      <div class="progress-meta">
+        <span id="trackPositionText">0 / 0</span>
+        <span id="playbackModeBadge">英→日</span>
+      </div>
+    </section>
+
+    <section class="transport-bar" aria-label="再生コントロール">
+      <button
+        id="shuffleBtn"
+        class="transport-btn"
+        type="button"
+        title="シャッフル"
+        aria-label="シャッフル"
+        aria-pressed="false"
+      >🔀</button>
+      <button
+        id="prevBtn"
+        class="transport-btn"
+        type="button"
+        title="前へ"
+        aria-label="前へ"
+      >⏮</button>
+      <button
+        id="playPauseBtn"
+        class="play-pause-btn"
+        type="button"
+        title="再生"
+        aria-label="再生"
+      >▶</button>
+      <button
+        id="nextBtn"
+        class="transport-btn"
+        type="button"
+        title="次へ"
+        aria-label="次へ"
+      >⏭</button>
+      <button
+        id="repeatBtn"
+        class="transport-btn is-active"
+        type="button"
+        title="全曲リピート"
+        aria-label="リピート: 全曲"
+      >
+        <span aria-hidden="true">🔁</span>
+        <span id="repeatModeBadge" class="repeat-badge">全</span>
+      </button>
+    </section>
+  </main>
+
+  <div id="settingsBackdrop" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsSheetTitle">
+    <div class="settings-sheet">
+      <div class="sheet-header">
+        <h2 id="settingsSheetTitle" class="sheet-title">リスニング設定</h2>
+        <button id="closeMenuBtn" class="sheet-close-btn" type="button" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="sheet-body">
+        <section class="sheet-section">
+          <div class="sheet-section-header">
+            <h3 class="sheet-section-title">タグ選択（複数選択）</h3>
+            <div class="mini-btn-group">
+              <button id="selectAllTagsBtn" class="mini-btn" type="button">全選択</button>
+              <button id="clearTagsBtn" class="mini-btn" type="button">クリア</button>
+            </div>
+          </div>
+          <div id="tagChecklist" class="tag-checklist"></div>
+          <div class="tag-apply-row">
+            <span id="tagMatchSummary" class="tag-match-summary">対象: 0件</span>
+            <button id="applyTagsAndPlayBtn" class="mini-btn is-primary" type="button">選択したタグで再生</button>
+          </div>
+        </section>
+
+        <section class="sheet-section">
+          <div class="sheet-section-header">
+            <h3 class="sheet-section-title">音声・スピード・間隔</h3>
+            <button id="syncExtensionPrefsBtn" class="mini-btn" type="button">拡張設定を再反映</button>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label-row" for="enVoiceSelect">
+              <span>英語ボイス</span>
+            </label>
+            <select id="enVoiceSelect" class="sheet-select"></select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label-row" for="jaVoiceSelect">
+              <span>日本語ボイス</span>
+            </label>
+            <select id="jaVoiceSelect" class="sheet-select"></select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label-row" for="enRateRange">
+              <span>英語スピード</span>
+              <span id="enRateValue" class="field-val">0.98x</span>
+            </label>
+            <input id="enRateRange" type="range" min="0.5" max="2.0" step="0.02" value="0.98" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label-row" for="jaRateRange">
+              <span>日本語スピード</span>
+              <span id="jaRateValue" class="field-val">1.00x</span>
+            </label>
+            <input id="jaRateRange" type="range" min="0.5" max="2.0" step="0.02" value="1.00" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label-row" for="pauseIntervalRange">
+              <span>ポーズ間隔</span>
+              <span id="pauseIntervalValue" class="field-val">700ms</span>
+            </label>
+            <input id="pauseIntervalRange" type="range" min="0" max="3000" step="100" value="700" />
+          </div>
+        </section>
+
+        <section class="sheet-section">
+          <h3 class="sheet-section-title">画面移動</h3>
+          <div class="shortcut-nav-grid">
+            <button id="navFavoritesBtn" class="nav-shortcut-btn" type="button">⭐️ お気に入り</button>
+            <button id="navReviewBtn" class="nav-shortcut-btn" type="button">🧠 復習モード</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="favorites.js"></script>
+  <script src="listening.js"></script>
+</body>
+</html>

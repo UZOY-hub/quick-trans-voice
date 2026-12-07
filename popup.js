@@ -639,5 +639,12 @@ if (openReviewBtn) {
   });
 }
 
+const openListeningBtn = document.getElementById("openListeningBtn");
+if (openListeningBtn) {
+  openListeningBtn.addEventListener("click", () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL("listening.html") });
+  });
+}
+
 initThemeSetting();
 init();
