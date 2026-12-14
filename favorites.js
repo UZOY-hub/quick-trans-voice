@@ -1051,7 +1051,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   let customTags = [];
   let exportActionMode = "copy";
   let selectedTagFilter = "__ALL__"; // "__ALL__" | "__UNTAGGED__" | "<parentTag>"
-  let selectedSubTagFilter = "__ALL__"; // "__ALL__" | "<parentTag/childTag>"
+  let selectedSubTagFilter = "__ALL__"; // "__ALL__" | "__UNASSIGNED__" | "<parentTag/childTag>"
   let isTagEditMode = false;
   let renamingTagName = null;
   let tagRenameTrigger = null;
@@ -1249,6 +1249,22 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     updateNewTagPlaceholder();
   }
 
+  function itemMatchesParentAndSubTag(item, parentTag, subTagFilter) {
+    const itemTags = Array.isArray(item.tags) ? item.tags : [];
+    const belongsToParent = itemTags.some(
+      (tag) => tag === parentTag || tag.startsWith(`${parentTag}/`)
+    );
+    if (!belongsToParent) return false;
+
+    if (subTagFilter === "__ALL__") {
+      return true;
+    }
+    if (subTagFilter === "__UNASSIGNED__") {
+      return !itemTags.some((tag) => tag.startsWith(`${parentTag}/`));
+    }
+    return itemTags.includes(subTagFilter);
+  }
+
   function getFilteredItems() {
     const q = (searchInput.value || "").trim().toLowerCase();
     const nowDate = new Date();
@@ -1263,13 +1279,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       if (selectedTagFilter === "__UNTAGGED__") {
         if (itemTags.length > 0) return false;
       } else if (selectedTagFilter !== "__ALL__") {
-        if (selectedSubTagFilter !== "__ALL__") {
-          if (!itemTags.includes(selectedSubTagFilter)) return false;
-        } else if (
-          !itemTags.some(
-            (tag) => tag === selectedTagFilter || tag.startsWith(`${selectedTagFilter}/`)
-          )
-        ) {
+        if (!itemMatchesParentAndSubTag(item, selectedTagFilter, selectedSubTagFilter)) {
           return false;
         }
       }
@@ -1288,14 +1298,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       return allItems.filter((item) => !Array.isArray(item.tags) || item.tags.length === 0);
     }
     if (selectedTagFilter !== "__ALL__") {
-      return allItems.filter((item) => {
-        const itemTags = Array.isArray(item.tags) ? item.tags : [];
-        return selectedSubTagFilter === "__ALL__"
-          ? itemTags.some(
-              (tag) => tag === selectedTagFilter || tag.startsWith(`${selectedTagFilter}/`)
-            )
-          : itemTags.includes(selectedSubTagFilter);
-      });
+      return allItems.filter((item) =>
+        itemMatchesParentAndSubTag(item, selectedTagFilter, selectedSubTagFilter)
+      );
     }
     return allItems;
   }
@@ -1356,7 +1361,10 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     const childTags = parentTags.includes(selectedTagFilter)
       ? getChildTagNames(selectedTagFilter, availableTags)
       : [];
-    if (!childTags.includes(selectedSubTagFilter)) {
+    if (
+      childTags.length === 0 ||
+      (selectedSubTagFilter !== "__UNASSIGNED__" && !childTags.includes(selectedSubTagFilter))
+    ) {
       selectedSubTagFilter = "__ALL__";
     }
 
@@ -1455,6 +1463,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       subTagFilterList.style.display = "flex";
       subTagFilterList.appendChild(
         createFilterChip("すべて", "__ALL__", { isSubTag: true })
+      );
+      subTagFilterList.appendChild(
+        createFilterChip("未設定", "__UNASSIGNED__", { isSubTag: true })
       );
       childTags.forEach((tag) => {
         const childName = tag.slice(selectedTagFilter.length + 1);
