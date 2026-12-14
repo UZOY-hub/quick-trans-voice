@@ -1,5 +1,46 @@
 const LISTENING_PREFS_KEY = "qtvListeningPrefs";
 const UNTAGGED_KEY = "__UNTAGGED__";
+const NO_CHILD_TAG_PREFIX = "__NO_CHILD__:";
+
+function makeNoChildTagKey(parentName) {
+  return `${NO_CHILD_TAG_PREFIX}${parentName}`;
+}
+
+function parseNoChildTagKey(key) {
+  const str = String(key || "");
+  if (!str.startsWith(NO_CHILD_TAG_PREFIX)) return null;
+  const parentName = str.slice(NO_CHILD_TAG_PREFIX.length).trim();
+  return parentName || null;
+}
+
+function getItemChildNamesForParent(item, parentName) {
+  const itemTags = Array.isArray(item.tags) ? item.tags : [];
+  const childNames = [];
+  itemTags.forEach((rawTag) => {
+    const cleaned = String(rawTag || "").trim().replace(/^#+/, "");
+    if (!cleaned) return;
+    const slashIndex = cleaned.indexOf("/");
+    if (slashIndex < 0) return;
+    const tagParentName = cleaned.slice(0, slashIndex).trim();
+    const childName = cleaned.slice(slashIndex + 1).trim();
+    if (tagParentName === parentName && childName && !childNames.includes(childName)) {
+      childNames.push(childName);
+    }
+  });
+  return childNames;
+}
+
+function itemHasParentWithoutChild(item, parentName) {
+  const itemTags = Array.isArray(item.tags) ? item.tags : [];
+  const hasParent = itemTags.some((rawTag) => {
+    const cleaned = String(rawTag || "").trim().replace(/^#+/, "");
+    if (!cleaned) return false;
+    const slashIndex = cleaned.indexOf("/");
+    const tagParentName = slashIndex >= 0 ? cleaned.slice(0, slashIndex).trim() : cleaned;
+    return tagParentName === parentName;
+  });
+  return hasParent && getItemChildNamesForParent(item, parentName).length === 0;
+}
 
 const PLAYBACK_MODE_LABELS = {
   "en-ja": "英→日",
@@ -289,7 +330,15 @@ function getAllAvailableTagKeys() {
   const keys = [];
   parents.forEach((parentName) => {
     keys.push(parentName);
-    keys.push(...(childrenByParent.get(parentName) || []));
+    const children = childrenByParent.get(parentName) || [];
+    if (children.length === 0) return;
+    keys.push(...children);
+    const noChildCount = getFilteredItemsByTagSet(
+      new Set([makeNoChildTagKey(parentName)])
+    ).length;
+    if (noChildCount > 0) {
+      keys.push(makeNoChildTagKey(parentName));
+    }
   });
   return keys;
 }
@@ -319,6 +368,12 @@ function itemMatchesTagSet(item, tagSet) {
   if (tagSet.has(UNTAGGED_KEY) && itemTags.length === 0) {
     return true;
   }
+  for (const key of tagSet) {
+    const noChildParent = parseNoChildTagKey(key);
+    if (noChildParent && itemHasParentWithoutChild(item, noChildParent)) {
+      return true;
+    }
+  }
   return itemTags.some((tag) => {
     if (tagSet.has(tag)) return true;
     // 子タグが付いていれば親タグでもヒットする（favorites.js と同じ階層判定）
@@ -340,13 +395,20 @@ function shuffleArray(items) {
   return copy;
 }
 
+function formatTagKeyForSummary(key) {
+  if (key === UNTAGGED_KEY) return "タグ未設定";
+  const noChildParent = parseNoChildTagKey(key);
+  if (noChildParent) return `#${noChildParent}（子タグ未設定）`;
+  return `#${key}`;
+}
+
 function updateScopeSummaryLabel() {
   if (!activeScopeLabel) return;
   if (selectedTagKeys.size === 0) {
     activeScopeLabel.textContent = `すべてのお気に入り（${baseQueue.length}件）`;
     return;
   }
-  const names = Array.from(selectedTagKeys).map((k) => (k === UNTAGGED_KEY ? "タグ未設定" : `#${k}`));
+  const names = Array.from(selectedTagKeys).map(formatTagKeyForSummary);
   const preview = names.length <= 2 ? names.join("・") : `${names[0]} ほか${names.length - 1}件`;
   activeScopeLabel.textContent = `${preview}（${baseQueue.length}件）`;
 }
@@ -1075,6 +1137,11 @@ function renderTagChecklist() {
   parents.forEach((parentKey) => {
     const childKeys = childrenByParent.get(parentKey) || [];
     const hasChildren = childKeys.length > 0;
+    const noChildKey = makeNoChildTagKey(parentKey);
+    const noChildCount = hasChildren
+      ? getFilteredItemsByTagSet(new Set([noChildKey])).length
+      : 0;
+    const showNoChildRow = hasChildren && noChildCount > 0;
     const isExpanded = hasChildren && expandedParentTags.has(parentKey);
 
     const container = document.createElement("div");
@@ -1092,12 +1159,16 @@ function renderTagChecklist() {
           draftSelectedTagKeys.add(parentKey);
           if (hasChildren) {
             childKeys.forEach((childKey) => draftSelectedTagKeys.add(childKey));
+            if (showNoChildRow) {
+              draftSelectedTagKeys.add(noChildKey);
+            }
             expandedParentTags.add(parentKey);
           }
         } else {
           draftSelectedTagKeys.delete(parentKey);
           if (hasChildren) {
             childKeys.forEach((childKey) => draftSelectedTagKeys.delete(childKey));
+            draftSelectedTagKeys.delete(noChildKey);
           }
         }
         renderTagChecklist();
@@ -1150,6 +1221,25 @@ function renderTagChecklist() {
         );
         childrenGroup.appendChild(childLabel);
       });
+
+      if (showNoChildRow) {
+        const { label: noChildLabel } = createCheckboxRow(
+          noChildKey,
+          "└ 未設定",
+          noChildCount,
+          true,
+          (checked) => {
+            if (checked) {
+              draftSelectedTagKeys.add(noChildKey);
+            } else {
+              draftSelectedTagKeys.delete(noChildKey);
+              draftSelectedTagKeys.delete(parentKey);
+            }
+            renderTagChecklist();
+          }
+        );
+        childrenGroup.appendChild(noChildLabel);
+      }
 
       row.appendChild(expandBtn);
     }
@@ -1398,13 +1488,13 @@ async function initListeningPage() {
 
   const extDefaults = await loadExtensionVoiceDefaults();
   const [savedPrefs, loadedItems, loadedTags, loadedParentOrder, loadedChildOrder] =
-      await Promise.all([
-        loadListeningPrefs(extDefaults),
-        getFavorites(),
-        getCustomTags(),
-        typeof getParentTagOrder === "function" ? getParentTagOrder() : Promise.resolve([]),
-        typeof getChildTagOrder === "function" ? getChildTagOrder() : Promise.resolve({})
-      ]);
+    await Promise.all([
+      loadListeningPrefs(extDefaults),
+      getFavorites(),
+      getCustomTags(),
+      typeof getParentTagOrder === "function" ? getParentTagOrder() : Promise.resolve([]),
+      typeof getChildTagOrder === "function" ? getChildTagOrder() : Promise.resolve({})
+    ]);
 
   allItems = Array.isArray(loadedItems) ? loadedItems : [];
   customTags = Array.isArray(loadedTags) ? loadedTags : [];
@@ -1448,6 +1538,19 @@ async function initListeningPage() {
           typeof getParentTagOrder === "function" ? getParentTagOrder() : Promise.resolve([]),
           typeof getChildTagOrder === "function" ? getChildTagOrder() : Promise.resolve({})
         ]);
+        const availableNoChildKeys = new Set(
+          getAllAvailableTagKeys().filter((key) => parseNoChildTagKey(key))
+        );
+        let selectedScopeChanged = false;
+        [selectedTagKeys, draftSelectedTagKeys].forEach((tagSet, index) => {
+          for (const key of tagSet) {
+            if (parseNoChildTagKey(key) && !availableNoChildKeys.has(key)) {
+              tagSet.delete(key);
+              if (index === 0) selectedScopeChanged = true;
+            }
+          }
+        });
+        if (selectedScopeChanged) saveListeningPrefs();
         rebuildPlaybackQueue({ keepCurrentItem: true, resetToStart: false });
         if (!wasPlaying) {
           renderCurrentTrackCard();
