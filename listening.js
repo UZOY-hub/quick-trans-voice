@@ -1081,13 +1081,9 @@ function renderTagChecklist() {
           (checked) => {
             if (checked) {
               draftSelectedTagKeys.add(childKey);
-              draftSelectedTagKeys.add(parentKey);
             } else {
               draftSelectedTagKeys.delete(childKey);
-              const anyChildChecked = childKeys.some((key) => draftSelectedTagKeys.has(key));
-              if (!anyChildChecked) {
-                draftSelectedTagKeys.delete(parentKey);
-              }
+              draftSelectedTagKeys.delete(parentKey);
             }
             renderTagChecklist();
           }
