@@ -53,6 +53,8 @@ const navReviewBtn = document.getElementById("navReviewBtn");
 let cachedVoices = [];
 let allItems = [];
 let customTags = [];
+let parentTagOrder = [];
+let childTagOrder = {};
 let baseQueue = [];
 let playbackQueue = [];
 let currentIndex = 0;
@@ -283,9 +285,32 @@ function syncVoiceSettingsUI() {
 }
 
 function getAllAvailableTagKeys() {
-  const fromItems = allItems.flatMap((item) => (Array.isArray(item.tags) ? item.tags : []));
-  const merged = Array.from(new Set([...customTags, ...fromItems]));
-  return getHierarchicalTagOptions(merged, true).map((opt) => opt.value);
+  const { parents, childrenByParent } = buildTagTreeData();
+  const keys = [];
+  parents.forEach((parentName) => {
+    keys.push(parentName);
+    keys.push(...(childrenByParent.get(parentName) || []));
+  });
+  return keys;
+}
+
+function sortParentTagsByOrder(parents) {
+  const orderMap = new Map(parentTagOrder.map((tag, index) => [tag, index]));
+  return [...parents].sort((a, b) => {
+    const aIndex = orderMap.has(a) ? orderMap.get(a) : Number.MAX_SAFE_INTEGER;
+    const bIndex = orderMap.has(b) ? orderMap.get(b) : Number.MAX_SAFE_INTEGER;
+    return aIndex - bIndex;
+  });
+}
+
+function sortChildTagsByOrder(parentTag, childFullTags) {
+  const orderList = Array.isArray(childTagOrder[parentTag]) ? childTagOrder[parentTag] : [];
+  const orderMap = new Map(orderList.map((tag, index) => [tag, index]));
+  return [...childFullTags].sort((a, b) => {
+    const aIndex = orderMap.has(a) ? orderMap.get(a) : Number.MAX_SAFE_INTEGER;
+    const bIndex = orderMap.has(b) ? orderMap.get(b) : Number.MAX_SAFE_INTEGER;
+    return aIndex - bIndex;
+  });
 }
 
 function itemMatchesTagSet(item, tagSet) {
@@ -628,7 +653,20 @@ function renderCurrentTrackCard() {
         }
       });
 
-      tagGroups.forEach(({ children }, parentName) => {
+      const { parents: orderedParents, childrenByParent: orderedChildrenMap } =
+        buildTagTreeData();
+      const parentRankMap = new Map(orderedParents.map((name, index) => [name, index]));
+      const sortedEntries = Array.from(tagGroups.entries()).sort(([aParent], [bParent]) => {
+        const aRank = parentRankMap.has(aParent)
+          ? parentRankMap.get(aParent)
+          : Number.MAX_SAFE_INTEGER;
+        const bRank = parentRankMap.has(bParent)
+          ? parentRankMap.get(bParent)
+          : Number.MAX_SAFE_INTEGER;
+        return aRank - bRank;
+      });
+
+      sortedEntries.forEach(([parentName, { children }]) => {
         const group = document.createElement("div");
         group.className = "card-tag-group";
 
@@ -637,7 +675,24 @@ function renderCurrentTrackCard() {
         parentPill.textContent = `#${parentName}`;
         group.appendChild(parentPill);
 
-        children.forEach((childName) => {
+        const orderedFullChildren = orderedChildrenMap.get(parentName) || [];
+        const childRankMap = new Map(
+          orderedFullChildren.map((fullTag, index) => [
+            fullTag.slice(fullTag.indexOf("/") + 1),
+            index
+          ])
+        );
+        const sortedChildren = [...children].sort((aChild, bChild) => {
+          const aRank = childRankMap.has(aChild)
+            ? childRankMap.get(aChild)
+            : Number.MAX_SAFE_INTEGER;
+          const bRank = childRankMap.has(bChild)
+            ? childRankMap.get(bChild)
+            : Number.MAX_SAFE_INTEGER;
+          return aRank - bRank;
+        });
+
+        sortedChildren.forEach((childName) => {
           const childPill = document.createElement("span");
           childPill.className = "tag-pill is-child-tag";
           childPill.textContent = `#${childName}`;
@@ -940,7 +995,7 @@ function buildTagTreeData() {
   const merged = Array.from(new Set([...customTags, ...fromItems]));
   const options = getHierarchicalTagOptions(merged, true);
 
-  const parents = [];
+  const parentSet = new Set();
   const childrenByParent = new Map();
 
   options.forEach((opt) => {
@@ -950,22 +1005,27 @@ function buildTagTreeData() {
       const slashIdx = val.indexOf("/");
       const parentName = val.slice(0, slashIdx).trim();
       if (!parentName) return;
+      parentSet.add(parentName);
       if (!childrenByParent.has(parentName)) {
         childrenByParent.set(parentName, []);
       }
-      childrenByParent.get(parentName).push(val);
+      if (!childrenByParent.get(parentName).includes(val)) {
+        childrenByParent.get(parentName).push(val);
+      }
     } else {
-      parents.push(val);
+      parentSet.add(val);
       if (!childrenByParent.has(val)) {
         childrenByParent.set(val, []);
       }
     }
   });
 
-  childrenByParent.forEach((_, parentName) => {
-    if (!parents.includes(parentName)) {
-      parents.push(parentName);
-    }
+  const parents = sortParentTagsByOrder(Array.from(parentSet));
+  parents.forEach((parentName) => {
+    childrenByParent.set(
+      parentName,
+      sortChildTagsByOrder(parentName, childrenByParent.get(parentName) || [])
+    );
   });
 
   return { parents, childrenByParent };
@@ -1337,14 +1397,20 @@ async function initListeningPage() {
   }
 
   const extDefaults = await loadExtensionVoiceDefaults();
-  const [savedPrefs, loadedItems, loadedTags] = await Promise.all([
-    loadListeningPrefs(extDefaults),
-    getFavorites(),
-    getCustomTags()
-  ]);
+  const [savedPrefs, loadedItems, loadedTags, loadedParentOrder, loadedChildOrder] =
+      await Promise.all([
+        loadListeningPrefs(extDefaults),
+        getFavorites(),
+        getCustomTags(),
+        typeof getParentTagOrder === "function" ? getParentTagOrder() : Promise.resolve([]),
+        typeof getChildTagOrder === "function" ? getChildTagOrder() : Promise.resolve({})
+      ]);
 
   allItems = Array.isArray(loadedItems) ? loadedItems : [];
   customTags = Array.isArray(loadedTags) ? loadedTags : [];
+  parentTagOrder = Array.isArray(loadedParentOrder) ? loadedParentOrder : [];
+  childTagOrder =
+    loadedChildOrder && typeof loadedChildOrder === "object" ? loadedChildOrder : {};
 
   playbackMode = savedPrefs.playbackMode;
   shuffleEnabled = savedPrefs.shuffleEnabled;
@@ -1369,9 +1435,19 @@ async function initListeningPage() {
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener(async (changes, areaName) => {
       if (areaName !== "local") return;
-      if (changes[FAVORITES_STORAGE_KEY] || changes[CUSTOM_TAGS_STORAGE_KEY]) {
+      if (
+        changes[FAVORITES_STORAGE_KEY] ||
+        changes[CUSTOM_TAGS_STORAGE_KEY] ||
+        changes[PARENT_TAG_ORDER_STORAGE_KEY] ||
+        changes[CHILD_TAG_ORDER_STORAGE_KEY]
+      ) {
         const wasPlaying = playerState === "playing";
-        [allItems, customTags] = await Promise.all([getFavorites(), getCustomTags()]);
+        [allItems, customTags, parentTagOrder, childTagOrder] = await Promise.all([
+          getFavorites(),
+          getCustomTags(),
+          typeof getParentTagOrder === "function" ? getParentTagOrder() : Promise.resolve([]),
+          typeof getChildTagOrder === "function" ? getChildTagOrder() : Promise.resolve({})
+        ]);
         rebuildPlaybackQueue({ keepCurrentItem: true, resetToStart: false });
         if (!wasPlaying) {
           renderCurrentTrackCard();

@@ -1,5 +1,7 @@
 const FAVORITES_STORAGE_KEY = "qtvFavorites";
 const CUSTOM_TAGS_STORAGE_KEY = "qtvCustomTags";
+const PARENT_TAG_ORDER_STORAGE_KEY = "qtvParentTagOrder";
+const CHILD_TAG_ORDER_STORAGE_KEY = "qtvChildTagOrder";
 const FAVORITES_EXPORT_ACTION_KEY = "qtvFavoritesExportAction";
 const HALL_OF_FAME_EXPORT_ACTION_KEY = "qtvHofExportAction";
 const BULK_IMPORT_COMMON_TAG_KEY = "qtvBulkImportCommonTag";
@@ -8,6 +10,8 @@ let hofExportActionMode = "copy";
 let hofExportActionReady = Promise.resolve();
 let syncHofExportActionUiFn = null;
 const DAILY_ADD_LIMIT = 20;
+let favoritesParentTagOrder = [];
+let favoritesChildTagOrder = {};
 
 function isFavoritesContextValid() {
   try {
@@ -212,8 +216,64 @@ function countChildTagsForParent(tags, parentTag) {
   ).length;
 }
 
-function getParentTagNames(tags) {
+function normalizeParentTagOrder(order) {
+  if (!Array.isArray(order)) return [];
   return Array.from(
+    new Set(
+      order
+        .map((tag) => normalizeTagName(tag))
+        .filter((tag) => tag && !tag.includes("/"))
+    )
+  );
+}
+
+function getParentTagOrder() {
+  return new Promise((resolve) => {
+    if (!isFavoritesContextValid()) {
+      resolve([]);
+      return;
+    }
+    try {
+      chrome.storage.local.get({ [PARENT_TAG_ORDER_STORAGE_KEY]: [] }, (items) => {
+        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+          resolve([]);
+          return;
+        }
+        resolve(normalizeParentTagOrder(items[PARENT_TAG_ORDER_STORAGE_KEY]));
+      });
+    } catch (_) {
+      resolve([]);
+    }
+  });
+}
+
+function saveParentTagOrder(order) {
+  const normalizedOrder = normalizeParentTagOrder(order);
+  return new Promise((resolve) => {
+    if (!isFavoritesContextValid()) {
+      resolve(false);
+      return;
+    }
+    try {
+      chrome.storage.local.set(
+        { [PARENT_TAG_ORDER_STORAGE_KEY]: normalizedOrder },
+        () => {
+          if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+            resolve(false);
+            return;
+          }
+          favoritesParentTagOrder = normalizedOrder;
+          resolve(true);
+        }
+      );
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+function getParentTagNames(tags) {
+  const parents = Array.from(
     new Set(
       tags
         .map((tag) => normalizeTagName(tag))
@@ -221,17 +281,96 @@ function getParentTagNames(tags) {
         .map((tag) => tag.split("/")[0])
     )
   );
+  const orderIndexes = new Map(favoritesParentTagOrder.map((tag, index) => [tag, index]));
+  return parents.sort((a, b) => {
+    const aIndex = orderIndexes.has(a) ? orderIndexes.get(a) : Number.MAX_SAFE_INTEGER;
+    const bIndex = orderIndexes.has(b) ? orderIndexes.get(b) : Number.MAX_SAFE_INTEGER;
+    return aIndex - bIndex;
+  });
+}
+
+function normalizeChildTagOrder(order) {
+  if (!order || typeof order !== "object" || Array.isArray(order)) return {};
+
+  const normalizedOrder = {};
+  for (const [rawParentTag, rawChildTags] of Object.entries(order)) {
+    const parentTag = normalizeTagName(rawParentTag);
+    if (!parentTag || parentTag.includes("/") || !Array.isArray(rawChildTags)) continue;
+
+    const prefix = `${parentTag}/`;
+    normalizedOrder[parentTag] = Array.from(
+      new Set(
+        rawChildTags
+          .map((tag) => normalizeTagName(tag))
+          .filter((tag) => tag.startsWith(prefix) && !tag.slice(prefix.length).includes("/"))
+      )
+    );
+  }
+  return normalizedOrder;
+}
+
+function getChildTagOrder() {
+  return new Promise((resolve) => {
+    if (!isFavoritesContextValid()) {
+      resolve({});
+      return;
+    }
+    try {
+      chrome.storage.local.get({ [CHILD_TAG_ORDER_STORAGE_KEY]: {} }, (items) => {
+        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+          resolve({});
+          return;
+        }
+        resolve(normalizeChildTagOrder(items[CHILD_TAG_ORDER_STORAGE_KEY]));
+      });
+    } catch (_) {
+      resolve({});
+    }
+  });
+}
+
+function saveChildTagOrder(order) {
+  const normalizedOrder = normalizeChildTagOrder(order);
+  return new Promise((resolve) => {
+    if (!isFavoritesContextValid()) {
+      resolve(false);
+      return;
+    }
+    try {
+      chrome.storage.local.set(
+        { [CHILD_TAG_ORDER_STORAGE_KEY]: normalizedOrder },
+        () => {
+          if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+            resolve(false);
+            return;
+          }
+          favoritesChildTagOrder = normalizedOrder;
+          resolve(true);
+        }
+      );
+    } catch (_) {
+      resolve(false);
+    }
+  });
 }
 
 function getChildTagNames(parentTag, tags) {
-  const prefix = `${parentTag}/`;
-  return Array.from(
+  const normalizedParentTag = normalizeTagName(parentTag);
+  const prefix = `${normalizedParentTag}/`;
+  const children = Array.from(
     new Set(
       tags
         .map((tag) => normalizeTagName(tag))
         .filter((tag) => tag.startsWith(prefix) && !tag.slice(prefix.length).includes("/"))
     )
   );
+  const savedOrder = favoritesChildTagOrder[normalizedParentTag] || [];
+  const orderIndexes = new Map(savedOrder.map((tag, index) => [tag, index]));
+  return children.sort((a, b) => {
+    const aIndex = orderIndexes.has(a) ? orderIndexes.get(a) : Number.MAX_SAFE_INTEGER;
+    const bIndex = orderIndexes.has(b) ? orderIndexes.get(b) : Number.MAX_SAFE_INTEGER;
+    return aIndex - bIndex;
+  });
 }
 
 function getHierarchicalTagOptions(tags, includeInferredParents = false) {
@@ -385,15 +524,53 @@ async function deleteCustomTag(tagName) {
       (isParentTag && normalized.startsWith(`${normalizedTagName}/`));
   };
   const nextTags = currentTags.filter((tag) => !shouldDelete(tag));
-  const savedTags = await saveCustomTags(nextTags);
-  if (!savedTags) return false;
-
   const currentItems = await getFavorites();
   const nextItems = currentItems.map((item) => ({
     ...item,
     tags: (item.tags || []).filter((tag) => !shouldDelete(tag))
   }));
-  return saveFavoritesList(nextItems);
+  const currentParentOrder = await getParentTagOrder();
+  const nextParentOrder = isParentTag
+    ? currentParentOrder.filter((tag) => tag !== normalizedTagName)
+    : currentParentOrder;
+  const currentOrder = await getChildTagOrder();
+  const nextOrder = { ...currentOrder };
+  if (isParentTag) {
+    delete nextOrder[normalizedTagName];
+  } else {
+    const parentTag = normalizedTagName.split("/")[0];
+    nextOrder[parentTag] = (nextOrder[parentTag] || []).filter(
+      (childTag) => childTag !== normalizedTagName
+    );
+  }
+
+  return new Promise((resolve) => {
+    if (!isFavoritesContextValid()) {
+      resolve(false);
+      return;
+    }
+    try {
+      chrome.storage.local.set(
+        {
+          [CUSTOM_TAGS_STORAGE_KEY]: nextTags,
+          [FAVORITES_STORAGE_KEY]: nextItems,
+          [PARENT_TAG_ORDER_STORAGE_KEY]: nextParentOrder,
+          [CHILD_TAG_ORDER_STORAGE_KEY]: nextOrder
+        },
+        () => {
+          if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+            resolve(false);
+            return;
+          }
+          favoritesParentTagOrder = normalizeParentTagOrder(nextParentOrder);
+          favoritesChildTagOrder = normalizeChildTagOrder(nextOrder);
+          resolve(true);
+        }
+      );
+    } catch (_) {
+      resolve(false);
+    }
+  });
 }
 
 async function renameCustomTag(oldTagName, nextRawName) {
@@ -442,10 +619,12 @@ async function renameCustomTag(oldTagName, nextRawName) {
     return norm === normalizedOld ? normalizedNew : norm;
   };
 
-  const [currentTags, currentItems, savedPrefs] = await Promise.all([
+  const [currentTags, currentItems, savedPrefs, currentParentOrder, currentOrder] = await Promise.all([
     getCustomTags(),
     getFavorites(),
-    loadBulkImportTagPrefs()
+    loadBulkImportTagPrefs(),
+    getParentTagOrder(),
+    getChildTagOrder()
   ]);
   const favoriteTags = currentItems.flatMap((item) =>
     Array.isArray(item.tags) ? item.tags : []
@@ -484,11 +663,33 @@ async function renameCustomTag(oldTagName, nextRawName) {
   const nextSubPref = savedPrefs.subTag ? mapTagName(savedPrefs.subTag) : "";
   const storedSubPref =
     nextSubPref && nextSubPref.startsWith(`${nextParentPref}/`) ? nextSubPref : "";
+  const nextOrder = {};
+  for (const [parentTag, childTags] of Object.entries(currentOrder)) {
+    const mappedParent = !isSubTag && parentTag === normalizedOld
+      ? normalizedNew
+      : parentTag;
+    const mappedChildren = childTags
+      .map((childTag) => mapTagName(childTag))
+      .filter((childTag) => childTag.startsWith(`${mappedParent}/`));
+    nextOrder[mappedParent] = Array.from(new Set([
+      ...(nextOrder[mappedParent] || []),
+      ...mappedChildren
+    ]));
+  }
+  const nextParentOrder = Array.from(
+    new Set(
+      currentParentOrder.map((tag) =>
+        !isSubTag && tag === normalizedOld ? normalizedNew : tag
+      )
+    )
+  );
   const prefsChanged =
     nextParentPref !== savedPrefs.parentTag || storedSubPref !== savedPrefs.subTag;
   const updates = {
     [CUSTOM_TAGS_STORAGE_KEY]: nextTags,
-    [FAVORITES_STORAGE_KEY]: nextItems
+    [FAVORITES_STORAGE_KEY]: nextItems,
+    [PARENT_TAG_ORDER_STORAGE_KEY]: nextParentOrder,
+    [CHILD_TAG_ORDER_STORAGE_KEY]: nextOrder
   };
   if (prefsChanged) {
     updates[BULK_IMPORT_COMMON_TAG_KEY] = nextParentPref;
@@ -514,6 +715,8 @@ async function renameCustomTag(oldTagName, nextRawName) {
   if (!storageSaved) {
     return { ok: false, reason: "storage" };
   }
+  favoritesParentTagOrder = normalizeParentTagOrder(nextParentOrder);
+  favoritesChildTagOrder = normalizeChildTagOrder(nextOrder);
 
   return {
     ok: true,
@@ -1034,6 +1237,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   const addTagBtn = document.getElementById("addTagBtn");
   const tagFilterList = document.getElementById("tagFilterList");
   const subTagFilterList = document.getElementById("subTagFilterList");
+  const tagReorderPanel = document.getElementById("tagReorderPanel");
   const toggleTagEditModeBtn = document.getElementById("toggleTagEditModeBtn");
   const tagRenameModal = document.getElementById("tagRenameModal");
   const tagRenameBeforeText = document.getElementById("tagRenameBeforeText");
@@ -1265,6 +1469,190 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     return itemTags.includes(subTagFilter);
   }
 
+  function reorderArrayByDrag(list, sourceItem, targetItem, placeAfter) {
+    if (!sourceItem || !targetItem || sourceItem === targetItem) return null;
+    const reordered = list.filter((item) => item !== sourceItem);
+    const targetIndex = reordered.indexOf(targetItem);
+    if (targetIndex === -1) return null;
+    reordered.splice(placeAfter ? targetIndex + 1 : targetIndex, 0, sourceItem);
+    return reordered;
+  }
+
+  async function applyTagOrder(scope, parentTag, nextOrder) {
+    if (!Array.isArray(nextOrder)) return;
+    const saved = scope === "parent"
+      ? await saveParentTagOrder(nextOrder)
+      : await saveChildTagOrder({
+          ...favoritesChildTagOrder,
+          [parentTag]: nextOrder
+        });
+    if (!saved) {
+      showToast(
+        scope === "parent"
+          ? "親タグの順番を保存できませんでした。"
+          : "子タグの順番を保存できませんでした。"
+      );
+      return;
+    }
+    await refreshAndRender();
+  }
+
+  function buildTagReorderBox({ title, items, formatLabel, scope, parentTag = "" }) {
+    const box = document.createElement("div");
+    box.className = "tag-reorder-box";
+
+    const titleEl = document.createElement("div");
+    titleEl.className = "tag-reorder-box-title";
+    titleEl.textContent = title;
+    box.appendChild(titleEl);
+
+    const listEl = document.createElement("div");
+    listEl.className = "tag-reorder-list";
+    let draggedTag = null;
+    let dropAfter = false;
+    let dropTarget = null;
+
+    const clearDropIndicators = () => {
+      listEl.querySelectorAll(".tag-reorder-row").forEach((row) => {
+        row.classList.remove("drag-over-top", "drag-over-bottom");
+      });
+      dropTarget = null;
+    };
+
+    items.forEach((tagValue, index) => {
+      const row = document.createElement("div");
+      row.className = "tag-reorder-row";
+      row.draggable = true;
+
+      row.addEventListener("dragstart", (event) => {
+        draggedTag = tagValue;
+        row.classList.add("is-dragging");
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", tagValue);
+        }
+      });
+
+      row.addEventListener("dragover", (event) => {
+        if (!draggedTag || draggedTag === tagValue) return;
+        event.preventDefault();
+        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+        const rect = row.getBoundingClientRect();
+        dropAfter = event.clientY >= rect.top + rect.height / 2;
+        clearDropIndicators();
+        dropTarget = row;
+        row.classList.add(dropAfter ? "drag-over-bottom" : "drag-over-top");
+      });
+
+      row.addEventListener("dragleave", (event) => {
+        if (!row.contains(event.relatedTarget)) {
+          row.classList.remove("drag-over-top", "drag-over-bottom");
+          if (dropTarget === row) dropTarget = null;
+        }
+      });
+
+      row.addEventListener("drop", async (event) => {
+        event.preventDefault();
+        const rect = row.getBoundingClientRect();
+        const placeAfter = event.clientY >= rect.top + rect.height / 2;
+        clearDropIndicators();
+        if (!draggedTag || draggedTag === tagValue) return;
+        const nextOrder = reorderArrayByDrag(items, draggedTag, tagValue, placeAfter);
+        draggedTag = null;
+        await applyTagOrder(scope, parentTag, nextOrder);
+      });
+
+      row.addEventListener("dragend", () => {
+        draggedTag = null;
+        row.classList.remove("is-dragging");
+        clearDropIndicators();
+      });
+
+      const main = document.createElement("div");
+      main.className = "tag-reorder-row-main";
+
+      const handle = document.createElement("span");
+      handle.className = "tag-reorder-handle";
+      handle.textContent = "⋮⋮";
+      handle.setAttribute("aria-hidden", "true");
+
+      const nameEl = document.createElement("span");
+      nameEl.className = "tag-reorder-name";
+      nameEl.textContent = formatLabel(tagValue);
+      main.appendChild(handle);
+      main.appendChild(nameEl);
+
+      const actions = document.createElement("div");
+      actions.className = "tag-reorder-actions";
+      const createStepButton = (text, offset, disabled) => {
+        const button = document.createElement("button");
+        const label = formatLabel(tagValue);
+        button.type = "button";
+        button.className = "tag-order-btn";
+        button.textContent = text;
+        button.title = `「${label}」を${offset < 0 ? "上" : "下"}へ移動`;
+        button.setAttribute("aria-label", button.title);
+        button.disabled = disabled;
+        button.addEventListener("click", async (event) => {
+          event.stopPropagation();
+          const targetIndex = index + offset;
+          if (targetIndex < 0 || targetIndex >= items.length) return;
+          const nextOrder = [...items];
+          [nextOrder[index], nextOrder[targetIndex]] = [
+            nextOrder[targetIndex],
+            nextOrder[index]
+          ];
+          await applyTagOrder(scope, parentTag, nextOrder);
+        });
+        return button;
+      };
+
+      actions.appendChild(createStepButton("↑", -1, index === 0));
+      actions.appendChild(createStepButton("↓", 1, index === items.length - 1));
+      row.appendChild(main);
+      row.appendChild(actions);
+      listEl.appendChild(row);
+    });
+
+    box.appendChild(listEl);
+    return box;
+  }
+
+  function renderTagReorderPanel(parentTags, childTags) {
+    if (!tagReorderPanel) return;
+    tagReorderPanel.innerHTML = "";
+    tagReorderPanel.classList.remove("is-open");
+    if (!isTagEditMode) return;
+
+    const hasSortableParents = parentTags.length > 0;
+    const hasSortableChildren =
+      parentTags.includes(selectedTagFilter) && childTags.length > 0;
+    if (!hasSortableParents && !hasSortableChildren) return;
+
+    tagReorderPanel.classList.add("is-open");
+    if (hasSortableParents) {
+      tagReorderPanel.appendChild(
+        buildTagReorderBox({
+          title: "親タグの並び替え（ドラッグ または ↑↓）",
+          items: parentTags,
+          formatLabel: (tag) => `#${tag}`,
+          scope: "parent"
+        })
+      );
+    }
+    if (hasSortableChildren) {
+      tagReorderPanel.appendChild(
+        buildTagReorderBox({
+          title: `子タグの並び替え（#${selectedTagFilter}）`,
+          items: childTags,
+          formatLabel: (tag) => `#${tag.slice(selectedTagFilter.length + 1)}`,
+          scope: "child",
+          parentTag: selectedTagFilter
+        })
+      );
+    }
+  }
+
   function getFilteredItems() {
     const q = (searchInput.value || "").trim().toLowerCase();
     const nowDate = new Date();
@@ -1477,6 +1865,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         );
       });
     }
+    renderTagReorderPanel(parentTags, childTags);
   }
 
   function renderList() {
@@ -1874,7 +2263,12 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   window.__qtvRenderList = renderList;
 
   async function refreshAndRender() {
-    [allItems, customTags] = await Promise.all([getFavorites(), getCustomTags()]);
+    [allItems, customTags, favoritesParentTagOrder, favoritesChildTagOrder] = await Promise.all([
+      getFavorites(),
+      getCustomTags(),
+      getParentTagOrder(),
+      getChildTagOrder()
+    ]);
     await syncBulkImportCommonTagOptions(customTags);
     syncParentTagSelect();
     renderTagFilters();
@@ -2099,7 +2493,12 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     chrome.storage.onChanged.addListener((changes, areaName) => {
       if (
         areaName === "local" &&
-        (changes[FAVORITES_STORAGE_KEY] || changes[CUSTOM_TAGS_STORAGE_KEY])
+        (
+          changes[FAVORITES_STORAGE_KEY] ||
+          changes[CUSTOM_TAGS_STORAGE_KEY] ||
+          changes[PARENT_TAG_ORDER_STORAGE_KEY] ||
+          changes[CHILD_TAG_ORDER_STORAGE_KEY]
+        )
       ) {
         refreshAndRender();
       }

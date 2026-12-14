@@ -63,6 +63,8 @@ let cachedVoices = [];
 
 let allItems = [];
 let customTags = [];
+let parentTagOrder = [];
+let childTagOrder = {};
 let sessionQueue = [];
 let currentIndex = 0;
 let isAnswerRevealed = false;
@@ -501,6 +503,27 @@ function isCardDue(item, nowMs = Date.now()) {
   return dueMs <= nowMs;
 }
 
+function sortParentTagsByOrder(parents) {
+  const orderMap = new Map(parentTagOrder.map((tag, index) => [tag, index]));
+  return [...parents].sort((a, b) => {
+    const aIndex = orderMap.has(a) ? orderMap.get(a) : Number.MAX_SAFE_INTEGER;
+    const bIndex = orderMap.has(b) ? orderMap.get(b) : Number.MAX_SAFE_INTEGER;
+    return aIndex - bIndex;
+  });
+}
+
+function sortChildNamesByOrder(parentTag, childNames) {
+  const orderList = Array.isArray(childTagOrder[parentTag]) ? childTagOrder[parentTag] : [];
+  const orderMap = new Map(
+    orderList.map((fullTag, index) => [fullTag.slice(fullTag.indexOf("/") + 1), index])
+  );
+  return [...childNames].sort((a, b) => {
+    const aIndex = orderMap.has(a) ? orderMap.get(a) : Number.MAX_SAFE_INTEGER;
+    const bIndex = orderMap.has(b) ? orderMap.get(b) : Number.MAX_SAFE_INTEGER;
+    return aIndex - bIndex;
+  });
+}
+
 function parseTagHierarchy(rawTags) {
   const tags = Array.isArray(rawTags) ? rawTags : [];
   const parentSet = new Set();
@@ -525,10 +548,14 @@ function parseTagHierarchy(rawTags) {
     }
   });
 
-  return {
-    parents: Array.from(parentSet),
-    childMap
-  };
+  const parents = sortParentTagsByOrder(Array.from(parentSet));
+  const sortedChildMap = new Map();
+  parents.forEach((parentName) => {
+    const children = childMap.has(parentName) ? Array.from(childMap.get(parentName)) : [];
+    sortedChildMap.set(parentName, new Set(sortChildNamesByOrder(parentName, children)));
+  });
+
+  return { parents, childMap: sortedChildMap };
 }
 
 function getAllMergedRawTags() {
@@ -1367,7 +1394,7 @@ function formatNextIntervalPreview(item, rating) {
 function buildOrderedCardTags(rawTags) {
   const tags = Array.isArray(rawTags) ? rawTags : [];
   const parentSet = new Set();
-  const childSet = new Set();
+  const childrenByParent = new Map();
 
   tags.forEach((rawTag) => {
     const cleaned = String(rawTag || "").trim().replace(/^#+/, "");
@@ -1377,21 +1404,30 @@ function buildOrderedCardTags(rawTags) {
       const slashIndex = cleaned.indexOf("/");
       const parentName = cleaned.slice(0, slashIndex).trim();
       const childName = cleaned.slice(slashIndex + 1).trim();
-      if (parentName) parentSet.add(parentName);
-      if (childName) childSet.add(childName);
+      if (parentName) {
+        parentSet.add(parentName);
+        if (childName) {
+          if (!childrenByParent.has(parentName)) childrenByParent.set(parentName, new Set());
+          childrenByParent.get(parentName).add(childName);
+        }
+      }
     } else {
       parentSet.add(cleaned);
     }
   });
 
+  const orderedParents = sortParentTagsByOrder(Array.from(parentSet));
   const ordered = [];
-  parentSet.forEach((name) => {
-    ordered.push({ name, isChild: false });
-  });
-  childSet.forEach((name) => {
-    if (!parentSet.has(name)) {
-      ordered.push({ name, isChild: true });
-    }
+  orderedParents.forEach((parentName) => {
+    ordered.push({ name: parentName, isChild: false });
+    const childNames = childrenByParent.has(parentName)
+      ? sortChildNamesByOrder(parentName, Array.from(childrenByParent.get(parentName)))
+      : [];
+    childNames.forEach((childName) => {
+      if (childName !== parentName) {
+        ordered.push({ name: childName, isChild: true });
+      }
+    });
   });
   return ordered;
 }
@@ -1866,7 +1902,12 @@ async function initReviewPage() {
   autoSpeakEnCheckbox.checked = autoSpeakPrefs.en;
   autoSpeakJaCheckbox.checked = autoSpeakPrefs.ja;
 
-  [allItems, customTags] = await Promise.all([getFavorites(), getCustomTags()]);
+  [allItems, customTags, parentTagOrder, childTagOrder] = await Promise.all([
+    getFavorites(),
+    getCustomTags(),
+    typeof getParentTagOrder === "function" ? getParentTagOrder() : Promise.resolve([]),
+    typeof getChildTagOrder === "function" ? getChildTagOrder() : Promise.resolve({})
+  ]);
   await Promise.all([loadQuizPrefs(), refreshAllKnownItemsForQuiz()]);
   syncReviewFormatButtons();
 
@@ -1900,6 +1941,40 @@ async function initReviewPage() {
   await updateReviewHallOfFameBanner();
   updateShortcutHint();
   rebuildSession();
+
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener(async (changes, areaName) => {
+      if (
+        areaName !== "local" ||
+        !(
+          changes[CUSTOM_TAGS_STORAGE_KEY] ||
+          changes[PARENT_TAG_ORDER_STORAGE_KEY] ||
+          changes[CHILD_TAG_ORDER_STORAGE_KEY]
+        )
+      ) {
+        return;
+      }
+
+      const [nextCustomTags, nextParentOrder, nextChildOrder] = await Promise.all([
+        getCustomTags(),
+        typeof getParentTagOrder === "function" ? getParentTagOrder() : Promise.resolve([]),
+        typeof getChildTagOrder === "function" ? getChildTagOrder() : Promise.resolve({})
+      ]);
+      customTags = Array.isArray(nextCustomTags) ? nextCustomTags : [];
+      parentTagOrder = Array.isArray(nextParentOrder) ? nextParentOrder : [];
+      childTagOrder =
+        nextChildOrder && typeof nextChildOrder === "object" ? nextChildOrder : {};
+
+      const currentParent = tagFilterSelect.value;
+      const currentSub = subTagFilterSelect ? subTagFilterSelect.value : "";
+      populateTagSelect(currentParent, currentSub);
+      if (reviewFormat === "quiz" && quizStarted) {
+        renderQuizQuestionCard();
+      } else if (reviewFormat !== "quiz" && flashcardStarted) {
+        renderCurrentCard();
+      }
+    });
+  }
 }
 
 initReviewPage();

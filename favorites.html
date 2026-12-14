@@ -778,6 +778,102 @@
     .tag-edit-btn:hover {
       opacity: 1;
     }
+    .tag-reorder-panel {
+      display: none;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--fav-border);
+      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    }
+    .tag-reorder-panel.is-open {
+      display: grid;
+    }
+    .tag-reorder-box {
+      background: var(--fav-card-alt);
+      border: 1px solid var(--fav-border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .tag-reorder-box-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--fav-text-secondary);
+      margin-bottom: 8px;
+    }
+    .tag-reorder-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .tag-reorder-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--fav-card-bg);
+      border: 1px solid var(--fav-border);
+      color: var(--fav-text);
+      font-size: 13px;
+      cursor: grab;
+      user-select: none;
+    }
+    .tag-reorder-row:active {
+      cursor: grabbing;
+    }
+    .tag-reorder-row.is-dragging {
+      opacity: 0.45;
+    }
+    .tag-reorder-row.drag-over-top {
+      border-top: 2px solid #3b82f6;
+    }
+    .tag-reorder-row.drag-over-bottom {
+      border-bottom: 2px solid #3b82f6;
+    }
+    body.light-theme .tag-reorder-row.drag-over-top {
+      border-top-color: #e5833d;
+    }
+    body.light-theme .tag-reorder-row.drag-over-bottom {
+      border-bottom-color: #e5833d;
+    }
+    .tag-reorder-row-main {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      flex: 1;
+    }
+    .tag-reorder-handle {
+      color: var(--fav-muted);
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .tag-reorder-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .tag-reorder-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .tag-order-btn {
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--fav-card-alt);
+      color: var(--fav-text-secondary);
+      border: 1px solid var(--fav-border);
+      font-size: 11px;
+      line-height: 1.2;
+    }
+    .tag-order-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
     .tag-modal-backdrop {
       position: fixed;
       inset: 0;
@@ -1000,6 +1096,7 @@
       </div>
       <div id="tagFilterList" class="tag-filter-list"></div>
       <div id="subTagFilterList" class="sub-tag-filter-list" style="display: none;"></div>
+      <div id="tagReorderPanel" class="tag-reorder-panel" aria-label="タグの並び替え"></div>
     </div>
 
     <div class="toolbar">
