@@ -566,6 +566,11 @@
       overflow: hidden;
     }
 
+    #tagSheetBackdrop .settings-sheet {
+      height: auto;
+      max-height: 88dvh;
+    }
+
     @media (min-width: 540px) {
       .settings-sheet {
         border-radius: 18px;
@@ -608,6 +613,13 @@
       gap: 18px;
     }
 
+    #tagSheetBackdrop .sheet-body {
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      padding-bottom: 16px;
+    }
+
     .sheet-section {
       display: flex;
       flex-direction: column;
@@ -615,6 +627,11 @@
       padding: 12px;
       border-radius: 12px;
       background: var(--listen-card-surface);
+    }
+
+    #tagSheetBackdrop .sheet-section {
+      flex: 1;
+      min-height: 0;
     }
 
     .sheet-section-header {
@@ -638,11 +655,15 @@
     }
 
     .mini-btn {
-      padding: 5px 10px;
-      border-radius: 7px;
+      padding: 8px 13px;
+      border-radius: 8px;
       background: var(--fav-card-alt);
       color: var(--fav-text);
-      font-size: 12px;
+      font-size: 13px;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
 
     body.light-theme .mini-btn:not(.is-primary) {
@@ -650,16 +671,83 @@
     }
 
     .mini-btn.is-primary {
+      padding: 10px 18px;
+      font-size: 14px;
+      min-height: 40px;
       background: var(--listen-accent);
       border-color: var(--listen-accent);
       color: #ffffff;
     }
 
+    .tag-parent-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .tag-parent-row .tag-check-item {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .tag-expand-btn {
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      border-radius: 8px;
+      background: rgba(2, 6, 23, 0.55);
+      color: var(--fav-text-secondary);
+      font-size: 13px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .tag-expand-btn:hover {
+      background: rgba(2, 6, 23, 0.75);
+      color: var(--fav-text);
+    }
+
+    body.light-theme .tag-expand-btn {
+      background: rgba(163, 157, 154, 0.45);
+      color: var(--fav-text);
+    }
+
+    body.light-theme .tag-expand-btn:hover {
+      background: rgba(163, 157, 154, 0.55);
+    }
+
+    .tag-children-group {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .tag-children-group.is-expanded {
+      display: flex;
+    }
+
+    .tag-validation-msg {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #f87171;
+      min-height: 18px;
+    }
+
+    body.light-theme .tag-validation-msg {
+      color: #b91c1c;
+    }
+
     .tag-checklist {
+      flex: 1;
+      min-height: 0;
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-height: 190px;
+      max-height: min(56dvh, 460px);
       overflow-y: auto;
       padding-right: 4px;
     }
@@ -706,6 +794,7 @@
     }
 
     .tag-apply-row {
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -781,7 +870,14 @@
 <body>
   <main class="player-shell">
     <header class="top-bar">
-      <button id="backToListBtn" class="icon-pill-btn" type="button">← 一覧</button>
+      <button
+        id="openTagSheetBtn"
+        class="icon-pill-btn"
+        type="button"
+        aria-label="タグ選択を開く"
+        aria-haspopup="dialog"
+        aria-controls="tagSheetBackdrop"
+      >🏷️ タグ選択</button>
       <div class="top-bar-center">
         <h1 class="top-bar-title">リスニング</h1>
         <div id="activeScopeLabel" class="top-bar-subtitle">すべてのお気に入り</div>
@@ -790,7 +886,7 @@
         id="openMenuBtn"
         class="icon-pill-btn menu-trigger-btn"
         type="button"
-        aria-label="設定とタグ絞り込みを開く"
+        aria-label="リスニング設定を開く"
         aria-haspopup="dialog"
         aria-controls="settingsBackdrop"
       >⋮</button>
@@ -858,6 +954,33 @@
     </section>
   </main>
 
+  <div id="tagSheetBackdrop" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="tagSheetTitle">
+    <div class="settings-sheet">
+      <div class="sheet-header">
+        <h2 id="tagSheetTitle" class="sheet-title">タグ選択</h2>
+        <button id="closeTagSheetBtn" class="sheet-close-btn" type="button" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="sheet-body">
+        <section class="sheet-section">
+          <div class="sheet-section-header">
+            <h3 class="sheet-section-title">再生するタグ（複数選択）</h3>
+            <div class="mini-btn-group">
+              <button id="selectAllTagsBtn" class="mini-btn" type="button">全選択</button>
+              <button id="clearTagsBtn" class="mini-btn" type="button">クリア</button>
+            </div>
+          </div>
+          <div id="tagChecklist" class="tag-checklist"></div>
+          <p id="tagValidationMsg" class="tag-validation-msg" role="alert" aria-live="polite"></p>
+          <div class="tag-apply-row">
+            <span id="tagMatchSummary" class="tag-match-summary">対象: 0件</span>
+            <button id="applyTagsAndPlayBtn" class="mini-btn is-primary" type="button">選択タグで再生</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
   <div id="settingsBackdrop" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsSheetTitle">
     <div class="settings-sheet">
       <div class="sheet-header">
@@ -866,21 +989,6 @@
       </div>
 
       <div class="sheet-body">
-        <section class="sheet-section">
-          <div class="sheet-section-header">
-            <h3 class="sheet-section-title">タグ選択（複数選択）</h3>
-            <div class="mini-btn-group">
-              <button id="selectAllTagsBtn" class="mini-btn" type="button">全選択</button>
-              <button id="clearTagsBtn" class="mini-btn" type="button">クリア</button>
-            </div>
-          </div>
-          <div id="tagChecklist" class="tag-checklist"></div>
-          <div class="tag-apply-row">
-            <span id="tagMatchSummary" class="tag-match-summary">対象: 0件</span>
-            <button id="applyTagsAndPlayBtn" class="mini-btn is-primary" type="button">選択したタグで再生</button>
-          </div>
-        </section>
-
         <section class="sheet-section">
           <div class="sheet-section-header">
             <h3 class="sheet-section-title">音声・スピード・間隔</h3>

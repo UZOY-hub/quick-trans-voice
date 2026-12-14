@@ -10,7 +10,7 @@ const PLAYBACK_MODE_LABELS = {
 
 const REPEAT_MODE_ORDER = ["all", "one", "off"];
 
-const backToListBtn = document.getElementById("backToListBtn");
+const openTagSheetBtn = document.getElementById("openTagSheetBtn");
 const openMenuBtn = document.getElementById("openMenuBtn");
 const activeScopeLabel = document.getElementById("activeScopeLabel");
 const modeTabButtons = Array.from(document.querySelectorAll(".mode-tab-btn"));
@@ -26,6 +26,9 @@ const nextBtn = document.getElementById("nextBtn");
 const repeatBtn = document.getElementById("repeatBtn");
 const repeatModeBadge = document.getElementById("repeatModeBadge");
 
+const tagSheetBackdrop = document.getElementById("tagSheetBackdrop");
+const closeTagSheetBtn = document.getElementById("closeTagSheetBtn");
+const tagValidationMsg = document.getElementById("tagValidationMsg");
 const settingsBackdrop = document.getElementById("settingsBackdrop");
 const closeMenuBtn = document.getElementById("closeMenuBtn");
 const selectAllTagsBtn = document.getElementById("selectAllTagsBtn");
@@ -59,6 +62,7 @@ let shuffleEnabled = false;
 let repeatMode = "all"; // "all" | "one" | "off"
 let selectedTagKeys = new Set();
 let draftSelectedTagKeys = new Set();
+let expandedParentTags = new Set();
 
 let voicePrefs = {
   enVoice: "",
@@ -541,7 +545,7 @@ function renderCurrentTrackCard() {
     openFilterBtn.type = "button";
     openFilterBtn.className = "primary-action-btn";
     openFilterBtn.textContent = "タグ選択を変更する";
-    openFilterBtn.addEventListener("click", openSettingsSheet);
+    openFilterBtn.addEventListener("click", openTagSheet);
     empty.appendChild(msg);
     empty.appendChild(openFilterBtn);
     phraseStage.appendChild(empty);
@@ -923,19 +927,62 @@ function cycleRepeatMode() {
 
 function updateDraftTagSummary() {
   if (!tagMatchSummary) return;
+  if (draftSelectedTagKeys.size === 0) {
+    tagMatchSummary.textContent = "未選択（0タグ）";
+    return;
+  }
   const matchedCount = getFilteredItemsByTagSet(draftSelectedTagKeys).length;
-  tagMatchSummary.textContent =
-    draftSelectedTagKeys.size === 0
-      ? `対象: ${matchedCount}件（すべて）`
-      : `対象: ${matchedCount}件（${draftSelectedTagKeys.size}タグ選択）`;
+  tagMatchSummary.textContent = `対象: ${matchedCount}件（${draftSelectedTagKeys.size}タグ選択）`;
+}
+
+function buildTagTreeData() {
+  const fromItems = allItems.flatMap((item) => (Array.isArray(item.tags) ? item.tags : []));
+  const merged = Array.from(new Set([...customTags, ...fromItems]));
+  const options = getHierarchicalTagOptions(merged, true);
+
+  const parents = [];
+  const childrenByParent = new Map();
+
+  options.forEach((opt) => {
+    const val = String(opt.value || "").trim();
+    if (!val) return;
+    if (val.includes("/")) {
+      const slashIdx = val.indexOf("/");
+      const parentName = val.slice(0, slashIdx).trim();
+      if (!parentName) return;
+      if (!childrenByParent.has(parentName)) {
+        childrenByParent.set(parentName, []);
+      }
+      childrenByParent.get(parentName).push(val);
+    } else {
+      parents.push(val);
+      if (!childrenByParent.has(val)) {
+        childrenByParent.set(val, []);
+      }
+    }
+  });
+
+  childrenByParent.forEach((_, parentName) => {
+    if (!parents.includes(parentName)) {
+      parents.push(parentName);
+    }
+  });
+
+  return { parents, childrenByParent };
+}
+
+function setTagValidationMessage(msg = "") {
+  if (!tagValidationMsg) return;
+  tagValidationMsg.textContent = msg;
 }
 
 function renderTagChecklist() {
   if (!tagChecklist) return;
   tagChecklist.innerHTML = "";
 
-  const availableKeys = getAllAvailableTagKeys();
-  const createRow = (key, labelText, count, isChild) => {
+  const { parents, childrenByParent } = buildTagTreeData();
+
+  const createCheckboxRow = (key, labelText, count, isChild, onToggle) => {
     const label = document.createElement("label");
     label.className = "tag-check-item" + (isChild ? " is-child" : "");
 
@@ -946,11 +993,8 @@ function renderTagChecklist() {
     checkbox.type = "checkbox";
     checkbox.checked = draftSelectedTagKeys.has(key);
     checkbox.addEventListener("change", () => {
-      if (checkbox.checked) {
-        draftSelectedTagKeys.add(key);
-      } else {
-        draftSelectedTagKeys.delete(key);
-      }
+      onToggle(checkbox.checked, checkbox);
+      setTagValidationMessage("");
       updateDraftTagSummary();
     });
 
@@ -965,24 +1009,135 @@ function renderTagChecklist() {
     left.appendChild(text);
     label.appendChild(left);
     label.appendChild(countSpan);
-    tagChecklist.appendChild(label);
+    return { label, checkbox };
   };
 
-  availableKeys.forEach((key) => {
-    const isChild = key.includes("/");
-    const labelText = isChild ? `└ #${key.slice(key.indexOf("/") + 1)}` : `#${key}`;
-    const count = getFilteredItemsByTagSet(new Set([key])).length;
-    createRow(key, labelText, count, isChild);
+  parents.forEach((parentKey) => {
+    const childKeys = childrenByParent.get(parentKey) || [];
+    const hasChildren = childKeys.length > 0;
+    const isExpanded = hasChildren && expandedParentTags.has(parentKey);
+
+    const container = document.createElement("div");
+    const row = document.createElement("div");
+    row.className = "tag-parent-row";
+
+    const parentCount = getFilteredItemsByTagSet(new Set([parentKey])).length;
+    const { label: parentLabel } = createCheckboxRow(
+      parentKey,
+      `#${parentKey}`,
+      parentCount,
+      false,
+      (checked) => {
+        if (checked) {
+          draftSelectedTagKeys.add(parentKey);
+          if (hasChildren) {
+            childKeys.forEach((childKey) => draftSelectedTagKeys.add(childKey));
+            expandedParentTags.add(parentKey);
+          }
+        } else {
+          draftSelectedTagKeys.delete(parentKey);
+          if (hasChildren) {
+            childKeys.forEach((childKey) => draftSelectedTagKeys.delete(childKey));
+          }
+        }
+        renderTagChecklist();
+      }
+    );
+    row.appendChild(parentLabel);
+
+    let childrenGroup = null;
+    if (hasChildren) {
+      const expandBtn = document.createElement("button");
+      expandBtn.type = "button";
+      expandBtn.className = "tag-expand-btn";
+      expandBtn.textContent = isExpanded ? "▽" : "△";
+      expandBtn.setAttribute("aria-expanded", String(isExpanded));
+      expandBtn.setAttribute("aria-label", `${parentKey}の子タグを${isExpanded ? "閉じる" : "開く"}`);
+
+      childrenGroup = document.createElement("div");
+      childrenGroup.className = "tag-children-group" + (isExpanded ? " is-expanded" : "");
+
+      expandBtn.addEventListener("click", () => {
+        const nextExpanded = !expandedParentTags.has(parentKey);
+        if (nextExpanded) {
+          expandedParentTags.add(parentKey);
+        } else {
+          expandedParentTags.delete(parentKey);
+        }
+        expandBtn.textContent = nextExpanded ? "▽" : "△";
+        expandBtn.setAttribute("aria-expanded", String(nextExpanded));
+        expandBtn.setAttribute("aria-label", `${parentKey}の子タグを${nextExpanded ? "閉じる" : "開く"}`);
+        childrenGroup.classList.toggle("is-expanded", nextExpanded);
+      });
+
+      childKeys.forEach((childKey) => {
+        const childLabelText = `└ #${childKey.slice(childKey.indexOf("/") + 1)}`;
+        const childCount = getFilteredItemsByTagSet(new Set([childKey])).length;
+        const { label: childLabel } = createCheckboxRow(
+          childKey,
+          childLabelText,
+          childCount,
+          true,
+          (checked) => {
+            if (checked) {
+              draftSelectedTagKeys.add(childKey);
+              draftSelectedTagKeys.add(parentKey);
+            } else {
+              draftSelectedTagKeys.delete(childKey);
+              const anyChildChecked = childKeys.some((key) => draftSelectedTagKeys.has(key));
+              if (!anyChildChecked) {
+                draftSelectedTagKeys.delete(parentKey);
+              }
+            }
+            renderTagChecklist();
+          }
+        );
+        childrenGroup.appendChild(childLabel);
+      });
+
+      row.appendChild(expandBtn);
+    }
+
+    container.appendChild(row);
+    if (childrenGroup) {
+      container.appendChild(childrenGroup);
+    }
+    tagChecklist.appendChild(container);
   });
 
   const untaggedCount = getFilteredItemsByTagSet(new Set([UNTAGGED_KEY])).length;
-  createRow(UNTAGGED_KEY, "タグ未設定", untaggedCount, false);
+  const { label: untaggedLabel } = createCheckboxRow(
+    UNTAGGED_KEY,
+    "タグ未設定",
+    untaggedCount,
+    false,
+    (checked) => {
+      if (checked) draftSelectedTagKeys.add(UNTAGGED_KEY);
+      else draftSelectedTagKeys.delete(UNTAGGED_KEY);
+    }
+  );
+  tagChecklist.appendChild(untaggedLabel);
   updateDraftTagSummary();
 }
 
-function openSettingsSheet() {
+function openTagSheet() {
   draftSelectedTagKeys = new Set(selectedTagKeys);
+  expandedParentTags = new Set();
+  setTagValidationMessage("");
   renderTagChecklist();
+  if (tagSheetBackdrop) {
+    tagSheetBackdrop.classList.add("is-open");
+  }
+}
+
+function closeTagSheet() {
+  setTagValidationMessage("");
+  if (tagSheetBackdrop) {
+    tagSheetBackdrop.classList.remove("is-open");
+  }
+}
+
+function openSettingsSheet() {
   syncVoiceSettingsUI();
   if (settingsBackdrop) {
     settingsBackdrop.classList.add("is-open");
@@ -996,10 +1151,17 @@ function closeSettingsSheet() {
 }
 
 function wireEvents() {
-  if (backToListBtn) {
-    backToListBtn.addEventListener("click", () => {
-      clearPlaybackTimersAndSpeech();
-      window.location.href = getExtensionPageUrl("favorites.html");
+  if (openTagSheetBtn) {
+    openTagSheetBtn.addEventListener("click", openTagSheet);
+  }
+  if (closeTagSheetBtn) {
+    closeTagSheetBtn.addEventListener("click", closeTagSheet);
+  }
+  if (tagSheetBackdrop) {
+    tagSheetBackdrop.addEventListener("click", (e) => {
+      if (e.target === tagSheetBackdrop) {
+        closeTagSheet();
+      }
     });
   }
 
@@ -1040,20 +1202,27 @@ function wireEvents() {
   if (selectAllTagsBtn) {
     selectAllTagsBtn.addEventListener("click", () => {
       draftSelectedTagKeys = new Set([...getAllAvailableTagKeys(), UNTAGGED_KEY]);
+      setTagValidationMessage("");
       renderTagChecklist();
     });
   }
   if (clearTagsBtn) {
     clearTagsBtn.addEventListener("click", () => {
       draftSelectedTagKeys.clear();
+      setTagValidationMessage("");
       renderTagChecklist();
     });
   }
   if (applyTagsAndPlayBtn) {
     applyTagsAndPlayBtn.addEventListener("click", () => {
+      if (draftSelectedTagKeys.size === 0) {
+        setTagValidationMessage("タグを1つ以上選んでください");
+        return;
+      }
+      setTagValidationMessage("");
       selectedTagKeys = new Set(draftSelectedTagKeys);
       saveListeningPrefs();
-      closeSettingsSheet();
+      closeTagSheet();
       clearPlaybackTimersAndSpeech();
       rebuildPlaybackQueue({ keepCurrentItem: false, resetToStart: true });
       currentStepIndex = 0;
@@ -1133,6 +1302,12 @@ function wireEvents() {
       }
       return;
     }
+    if (tagSheetBackdrop && tagSheetBackdrop.classList.contains("is-open")) {
+      if (e.key === "Escape") {
+        closeTagSheet();
+      }
+      return;
+    }
     if (e.target && ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
 
     if (e.code === "Space") {
@@ -1207,7 +1382,7 @@ async function initListeningPage() {
         } else {
           syncTransportUI();
         }
-        if (settingsBackdrop && settingsBackdrop.classList.contains("is-open")) {
+        if (tagSheetBackdrop && tagSheetBackdrop.classList.contains("is-open")) {
           renderTagChecklist();
         }
       }
