@@ -75,6 +75,7 @@ let reviewFormat = "flashcard";
 let reviewControlsCollapsed = true;
 let quizTimeLimitSec = DEFAULT_QUIZ_TIME_LIMIT;
 let quizStarted = false;
+let flashcardStarted = false;
 let quizTimerId = null;
 let quizRafId = null;
 let answerScrollAnimationFrameId = null;
@@ -734,16 +735,30 @@ function syncReviewFormatButtons() {
   updateShortcutHint();
 }
 
+function isSessionFinished() {
+  return Array.isArray(sessionQueue) && sessionQueue.length > 0 && currentIndex >= sessionQueue.length;
+}
+
 function updateShortcutHint() {
   if (!shortcutHint) return;
   if (reviewFormat === "quiz") {
+    if (!quizStarted) {
+      shortcutHint.textContent = "ショートカット: [Enter] 開始";
+      return;
+    }
     shortcutHint.textContent = "ショートカット: [1]〜[4] 回答 / [Enter]・[Space] 次へ / [E] 英語 / [J] 日本語";
-  } else if (isPracticeMode()) {
-    shortcutHint.textContent = isAnswerRevealed
-      ? "ショートカット: [Enter]・[Space] 次へ / [E] 英語 / [J] 日本語"
-      : "ショートカット: [Space] 答え表示 / [E] 英語 / [J] 日本語";
   } else {
-    shortcutHint.textContent = "ショートカット: [Space] 答え表示 / [1]〜[3] 評価 / [E] 英語 / [J] 日本語";
+    if (!flashcardStarted) {
+      shortcutHint.textContent = "ショートカット: [Enter] 開始";
+      return;
+    }
+    if (isPracticeMode()) {
+      shortcutHint.textContent = isAnswerRevealed
+        ? "ショートカット: [Enter]・[Space] 次へ / [E] 英語 / [J] 日本語"
+        : "ショートカット: [Space] 答え表示 / [E] 英語 / [J] 日本語";
+    } else {
+      shortcutHint.textContent = "ショートカット: [Space] 答え表示 / [1]〜[3] 評価 / [E] 英語 / [J] 日本語";
+    }
   }
 }
 
@@ -754,6 +769,7 @@ async function setReviewFormatMode(nextFormat) {
 
   clearQuizTimer();
   quizStarted = false;
+  flashcardStarted = false;
   quizAnsweredCurrent = false;
   currentQuizOutcome = null;
   if (reviewFormat === "quiz") {
@@ -848,8 +864,44 @@ function isPracticeMode() {
   return Boolean(studyModeSelect && studyModeSelect.value === "practice");
 }
 
+const PRACTICE_MODE_DESCRIPTION =
+  "練習モードではSRSの進捗や殿堂入りカウントは保存されません。何度でも気軽に練習できます。";
+const SRS_MODE_DESCRIPTION =
+  "制限時間内の正解は「3日後」、時間切れ後の正解は「1日後」、不正解は「約10分後」に再出現します。";
+
+function getCushionDescription() {
+  return isPracticeMode() ? PRACTICE_MODE_DESCRIPTION : SRS_MODE_DESCRIPTION;
+}
+
+async function saveQuizTimeLimitInputIfPresent() {
+  const input = document.getElementById("quizTimeLimitInput");
+  if (!input) return;
+  const rawValue = Number(input.value);
+  quizTimeLimitSec =
+    Number.isFinite(rawValue) && rawValue >= 3
+      ? Math.min(120, Math.round(rawValue))
+      : DEFAULT_QUIZ_TIME_LIMIT;
+  input.value = String(quizTimeLimitSec);
+  await saveQuizPreference({ [QUIZ_TIME_LIMIT_KEY]: quizTimeLimitSec });
+}
+
+async function startQuizSession() {
+  if (reviewFormat !== "quiz" || quizStarted) return;
+  await saveQuizTimeLimitInputIfPresent();
+  await refreshAllKnownItemsForQuiz();
+  quizStarted = true;
+  rebuildSession();
+}
+
+function startFlashcardSession() {
+  if (reviewFormat === "quiz" || flashcardStarted) return;
+  flashcardStarted = true;
+  rebuildSession();
+}
+
 function renderQuizCushion() {
   clearQuizTimer();
+  updateShortcutHint();
   cardStage.innerHTML = "";
 
   const scoped = getTagFilteredItems();
@@ -862,9 +914,7 @@ function renderQuizCushion() {
   const title = document.createElement("h2");
   title.textContent = "💡4択クイズモード";
   const description = document.createElement("p");
-  description.textContent = isPracticeMode()
-    ? "練習モードではSRSの進捗や殿堂入りカウントは保存されません。何度でも気軽に練習できます。"
-    : "制限時間内の正解は「3日後」、時間切れ後の正解は「1日後」、不正解は「約10分後」に再出現します。";
+  description.textContent = getCushionDescription();
   const setting = document.createElement("div");
   setting.className = "quiz-time-setting";
   const label = document.createElement("label");
@@ -879,16 +929,7 @@ function renderQuizCushion() {
   input.value = String(quizTimeLimitSec);
   const unit = document.createElement("span");
   unit.textContent = "秒";
-  const saveTimeLimit = async () => {
-    const rawValue = Number(input.value);
-    quizTimeLimitSec =
-      Number.isFinite(rawValue) && rawValue >= 3
-        ? Math.min(120, Math.round(rawValue))
-        : DEFAULT_QUIZ_TIME_LIMIT;
-    input.value = String(quizTimeLimitSec);
-    await saveQuizPreference({ [QUIZ_TIME_LIMIT_KEY]: quizTimeLimitSec });
-  };
-  input.addEventListener("change", saveTimeLimit);
+  input.addEventListener("change", saveQuizTimeLimitInputIfPresent);
   setting.append(label, input, unit);
 
   const startButton = document.createElement("button");
@@ -897,14 +938,39 @@ function renderQuizCushion() {
   startButton.style.padding = "12px 24px";
   startButton.style.fontSize = "15px";
   startButton.textContent = "クイズを始める";
-  startButton.addEventListener("click", async () => {
-    await saveTimeLimit();
-    await refreshAllKnownItemsForQuiz();
-    quizStarted = true;
-    rebuildSession();
-  });
+  startButton.addEventListener("click", startQuizSession);
 
   box.append(title, description, setting, document.createElement("br"), startButton);
+  cardStage.appendChild(box);
+}
+
+function renderFlashcardCushion() {
+  clearQuizTimer();
+  updateShortcutHint();
+  cardStage.innerHTML = "";
+
+  const scoped = getTagFilteredItems();
+  const dueCount = scoped.filter((item) => isCardDue(item)).length;
+  progressText.textContent = "準備中";
+  dueSummaryText.textContent = `要復習 ${dueCount}件 / 全 ${scoped.length}件`;
+
+  const box = document.createElement("div");
+  box.className = "quiz-cushion-box";
+  const title = document.createElement("h2");
+  title.textContent = "🃏フラッシュカード";
+  const description = document.createElement("p");
+  description.textContent = getCushionDescription();
+  box.append(title, description);
+
+  const startButton = document.createElement("button");
+  startButton.type = "button";
+  startButton.className = "btn-primary";
+  startButton.style.padding = "12px 24px";
+  startButton.style.fontSize = "15px";
+  startButton.textContent = "カードを始める";
+  startButton.addEventListener("click", startFlashcardSession);
+  box.appendChild(startButton);
+
   cardStage.appendChild(box);
 }
 
@@ -1036,6 +1102,7 @@ function advanceQuizNext() {
 function renderQuizQuestionCard() {
   const isLightTheme = document.body.classList.contains("light-theme");
   clearQuizTimer();
+  updateShortcutHint();
   cardStage.innerHTML = "";
   if (!quizStarted) {
     renderQuizCushion();
@@ -1277,6 +1344,10 @@ function rebuildSession() {
   }
 
   clearQuizTimer();
+  if (!flashcardStarted) {
+    renderFlashcardCushion();
+    return;
+  }
   sessionQueue = sessionItems;
   currentIndex = 0;
   completedCount = 0;
@@ -1328,6 +1399,10 @@ function buildOrderedCardTags(rawTags) {
 function renderCurrentCard() {
   updateShortcutHint();
   cardStage.innerHTML = "";
+  if (!flashcardStarted) {
+    renderFlashcardCushion();
+    return;
+  }
 
   const totalInSession = sessionQueue.length;
   if (totalInSession === 0) {
@@ -1693,14 +1768,43 @@ if (openListeningFromReviewBtn) {
 }
 
 document.addEventListener("keydown", (e) => {
-  if (e.target && ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
-  if (currentIndex >= sessionQueue.length) return;
+  const isInputTarget =
+    e.target && ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName);
+  const isQuizTimeLimitInput =
+    e.target && e.target.id === "quizTimeLimitInput";
+
+  if (reviewFormat === "quiz" && !quizStarted) {
+    if (e.code === "Space") {
+      e.preventDefault();
+      return;
+    }
+    if (e.key === "Enter" && (!isInputTarget || isQuizTimeLimitInput)) {
+      e.preventDefault();
+      startQuizSession();
+    }
+    return;
+  }
+
+  if (reviewFormat !== "quiz" && !flashcardStarted) {
+    if (e.code === "Space") {
+      e.preventDefault();
+      return;
+    }
+    if (isInputTarget) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      startFlashcardSession();
+    }
+    return;
+  }
+
+  if (isInputTarget) return;
+  if (isSessionFinished()) return;
 
   const currentItem = sessionQueue[currentIndex];
   if (!currentItem) return;
 
   if (reviewFormat === "quiz") {
-    if (!quizStarted) return;
     if (!quizAnsweredCurrent) {
       if (["1", "2", "3", "4"].includes(e.key)) {
         const selectedIndex = Number(e.key) - 1;

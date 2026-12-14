@@ -2729,7 +2729,7 @@ function initHallOfFameUI() {
 // --- テキスト一括登録（Markdown形式） ---
 function buildBulkImportPromptText() {
   return [
-    "以下の英語表現リストを、指定の形式で出力してください。",
+    "英語表現リストを、指定の形式で出力してください。",
     "前置き・解説は不要です。",
     "",
     "【出力ルール】",
