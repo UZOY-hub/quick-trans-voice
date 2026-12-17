@@ -162,6 +162,14 @@ function normalizeText(text) {
   return (text || "").replace(/\s+/g, " ").trim();
 }
 
+function convertSlashDelimiterToNewline(text) {
+  return String(text || "").replace(/ \/ /g, "\n");
+}
+
+function hasLineBreak(text) {
+  return /\r?\n/.test(String(text || ""));
+}
+
 function normalizeTagName(raw) {
   const name = String(raw || "")
     .trim()
@@ -202,18 +210,34 @@ function normalizeItemTagList(tags) {
   return result;
 }
 
-function countChildTagsForParent(tags, parentTag) {
-  const cleanParent = normalizeTagName(parentTag);
-  if (!cleanParent || !Array.isArray(tags)) return 0;
+function restrictToSingleParentAndChildTag(tags) {
+  const normalizedList = Array.isArray(tags)
+    ? Array.from(new Set(tags.map((tag) => normalizeTagName(tag)).filter(Boolean)))
+    : [];
 
-  const prefix = `${cleanParent}/`;
-  return Array.from(
-    new Set(
-      tags
-        .map((tag) => normalizeTagName(tag))
-        .filter((tag) => tag.startsWith(prefix) && !tag.slice(prefix.length).includes("/"))
-    )
-  ).length;
+  let selectedParent = "";
+  let selectedChild = "";
+
+  for (const tag of normalizedList) {
+    if (!tag.includes("/")) {
+      if (!selectedParent) {
+        selectedParent = tag;
+      }
+    } else if (!selectedChild) {
+      selectedChild = tag;
+    }
+  }
+
+  if (selectedChild && !selectedParent) {
+    selectedParent = selectedChild.split("/")[0];
+  } else if (selectedChild && selectedParent && !selectedChild.startsWith(`${selectedParent}/`)) {
+    selectedParent = selectedChild.split("/")[0];
+  }
+
+  const result = [];
+  if (selectedParent) result.push(selectedParent);
+  if (selectedChild) result.push(selectedChild);
+  return result;
 }
 
 function normalizeParentTagOrder(order) {
@@ -731,28 +755,43 @@ async function toggleItemTag(itemId, tagName, shouldAttach) {
   const normalizedTagName = normalizeTagName(tagName);
   if (!normalizedTagName) return false;
 
-  const isParentTag = !normalizedTagName.includes("/");
-  const targetParentTag = isParentTag ? "" : normalizedTagName.split("/")[0];
+  const isChildTag = normalizedTagName.includes("/");
+  const targetParentTag = isChildTag ? normalizedTagName.split("/")[0] : normalizedTagName;
   const currentItems = await getFavorites();
   const nextItems = currentItems.map((item) => {
     if (item.id !== itemId) return item;
     const prevTags = Array.isArray(item.tags) ? item.tags : [];
-    const nextTags = shouldAttach
-      ? normalizeItemTagList([
-          ...prevTags.filter((tag) => {
-            const normalized = normalizeTagName(tag);
-            if (!targetParentTag) return true;
-            return !normalized.startsWith(`${targetParentTag}/`);
-          }),
-          normalizedTagName
-        ])
-      : normalizeItemTagList(
-          prevTags.filter((tag) => {
-            const normalized = normalizeTagName(tag);
-            return normalized !== normalizedTagName &&
-              (!isParentTag || !normalized.startsWith(`${normalizedTagName}/`));
-          })
-        );
+    if (!shouldAttach) {
+      const nextTags = prevTags.filter((tag) => {
+        const normalized = normalizeTagName(tag);
+        return normalized !== normalizedTagName &&
+          (isChildTag || !normalized.startsWith(`${normalizedTagName}/`));
+      });
+      return {
+        ...item,
+        tags: nextTags,
+        updatedAt: new Date().toISOString()
+      };
+    }
+
+    const hasAnyParent = prevTags.some((tag) => !normalizeTagName(tag).includes("/"));
+    const hasAnyChild = prevTags.some((tag) => normalizeTagName(tag).includes("/"));
+
+    if (!isChildTag && hasAnyParent) {
+      return item;
+    }
+    if (isChildTag && hasAnyChild) {
+      return item;
+    }
+
+    const nextTags = [...prevTags];
+    if (isChildTag && !hasAnyParent && targetParentTag && !nextTags.includes(targetParentTag)) {
+      nextTags.push(targetParentTag);
+    }
+    if (!nextTags.includes(normalizedTagName)) {
+      nextTags.push(normalizedTagName);
+    }
+
     return {
       ...item,
       tags: nextTags,
@@ -814,14 +853,21 @@ function normalizeJaForCompare(text) {
 function appendUniqueTranslation(existingText, incomingText, isEnglish) {
   const separator = "\n";
   const splitRegex = isEnglish ? /\r?\n|,\s*/ : /\r?\n|、/;
-  const parts = String(existingText || "")
+  const normalizedExisting = convertSlashDelimiterToNewline(existingText);
+  const normalizedIncoming = convertSlashDelimiterToNewline(incomingText);
+  const parts = String(normalizedExisting || "")
     .split(splitRegex)
     .map((part) => part.trim())
     .filter(Boolean);
-  const incoming = String(incomingText || "").trim();
+  const incomingParts = String(normalizedIncoming || "")
+    .split(splitRegex)
+    .map((part) => part.trim())
+    .filter(Boolean);
   const normalize = isEnglish ? normalizeEnForCompare : normalizeJaForCompare;
-  if (incoming && !parts.some((part) => normalize(part) === normalize(incoming))) {
-    parts.push(incoming);
+  for (const partText of incomingParts) {
+    if (partText && !parts.some((part) => normalize(part) === normalize(partText))) {
+      parts.push(partText);
+    }
   }
   return parts.join(separator);
 }
@@ -996,6 +1042,90 @@ async function deleteFavoriteItem(id) {
   const currentList = await getFavorites();
   const nextList = currentList.filter((item) => item.id !== id);
   return saveFavoritesList(nextList);
+}
+
+function buildSplitPairs(enText, jaText) {
+  const enLines = convertSlashDelimiterToNewline(enText)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const jaLines = convertSlashDelimiterToNewline(jaText)
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (enLines.length <= 1 && jaLines.length <= 1) {
+    return [];
+  }
+
+  const pairCount = Math.max(enLines.length, jaLines.length);
+  const fallbackEn = enLines.length > 0 ? enLines[enLines.length - 1] : "";
+  const fallbackJa = jaLines.length > 0 ? jaLines[jaLines.length - 1] : "";
+  const pairs = [];
+
+  for (let i = 0; i < pairCount; i += 1) {
+    const nextEn = enLines.length === 1 ? enLines[0] : (enLines[i] || fallbackEn);
+    const nextJa = jaLines.length === 1 ? jaLines[0] : (jaLines[i] || fallbackJa);
+    if (nextEn && nextJa) {
+      pairs.push({ enText: nextEn, jaText: nextJa });
+    }
+  }
+
+  return pairs;
+}
+
+async function splitFavoriteItemByNewlines(itemId) {
+  if (!itemId) return { ok: false, count: 0 };
+
+  const currentList = await getFavorites();
+  const targetIndex = currentList.findIndex((item) => item.id === itemId);
+  if (targetIndex < 0) return { ok: false, count: 0 };
+
+  const targetItem = currentList[targetIndex];
+  const { enText, jaText } = getItemEnJa(targetItem);
+  const pairs = buildSplitPairs(enText, jaText);
+  if (pairs.length < 2) {
+    return { ok: false, count: 0 };
+  }
+
+  const isJa = resolveIsJapanese(targetItem);
+  const baseTimeMs = Date.now();
+  const inheritedTags = Array.isArray(targetItem.tags) ? [...targetItem.tags] : [];
+  const inheritedMemo = targetItem.memo ? String(targetItem.memo) : "";
+  const inheritedPageUrl = targetItem.pageUrl || "";
+  const inheritedPageTitle = targetItem.pageTitle || "";
+  const inheritedCreatedAt = targetItem.createdAt || new Date(baseTimeMs).toISOString();
+
+  const splitItems = pairs.map((pair, idx) => {
+    const iso = new Date(baseTimeMs - idx * 1000).toISOString();
+    const nextItem = {
+      id: createFavoriteId(),
+      originalText: isJa ? pair.jaText : pair.enText,
+      translatedText: isJa ? pair.enText : pair.jaText,
+      sourceIsJa: isJa,
+      pageUrl: inheritedPageUrl,
+      pageTitle: inheritedPageTitle,
+      tags: [...inheritedTags],
+      createdAt: inheritedCreatedAt,
+      updatedAt: iso
+    };
+    if (inheritedMemo) {
+      nextItem.memo = inheritedMemo;
+    }
+    return nextItem;
+  });
+
+  const nextList = [
+    ...currentList.slice(0, targetIndex),
+    ...splitItems,
+    ...currentList.slice(targetIndex + 1)
+  ];
+
+  const saved = await saveFavoritesList(nextList);
+  return {
+    ok: saved,
+    count: saved ? splitItems.length : 0
+  };
 }
 
 async function saveItemMemo(itemId, rawMemo) {
@@ -1848,13 +1978,27 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     });
 
     if (subTagFilterList && parentTags.includes(selectedTagFilter) && childTags.length > 0) {
+      const hasUnassignedSubTagItem = allItems.some((item) => {
+        const itemTags = Array.isArray(item.tags) ? item.tags : [];
+        const belongsToParent = itemTags.some(
+          (tag) => tag === selectedTagFilter || tag.startsWith(`${selectedTagFilter}/`)
+        );
+        return belongsToParent && !itemTags.some((tag) => tag.startsWith(`${selectedTagFilter}/`));
+      });
+
+      if (!hasUnassignedSubTagItem && selectedSubTagFilter === "__UNASSIGNED__") {
+        selectedSubTagFilter = "__ALL__";
+      }
+
       subTagFilterList.style.display = "flex";
       subTagFilterList.appendChild(
         createFilterChip("すべて", "__ALL__", { isSubTag: true })
       );
-      subTagFilterList.appendChild(
-        createFilterChip("未設定", "__UNASSIGNED__", { isSubTag: true })
-      );
+      if (hasUnassignedSubTagItem) {
+        subTagFilterList.appendChild(
+          createFilterChip("未設定", "__UNASSIGNED__", { isSubTag: true })
+        );
+      }
       childTags.forEach((tag) => {
         const childName = tag.slice(selectedTagFilter.length + 1);
         subTagFilterList.appendChild(
@@ -2116,49 +2260,13 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
       const itemTags = Array.isArray(item.tags) ? item.tags : [];
       const normalizedItemTags = new Set(itemTags.map((tag) => normalizeTagName(tag)));
-      const parentsWithChildSelect = new Set();
-
-      const appendSubTagSelect = (parentTag) => {
-        if (parentsWithChildSelect.has(parentTag)) return;
-        if (countChildTagsForParent(itemTags, parentTag) >= 1) return;
-        const unassignedChildTags = getChildTagNames(parentTag, availableTags)
-          .filter((tag) => !normalizedItemTags.has(tag));
-        if (unassignedChildTags.length === 0) return;
-
-        parentsWithChildSelect.add(parentTag);
-        const select = document.createElement("select");
-        select.className = "tag-assign-select sub-tag-assign-select";
-        select.setAttribute("aria-label", `#${parentTag} の子タグを追加`);
-
-        const placeholderOpt = document.createElement("option");
-        placeholderOpt.value = "";
-        placeholderOpt.textContent = "＋ 子タグ";
-        select.appendChild(placeholderOpt);
-
-        unassignedChildTags.forEach((tag) => {
-          const option = document.createElement("option");
-          option.value = tag;
-          option.textContent = `#${tag.slice(parentTag.length + 1)}`;
-          select.appendChild(option);
-        });
-
-        select.addEventListener("change", async () => {
-          const chosenSubTag = select.value;
-          if (!chosenSubTag) return;
-          await toggleItemTag(item.id, chosenSubTag, true);
-          await refreshAndRender();
-        });
-
-        tagsRow.appendChild(select);
-      };
+      const hasParentTag = itemTags.some((tag) => !normalizeTagName(tag).includes("/"));
+      const hasChildTag = itemTags.some((tag) => normalizeTagName(tag).includes("/"));
 
       itemTags.forEach((tag) => {
         const normalizedTag = normalizeTagName(tag);
         const separatorIndex = normalizedTag.indexOf("/");
         const isSubTag = separatorIndex >= 0;
-        const parentTag = isSubTag
-          ? normalizedTag.slice(0, separatorIndex)
-          : normalizedTag;
         const tagBadge = document.createElement("span");
         tagBadge.className = isSubTag ? "item-tag sub-item-tag" : "item-tag";
         tagBadge.textContent = isSubTag
@@ -2176,39 +2284,71 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
         tagBadge.appendChild(removeBtn);
         tagsRow.appendChild(tagBadge);
-
-        if (!isSubTag || !normalizedItemTags.has(parentTag)) {
-          appendSubTagSelect(parentTag);
-        }
       });
 
-      const assignedParentTags = new Set(getParentTagNames(itemTags));
-      const unassignedParentTags = getParentTagNames(availableTags)
-        .filter((tag) => !assignedParentTags.has(tag));
-      if (unassignedParentTags.length > 0) {
-        const select = document.createElement("select");
-        select.className = "tag-assign-select";
+      if (!hasParentTag) {
+        const availableParentTags = getParentTagNames(availableTags);
+        if (availableParentTags.length > 0) {
+          const select = document.createElement("select");
+          select.className = "tag-assign-select";
 
-        const placeholderOpt = document.createElement("option");
-        placeholderOpt.value = "";
-        placeholderOpt.textContent = "＋ 親タグ";
-        select.appendChild(placeholderOpt);
+          const placeholderOpt = document.createElement("option");
+          placeholderOpt.value = "";
+          placeholderOpt.textContent = "＋ 親タグ";
+          select.appendChild(placeholderOpt);
 
-        unassignedParentTags.forEach((tag) => {
-          const opt = document.createElement("option");
-          opt.value = tag;
-          opt.textContent = `#${tag}`;
-          select.appendChild(opt);
-        });
+          availableParentTags.forEach((tag) => {
+            const opt = document.createElement("option");
+            opt.value = tag;
+            opt.textContent = `#${tag}`;
+            select.appendChild(opt);
+          });
 
-        select.addEventListener("change", async () => {
-          const chosen = select.value;
-          if (!chosen) return;
-          await toggleItemTag(item.id, chosen, true);
-          await refreshAndRender();
-        });
+          select.addEventListener("change", async () => {
+            const chosen = select.value;
+            if (!chosen) return;
+            await toggleItemTag(item.id, chosen, true);
+            await refreshAndRender();
+          });
 
-        tagsRow.appendChild(select);
+          tagsRow.appendChild(select);
+        }
+      } else if (!hasChildTag) {
+        const currentParentTag = itemTags
+          .map((tag) => normalizeTagName(tag))
+          .find((tag) => !tag.includes("/"));
+        const childCandidates = currentParentTag
+          ? getChildTagNames(currentParentTag, availableTags).filter(
+              (tag) => !normalizedItemTags.has(tag)
+            )
+          : [];
+
+        if (currentParentTag && childCandidates.length > 0) {
+          const select = document.createElement("select");
+          select.className = "tag-assign-select sub-tag-assign-select";
+          select.setAttribute("aria-label", `#${currentParentTag} の子タグを追加`);
+
+          const placeholderOpt = document.createElement("option");
+          placeholderOpt.value = "";
+          placeholderOpt.textContent = "＋ 子タグ";
+          select.appendChild(placeholderOpt);
+
+          childCandidates.forEach((tag) => {
+            const option = document.createElement("option");
+            option.value = tag;
+            option.textContent = `#${tag.slice(currentParentTag.length + 1)}`;
+            select.appendChild(option);
+          });
+
+          select.addEventListener("change", async () => {
+            const chosenSubTag = select.value;
+            if (!chosenSubTag) return;
+            await toggleItemTag(item.id, chosenSubTag, true);
+            await refreshAndRender();
+          });
+
+          tagsRow.appendChild(select);
+        }
       }
 
       const footer = document.createElement("div");
@@ -2234,6 +2374,12 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       delBtn.type = "button";
       delBtn.textContent = "削除";
       delBtn.addEventListener("click", async () => {
+        const labelText = enText || jaText || "この項目";
+        const confirmed = window.confirm(
+          `「${labelText}」を削除しますか？この操作は元に戻せません。`
+        );
+        if (!confirmed) return;
+
         const ok = await deleteFavoriteItem(item.id);
         if (ok) {
           await refreshAndRender();
@@ -2243,7 +2389,33 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         }
       });
 
-      footer.appendChild(delBtn);
+      const footerActions = document.createElement("div");
+      footerActions.style.display = "inline-flex";
+      footerActions.style.alignItems = "center";
+      footerActions.style.gap = "10px";
+
+      if (hasLineBreak(enText) || hasLineBreak(jaText)) {
+        const splitBtn = document.createElement("button");
+        splitBtn.className = "btn-split";
+        splitBtn.type = "button";
+        splitBtn.textContent = "分割";
+        splitBtn.addEventListener("click", async () => {
+          const res = await splitFavoriteItemByNewlines(item.id);
+          if (res && res.ok) {
+            openMemoCardIds.delete(item.id);
+            editingJaCardIds.delete(item.id);
+            selectedItemIds.delete(item.id);
+            await refreshAndRender();
+            showToast(`${res.count}件に分割しました。`);
+          } else {
+            showToast("分割できませんでした。");
+          }
+        });
+        footerActions.appendChild(splitBtn);
+      }
+
+      footerActions.appendChild(delBtn);
+      footer.appendChild(footerActions);
 
       card.appendChild(cardTopRow);
       card.appendChild(wordRow);
@@ -2829,10 +3001,6 @@ function syncDailyBadgeStyle(dailyBadge, todayCount) {
     dailyBadge.style.background = isLightTheme ? "#e5833d" : "#2563eb";
     dailyBadge.style.borderColor = "#60a5fa";
     dailyBadge.style.color = "#ffffff";
-  } else if (todayCount > DAILY_ADD_LIMIT) {
-    dailyBadge.style.background = "var(--fav-card-bg)";
-    dailyBadge.style.borderColor = "#f59e0b";
-    dailyBadge.style.color = "#fcd34d";
   } else {
     dailyBadge.style.background = "var(--fav-card-bg)";
     dailyBadge.style.borderColor = "var(--fav-border)";
@@ -3180,7 +3348,7 @@ function parseBulkFavoriteMarkdown(rawText) {
 
   const ensureCurrent = () => {
     if (!current) {
-      current = { enText: "", jaText: "", tags: [], memo: "" };
+      current = { enText: "", jaText: "", tags: [], memo: "", hasTagField: false };
     }
   };
 
@@ -3233,17 +3401,18 @@ function parseBulkFavoriteMarkdown(rawText) {
           flushCurrent();
         }
         ensureCurrent();
-        current.enText = value;
+        current.enText = convertSlashDelimiterToNewline(value);
         lastField = "en";
       } else if (label === "日本文") {
         if (current && current.jaText) {
           flushCurrent();
         }
         ensureCurrent();
-        current.jaText = value;
+        current.jaText = convertSlashDelimiterToNewline(value);
         lastField = "ja";
       } else if (label === "タグ") {
         ensureCurrent();
+        current.hasTagField = true;
         current.tags = value
           .split(",")
           .map((t) => normalizeTagName(t))
@@ -3336,13 +3505,10 @@ async function syncBulkImportCommonSubTagOptions(tags, parentTag = null, preferr
 }
 
 async function registerBulkFavoriteEntries(entries) {
-  const normalizedEntries = entries.map((entry) => ({
-    ...entry,
-    tags: normalizeItemTagList(entry.tags)
-  }));
   const existingTags = new Set(await getCustomTags());
-  for (const entry of normalizedEntries) {
-    for (const tag of entry.tags) {
+  for (const entry of entries) {
+    const candidateTags = restrictToSingleParentAndChildTag(entry.tags);
+    for (const tag of candidateTags) {
       if (!existingTags.has(tag)) {
         const created = await createCustomTag(tag);
         if (created && created.ok) {
@@ -3356,16 +3522,42 @@ async function registerBulkFavoriteEntries(entries) {
   let updatedCount = 0;
 
   // addFavoriteItem は先頭に追加するため、逆順で保存して貼り付け順（1→2→3）を維持する
-  for (const entry of [...normalizedEntries].reverse()) {
+  for (const entry of [...entries].reverse()) {
+    const hasExplicitTagLine = Boolean(entry.hasTagField);
+    const singleTags = restrictToSingleParentAndChildTag(entry.tags);
+    let nextTagsForSave = singleTags;
+
+    if (!hasExplicitTagLine) {
+      const currentList = await getFavorites();
+      const matched = currentList.find((item) => {
+        const pair = getItemEnJa(item);
+        return (
+          normalizeEnForCompare(pair.enText) === normalizeEnForCompare(entry.enText) &&
+          normalizeJaForCompare(pair.jaText) === normalizeJaForCompare(entry.jaText)
+        );
+      });
+      nextTagsForSave = matched && Array.isArray(matched.tags) ? matched.tags : [];
+    }
+
     const res = await addFavoriteItem({
       originalText: entry.enText,
       translatedText: entry.jaText,
       sourceIsJa: false,
       pageUrl: "",
       pageTitle: "テキスト登録",
-      tags: entry.tags
+      tags: nextTagsForSave
     });
     if (!res || !res.ok || !res.item) continue;
+
+    if (hasExplicitTagLine) {
+      const currentListAfterAdd = await getFavorites();
+      const overwrittenList = currentListAfterAdd.map((item) =>
+        item.id === res.item.id
+          ? { ...item, tags: singleTags, updatedAt: new Date().toISOString() }
+          : item
+      );
+      await saveFavoritesList(overwrittenList);
+    }
 
     if (entry.memo) {
       await saveItemMemo(res.item.id, entry.memo);
@@ -3452,15 +3644,34 @@ function initBulkImportUI() {
 
     submitBtn.disabled = true;
     try {
-      const commonTag = commonSubTagSelect && commonSubTagSelect.value
-        ? commonSubTagSelect.value
-        : commonTagSelect
-          ? commonTagSelect.value
-          : "";
-      const entriesWithCommonTag = entries.map((entry) => ({
-        ...entry,
-        tags: Array.from(new Set([...entry.tags, ...(commonTag ? [commonTag] : [])]))
-      }));
+      const chosenParentTag = commonTagSelect && commonTagSelect.value
+        ? normalizeTagName(commonTagSelect.value)
+        : "";
+      const chosenChildTag = commonSubTagSelect && commonSubTagSelect.value
+        ? normalizeTagName(commonSubTagSelect.value)
+        : "";
+
+      const entriesWithCommonTag = entries.map((entry) => {
+        const parsedSingle = restrictToSingleParentAndChildTag(entry.tags);
+        const parsedParent = parsedSingle.find((tag) => !tag.includes("/")) || "";
+        const parsedChild = parsedSingle.find((tag) => tag.includes("/")) || "";
+
+        const finalParent = chosenParentTag || parsedParent;
+        const finalChild = chosenChildTag
+          ? (chosenChildTag.startsWith(`${finalParent}/`) ? chosenChildTag : "")
+          : (parsedChild && parsedChild.startsWith(`${finalParent}/`) ? parsedChild : "");
+
+        const combined = [];
+        if (finalParent) combined.push(finalParent);
+        if (finalChild) combined.push(finalChild);
+
+        const hasAnyTag = entry.hasTagField || combined.length > 0;
+        return {
+          ...entry,
+          hasTagField: hasAnyTag,
+          tags: combined
+        };
+      });
       const { totalCount, addedCount, updatedCount } = await registerBulkFavoriteEntries(entriesWithCommonTag);
       if (typeof window.__qtvRefreshFavoritesList === "function") {
         await window.__qtvRefreshFavoritesList();
