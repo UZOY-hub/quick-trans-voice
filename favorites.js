@@ -872,6 +872,60 @@ function appendUniqueTranslation(existingText, incomingText, isEnglish) {
   return parts.join(separator);
 }
 
+function findMergeCandidates(baseItem, itemsList) {
+  if (!baseItem || !Array.isArray(itemsList)) return [];
+  const basePair = getItemEnJa(baseItem);
+  const baseEn = normalizeEnForCompare(basePair.enText);
+  const baseJa = normalizeJaForCompare(basePair.jaText);
+
+  return itemsList.filter((candidate) => {
+    if (!candidate || candidate.id === baseItem.id) return false;
+    const candPair = getItemEnJa(candidate);
+    const candEn = normalizeEnForCompare(candPair.enText);
+    const candJa = normalizeJaForCompare(candPair.jaText);
+    const sameEn = Boolean(baseEn && candEn && baseEn === candEn);
+    const sameJa = Boolean(baseJa && candJa && baseJa === candJa);
+    return sameEn || sameJa;
+  });
+}
+
+function buildMergedDraftFromItems(baseItem, candidates) {
+  const ordered = [baseItem, ...candidates];
+  let mergedEn = "";
+  let mergedJa = "";
+  const tagPool = [];
+  const memoParts = [];
+  const seenMemo = new Set();
+
+  ordered.forEach((item, idx) => {
+    const { enText, jaText } = getItemEnJa(item);
+    if (idx === 0) {
+      mergedEn = enText;
+      mergedJa = jaText;
+    } else {
+      mergedEn = appendUniqueTranslation(mergedEn, enText, true);
+      mergedJa = appendUniqueTranslation(mergedJa, jaText, false);
+    }
+
+    if (Array.isArray(item.tags)) {
+      tagPool.push(...item.tags);
+    }
+
+    const memo = String(item.memo || "").trim();
+    if (memo && !seenMemo.has(memo)) {
+      seenMemo.add(memo);
+      memoParts.push(memo);
+    }
+  });
+
+  return {
+    enText: mergedEn,
+    jaText: mergedJa,
+    tags: normalizeItemTagList(tagPool),
+    memo: memoParts.join("\n")
+  };
+}
+
 /**
  * お気に入りを追加し、英文・日本文が重複する場合は既存項目に統合する。
  * @returns {Promise<{ok: boolean, status: "added"|"updated"|"error", item?: object, appliedTags?: string[], todayAddedCount?: number, isOverDailyLimit?: boolean}>}
@@ -1377,6 +1431,16 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   const tagRenameErrorText = document.getElementById("tagRenameErrorText");
   const tagRenameCancelBtn = document.getElementById("tagRenameCancelBtn");
   const tagRenameConfirmBtn = document.getElementById("tagRenameConfirmBtn");
+  const mergeModal = document.getElementById("mergeModal");
+  const mergeCandidatesList = document.getElementById("mergeCandidatesList");
+  const mergeEnInput = document.getElementById("mergeEnInput");
+  const mergeJaInput = document.getElementById("mergeJaInput");
+  const mergeTagsList = document.getElementById("mergeTagsList");
+  const mergeTagSelect = document.getElementById("mergeTagSelect");
+  const mergeMemoInput = document.getElementById("mergeMemoInput");
+  const mergeModalError = document.getElementById("mergeModalError");
+  const mergeCancelBtn = document.getElementById("mergeCancelBtn");
+  const mergeConfirmBtn = document.getElementById("mergeConfirmBtn");
   const selectAllCheckbox = document.getElementById("selectAllCheckbox");
   const selectedCountLabel = document.getElementById("selectedCountLabel");
   const deleteSelectedBtn = document.getElementById("deleteSelectedBtn");
@@ -1389,6 +1453,11 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   let isTagEditMode = false;
   let renamingTagName = null;
   let tagRenameTrigger = null;
+  let mergingBaseItem = null;
+  let mergingCandidates = [];
+  let draftMergeTags = [];
+  let mergeModalTrigger = null;
+  let mergingInProgress = false;
   const openMemoCardIds = new Set();
   const editingJaCardIds = new Set();
   const selectedItemIds = new Set();
@@ -1422,6 +1491,194 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       toggleTagEditModeBtn.focus();
     }
     tagRenameTrigger = null;
+  }
+
+  function renderMergeDraftTags() {
+    if (!mergeTagsList) return;
+    mergeTagsList.innerHTML = "";
+    draftMergeTags = normalizeItemTagList(draftMergeTags);
+
+    if (draftMergeTags.length === 0) {
+      const emptyTagSpan = document.createElement("span");
+      emptyTagSpan.style.cssText = "font-size:12px; color:var(--fav-muted);";
+      emptyTagSpan.textContent = "タグなし";
+      mergeTagsList.appendChild(emptyTagSpan);
+    } else {
+      draftMergeTags.forEach((tag) => {
+        const badge = document.createElement("span");
+        badge.className = "item-tag";
+        badge.textContent = `#${tag}`;
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.textContent = "✕";
+        removeBtn.title = "このタグを外す";
+        removeBtn.addEventListener("click", () => {
+          draftMergeTags = draftMergeTags.filter((t) => t !== tag);
+          renderMergeDraftTags();
+        });
+        badge.appendChild(removeBtn);
+        mergeTagsList.appendChild(badge);
+      });
+    }
+
+    if (mergeTagSelect) {
+      mergeTagSelect.innerHTML = '<option value="">＋ 既存タグから追加</option>';
+      const options = getHierarchicalTagOptions(getAllAvailableTags(), true);
+      options.forEach(({ value, label }) => {
+        if (draftMergeTags.includes(value)) return;
+        const opt = document.createElement("option");
+        opt.value = value;
+        opt.textContent = label;
+        mergeTagSelect.appendChild(opt);
+      });
+    }
+  }
+
+  function closeMergeModal() {
+    if (mergingInProgress) return;
+    mergingBaseItem = null;
+    mergingCandidates = [];
+    draftMergeTags = [];
+    if (mergeModalError) mergeModalError.textContent = "";
+    if (mergeModal) mergeModal.classList.remove("is-open");
+    if (mergeModalTrigger && mergeModalTrigger.isConnected && typeof mergeModalTrigger.focus === "function") {
+      mergeModalTrigger.focus();
+    }
+    mergeModalTrigger = null;
+  }
+
+  function openMergeModal(baseItem, candidates, trigger = null) {
+    if (!mergeModal || !baseItem || !Array.isArray(candidates) || candidates.length === 0) return;
+    mergingBaseItem = baseItem;
+    mergingCandidates = candidates;
+    mergeModalTrigger = trigger;
+
+    const draft = buildMergedDraftFromItems(baseItem, candidates);
+    draftMergeTags = [...draft.tags];
+
+    if (mergeCandidatesList) {
+      mergeCandidatesList.innerHTML = "";
+      [baseItem, ...candidates].forEach((entry, index) => {
+        const pair = getItemEnJa(entry);
+        const row = document.createElement("div");
+        row.className = "merge-candidate-item";
+        row.textContent = `${index + 1}. ${pair.enText} / ${pair.jaText}`;
+        mergeCandidatesList.appendChild(row);
+      });
+    }
+
+    if (mergeEnInput) mergeEnInput.value = draft.enText;
+    if (mergeJaInput) mergeJaInput.value = draft.jaText;
+    if (mergeMemoInput) mergeMemoInput.value = draft.memo;
+    if (mergeModalError) mergeModalError.textContent = "";
+
+    renderMergeDraftTags();
+    mergeModal.classList.add("is-open");
+    requestAnimationFrame(() => {
+      mergeEnInput?.focus();
+    });
+  }
+
+  async function commitMergeModal() {
+    if (!mergingBaseItem || mergingCandidates.length === 0 || mergeConfirmBtn?.disabled) return;
+    const nextEn = String(mergeEnInput ? mergeEnInput.value : "").trim();
+    const nextJa = String(mergeJaInput ? mergeJaInput.value : "").trim();
+    if (!nextEn || !nextJa) {
+      if (mergeModalError) {
+        mergeModalError.textContent = "統合後の英文と日本文の両方を入力してください。";
+      }
+      return;
+    }
+
+    const baseItem = mergingBaseItem;
+    const candidateIds = new Set(mergingCandidates.map((candidate) => candidate.id));
+    const nextTags = normalizeItemTagList(draftMergeTags);
+    const trimmedMemo = String(mergeMemoInput ? mergeMemoInput.value : "").trim();
+    mergingInProgress = true;
+    if (mergeConfirmBtn) mergeConfirmBtn.disabled = true;
+    try {
+      const currentList = await getFavorites();
+      const baseIndex = currentList.findIndex((item) => item.id === baseItem.id);
+      if (baseIndex < 0) {
+        if (mergeModalError) mergeModalError.textContent = "元のカードが見つかりませんでした。";
+        return;
+      }
+
+      const currentBaseItem = currentList[baseIndex];
+      const currentCandidates = findMergeCandidates(currentBaseItem, currentList)
+        .filter((candidate) => candidateIds.has(candidate.id));
+      if (currentCandidates.length !== candidateIds.size) {
+        if (mergeModalError) mergeModalError.textContent = "合算対象が変更されました。画面を更新してやり直してください。";
+        return;
+      }
+
+      const targetIds = new Set([baseItem.id, ...currentCandidates.map((candidate) => candidate.id)]);
+      const nowIso = new Date().toISOString();
+      const isJa = resolveIsJapanese(currentBaseItem);
+
+      const mergedItem = {
+        ...currentBaseItem,
+        originalText: isJa ? nextJa : nextEn,
+        translatedText: isJa ? nextEn : nextJa,
+        tags: nextTags,
+        updatedAt: nowIso
+      };
+      if (trimmedMemo) {
+        mergedItem.memo = trimmedMemo;
+      } else {
+        delete mergedItem.memo;
+      }
+
+      const nextList = [];
+      for (let i = 0; i < currentList.length; i += 1) {
+        const current = currentList[i];
+        if (current.id === currentBaseItem.id) {
+          nextList.push(mergedItem);
+        } else if (!targetIds.has(current.id)) {
+          nextList.push(current);
+        }
+      }
+
+      const saved = await saveFavoritesList(nextList);
+      if (!saved) {
+        if (mergeModalError) mergeModalError.textContent = "合算結果の保存に失敗しました。";
+        return;
+      }
+
+      targetIds.forEach((id) => {
+        selectedItemIds.delete(id);
+        openMemoCardIds.delete(id);
+        editingJaCardIds.delete(id);
+      });
+
+      mergingInProgress = false;
+      closeMergeModal();
+      await refreshAndRender();
+      await updateListDailyCountBadge();
+      showToast(`${targetIds.size}件のカードを1つに合算しました。`);
+    } finally {
+      mergingInProgress = false;
+      if (mergeConfirmBtn) mergeConfirmBtn.disabled = false;
+    }
+  }
+
+  if (mergeTagSelect) {
+    mergeTagSelect.addEventListener("change", () => {
+      const chosen = normalizeTagName(mergeTagSelect.value);
+      if (!chosen) return;
+      if (!draftMergeTags.includes(chosen)) {
+        draftMergeTags.push(chosen);
+        renderMergeDraftTags();
+      }
+      mergeTagSelect.value = "";
+    });
+  }
+  if (mergeCancelBtn) mergeCancelBtn.addEventListener("click", closeMergeModal);
+  if (mergeConfirmBtn) mergeConfirmBtn.addEventListener("click", commitMergeModal);
+  if (mergeModal) {
+    mergeModal.addEventListener("click", (event) => {
+      if (event.target === mergeModal) closeMergeModal();
+    });
   }
 
   function openTagRenameModal(targetTagName, trigger = null) {
@@ -1541,6 +1798,10 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     if (event.key === "Escape" && tagRenameModal?.classList.contains("is-open")) {
       event.preventDefault();
       closeTagRenameModal();
+    }
+    if (event.key === "Escape" && mergeModal?.classList.contains("is-open")) {
+      event.preventDefault();
+      closeMergeModal();
     }
   });
 
@@ -2393,6 +2654,18 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       footerActions.style.display = "inline-flex";
       footerActions.style.alignItems = "center";
       footerActions.style.gap = "10px";
+
+      const mergeCandidates = findMergeCandidates(item, allItems);
+      if (mergeCandidates.length > 0) {
+        const mergeBtn = document.createElement("button");
+        mergeBtn.className = "btn-merge";
+        mergeBtn.type = "button";
+        mergeBtn.textContent = "合算";
+        mergeBtn.addEventListener("click", () => {
+          openMergeModal(item, mergeCandidates, mergeBtn);
+        });
+        footerActions.appendChild(mergeBtn);
+      }
 
       if (hasLineBreak(enText) || hasLineBreak(jaText)) {
         const splitBtn = document.createElement("button");

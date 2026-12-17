@@ -103,6 +103,12 @@
       padding: 5px 10px;
       font-size: 13px;
     }
+    .btn-merge {
+      background: var(--fav-border);
+      color: #fff;
+      padding: 5px 10px;
+      font-size: 13px;
+    }
     .bulk-action-bar {
       display: flex;
       align-items: center;
@@ -268,6 +274,10 @@
       font-size: 13px;
       color: #a3a3a3;
       margin: 10px 10px 10px 0;
+    }
+    body.light-theme #toast {
+      color: #453936;
+      font-weight: 600;
     }
     .card {
       background: var(--fav-card-bg);
@@ -967,6 +977,56 @@
     body.light-theme #tagRenameConfirmBtn {
       background: #e5833d;
     }
+    .merge-modal-dialog {
+      max-width: 540px;
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+    .merge-candidates-box {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--fav-card-alt);
+      border: 1px solid var(--fav-border);
+      margin-bottom: 12px;
+      font-size: 12.5px;
+    }
+    .merge-candidate-item {
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--fav-card-bg);
+      border: 1px solid var(--fav-border);
+      margin-top: 6px;
+    }
+    .merge-candidate-item:first-child {
+      margin-top: 0;
+    }
+    .merge-modal-textarea {
+      width: 100%;
+      min-height: 68px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--fav-border);
+      background: var(--fav-card-alt);
+      color: var(--fav-text);
+      font-size: 13.5px;
+      line-height: 1.45;
+      resize: vertical;
+      margin-bottom: 10px;
+    }
+    .merge-tags-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    #mergeConfirmBtn {
+      background: #2563eb;
+      color: #fff;
+    }
+    body.light-theme #mergeConfirmBtn {
+      background: #e5833d;
+    }
   </style>
 </head>
 <body>
@@ -1151,6 +1211,48 @@
       <div class="tag-modal-actions">
         <button id="tagRenameCancelBtn" class="btn-sub" type="button">キャンセル</button>
         <button id="tagRenameConfirmBtn" class="btn-md" type="button">変更を確定</button>
+      </div>
+    </div>
+  </div>
+
+  <div
+    id="mergeModal"
+    class="tag-modal-backdrop"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="mergeModalTitle"
+  >
+    <div class="tag-modal-dialog merge-modal-dialog">
+      <h2 id="mergeModalTitle" class="tag-modal-title">カードの合算プレビュー・編集</h2>
+      <div class="tag-modal-label">合算対象のカード</div>
+      <div id="mergeCandidatesList" class="merge-candidates-box"></div>
+
+      <label for="mergeEnInput" class="tag-modal-label">統合後の英文</label>
+      <textarea id="mergeEnInput" class="merge-modal-textarea"></textarea>
+
+      <label for="mergeJaInput" class="tag-modal-label">統合後の日本文</label>
+      <textarea id="mergeJaInput" class="merge-modal-textarea"></textarea>
+
+      <div class="tag-modal-label">タグ（クリックで削除 / 追加可能）</div>
+      <div id="mergeTagsList" class="merge-tags-wrap"></div>
+      <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
+        <select id="mergeTagSelect" class="tag-assign-select">
+          <option value="">＋ 既存タグから追加</option>
+        </select>
+      </div>
+
+      <label for="mergeMemoInput" class="tag-modal-label">メモ（空にすると削除）</label>
+      <textarea
+        id="mergeMemoInput"
+        class="merge-modal-textarea"
+        style="min-height:54px;"
+        placeholder="メモを入力..."
+      ></textarea>
+
+      <div id="mergeModalError" class="tag-modal-error" role="alert"></div>
+      <div class="tag-modal-actions">
+        <button id="mergeCancelBtn" class="btn-sub" type="button">キャンセル</button>
+        <button id="mergeConfirmBtn" class="btn-md" type="button">合算を確定</button>
       </div>
     </div>
   </div>
