@@ -4,26 +4,35 @@ const REVIEW_DAILY_LEARNED_KEY = "qtvReviewDailyLearned";
 const REVIEW_DAILY_GOAL_KEY = "qtvReviewDailyGoal";
 const REVIEW_FORMAT_KEY = "qtvReviewFormat";
 const QUIZ_TIME_LIMIT_KEY = "qtvQuizTimeLimitSec";
-const REVIEW_CONTROLS_COLLAPSED_KEY = "qtvReviewControlsCollapsed";
 const REVIEW_STUDY_MODE_KEY = "qtvReviewStudyMode";
 const REVIEW_TAG_FILTER_KEY = "qtvReviewTagFilter";
 const REVIEW_SUB_TAG_FILTER_KEY = "qtvReviewSubTagFilter";
 const REVIEW_DIRECTION_KEY = "qtvReviewDirection";
+const REVIEW_SHUFFLE_KEY = "qtvReviewShuffleEnabled";
+const VOICE_SAMPLE_TEXT_EN = "Hello, this is a voice test.";
+const VOICE_SAMPLE_TEXT_JA = "こんにちは、これは音声テストです";
 const DEFAULT_DAILY_GOAL = 15;
 const DEFAULT_QUIZ_TIME_LIMIT = 10;
 
 const studyModeSelect = document.getElementById("studyModeSelect");
 const tagFilterSelect = document.getElementById("tagFilterSelect");
-const subTagFilterLabel = document.getElementById("subTagFilterLabel");
 const subTagFilterSelect = document.getElementById("subTagFilterSelect");
+const subTagFieldGroup = document.getElementById("subTagFieldGroup");
+const shuffleQuestionsCheckbox = document.getElementById("shuffleQuestionsCheckbox");
 const modeFlashcardBtn = document.getElementById("modeFlashcardBtn");
 const modeQuizBtn = document.getElementById("modeQuizBtn");
-const controlsPanel = document.getElementById("controlsPanel");
-const toggleControlsBtn = document.getElementById("toggleControlsBtn");
-const reviewControlsCollapseBadge = document.getElementById("reviewControlsCollapseBadge");
 const directionSelect = document.getElementById("directionSelect");
 const autoSpeakEnCheckbox = document.getElementById("autoSpeakEnCheckbox");
 const autoSpeakJaCheckbox = document.getElementById("autoSpeakJaCheckbox");
+const openReviewMenuBtn = document.getElementById("openReviewMenuBtn");
+const reviewSettingsBackdrop = document.getElementById("reviewSettingsBackdrop");
+const closeReviewMenuBtn = document.getElementById("closeReviewMenuBtn");
+const enVoiceSelect = document.getElementById("enVoiceSelect");
+const jaVoiceSelect = document.getElementById("jaVoiceSelect");
+const enRateRange = document.getElementById("enRateRange");
+const enRateValue = document.getElementById("enRateValue");
+const jaRateRange = document.getElementById("jaRateRange");
+const jaRateValue = document.getElementById("jaRateValue");
 const progressText = document.getElementById("progressText");
 const todayAddedSummaryText = document.getElementById("todayAddedSummaryText");
 const dueSummaryText = document.getElementById("dueSummaryText");
@@ -54,11 +63,6 @@ chrome.storage.onChanged.addListener((changes, areaName) => {
   }
 });
 
-let voiceSettings = {
-  customVoiceEn: "",
-  customVoiceJa: "",
-  speechRate: 0.98
-};
 let cachedVoices = [];
 
 let allItems = [];
@@ -74,7 +78,13 @@ let todayLearnedDateKey = "";
 let dailyGoalTarget = DEFAULT_DAILY_GOAL;
 let dailyResetTimer = null;
 let reviewFormat = "flashcard";
-let reviewControlsCollapsed = true;
+let reviewShuffleEnabled = false;
+let reviewVoicePrefs = {
+  enVoice: "",
+  jaVoice: "",
+  enRate: 0.98,
+  jaRate: 0.98
+};
 let quizTimeLimitSec = DEFAULT_QUIZ_TIME_LIMIT;
 let quizStarted = false;
 let flashcardStarted = false;
@@ -324,26 +334,6 @@ function loadVoices() {
   return cachedVoices;
 }
 
-function loadVoiceSettings() {
-  return new Promise((resolve) => {
-    if (!chrome || !chrome.storage || !chrome.storage.local) {
-      resolve();
-      return;
-    }
-    chrome.storage.local.get(
-      { customVoiceEn: "", customVoiceJa: "", speechRate: 0.98 },
-      (prefs) => {
-        voiceSettings = {
-          customVoiceEn: prefs.customVoiceEn || "",
-          customVoiceJa: prefs.customVoiceJa || "",
-          speechRate: Math.min(2.0, Math.max(0.5, Number(prefs.speechRate) || 0.98))
-        };
-        resolve();
-      }
-    );
-  });
-}
-
 function loadAutoSpeakPrefs() {
   return new Promise((resolve) => {
     if (!chrome || !chrome.storage || !chrome.storage.local) {
@@ -415,12 +405,134 @@ function saveReviewSelectionPref(key, value) {
   } catch (_) {}
 }
 
+function clampReviewRate(rate, fallback = 0.98) {
+  if (rate === null || rate === undefined || rate === "") return fallback;
+  const num = Number(rate);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(2.0, Math.max(0.5, Math.round(num * 100) / 100));
+}
+
+function shuffleReviewArray(items) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+async function loadReviewShuffleAndVoicePrefs() {
+  if (!hasReviewLocalStorage()) return;
+  try {
+    const prefs = await getReviewStorage({
+      [REVIEW_SHUFFLE_KEY]: false,
+      customVoiceEn: "",
+      customVoiceJa: "",
+      speechRate: 0.98,
+      qtvReviewEnVoice: "",
+      qtvReviewJaVoice: "",
+      qtvReviewEnRate: null,
+      qtvReviewJaRate: null
+    });
+    reviewShuffleEnabled = Boolean(prefs[REVIEW_SHUFFLE_KEY]);
+    const baseRate = clampReviewRate(prefs.speechRate, 0.98);
+    reviewVoicePrefs = {
+      enVoice: typeof prefs.qtvReviewEnVoice === "string" && prefs.qtvReviewEnVoice
+        ? prefs.qtvReviewEnVoice
+        : String(prefs.customVoiceEn || ""),
+      jaVoice: typeof prefs.qtvReviewJaVoice === "string" && prefs.qtvReviewJaVoice
+        ? prefs.qtvReviewJaVoice
+        : String(prefs.customVoiceJa || ""),
+      enRate: clampReviewRate(prefs.qtvReviewEnRate, baseRate),
+      jaRate: clampReviewRate(prefs.qtvReviewJaRate, baseRate)
+    };
+  } catch (error) {
+    console.error("Failed to load review shuffle/voice settings.", error);
+  }
+}
+
+async function saveReviewVoicePrefs() {
+  if (!hasReviewLocalStorage()) return;
+  try {
+    await setReviewStorage({
+      customVoiceEn: reviewVoicePrefs.enVoice,
+      customVoiceJa: reviewVoicePrefs.jaVoice,
+      speechRate: reviewVoicePrefs.enRate,
+      qtvReviewEnVoice: reviewVoicePrefs.enVoice,
+      qtvReviewJaVoice: reviewVoicePrefs.jaVoice,
+      qtvReviewEnRate: reviewVoicePrefs.enRate,
+      qtvReviewJaRate: reviewVoicePrefs.jaRate
+    });
+  } catch (error) {
+    console.error("Failed to save review voice settings.", error);
+  }
+}
+
+async function saveReviewShufflePref() {
+  if (!hasReviewLocalStorage()) return;
+  try {
+    await setReviewStorage({ [REVIEW_SHUFFLE_KEY]: reviewShuffleEnabled });
+  } catch (error) {
+    console.error("Failed to save review shuffle setting.", error);
+  }
+}
+
+function populateReviewVoiceSelect(selectEl, langPrefix, currentValue) {
+  if (!selectEl) return;
+  const voices = loadVoices();
+  selectEl.innerHTML = "";
+
+  const autoOpt = document.createElement("option");
+  autoOpt.value = "";
+  autoOpt.textContent = "自動選択（おすすめ優先）";
+  selectEl.appendChild(autoOpt);
+
+  voices
+    .filter((voice) => voice.lang && voice.lang.toLowerCase().startsWith(langPrefix))
+    .forEach((voice) => {
+      const option = document.createElement("option");
+      option.value = voice.name;
+      option.textContent = `${voice.name} (${voice.lang})`;
+      option.selected = voice.name === currentValue;
+      selectEl.appendChild(option);
+    });
+
+  if (currentValue && selectEl.value !== currentValue) {
+    selectEl.value = "";
+  }
+}
+
+function syncReviewVoiceSettingsUI() {
+  populateReviewVoiceSelect(enVoiceSelect, "en", reviewVoicePrefs.enVoice);
+  populateReviewVoiceSelect(jaVoiceSelect, "ja", reviewVoicePrefs.jaVoice);
+  if (enRateRange) enRateRange.value = String(reviewVoicePrefs.enRate);
+  if (enRateValue) enRateValue.textContent = `${reviewVoicePrefs.enRate.toFixed(2)}x`;
+  if (jaRateRange) jaRateRange.value = String(reviewVoicePrefs.jaRate);
+  if (jaRateValue) jaRateValue.textContent = `${reviewVoicePrefs.jaRate.toFixed(2)}x`;
+  if (shuffleQuestionsCheckbox) shuffleQuestionsCheckbox.checked = reviewShuffleEnabled;
+}
+
+function speakPreviewSample(side) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+
+  const isEn = side === "en";
+  const utterance = new SpeechSynthesisUtterance(
+    isEn ? VOICE_SAMPLE_TEXT_EN : VOICE_SAMPLE_TEXT_JA
+  );
+  utterance.lang = isEn ? "en-US" : "ja-JP";
+  utterance.rate = isEn ? reviewVoicePrefs.enRate : reviewVoicePrefs.jaRate;
+  const voice = pickVoice(utterance.lang);
+  if (voice) utterance.voice = voice;
+  window.speechSynthesis.speak(utterance);
+}
+
 function pickVoice(targetLang) {
   const voices = loadVoices();
   if (!voices || voices.length === 0) return null;
 
   const isEn = targetLang.toLowerCase().startsWith("en");
-  const customName = isEn ? voiceSettings.customVoiceEn : voiceSettings.customVoiceJa;
+  const customName = isEn ? reviewVoicePrefs.enVoice : reviewVoicePrefs.jaVoice;
   if (customName) {
     const exact = voices.find((v) => v.name === customName);
     if (exact) return exact;
@@ -440,9 +552,10 @@ function speakText(text, lang) {
     window.speechSynthesis.cancel();
   } catch (_) { }
 
+  const isEn = String(lang || "").toLowerCase().startsWith("en");
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = lang;
-  utter.rate = voiceSettings.speechRate;
+  utter.rate = isEn ? reviewVoicePrefs.enRate : reviewVoicePrefs.jaRate;
   const voice = pickVoice(lang);
   if (voice) utter.voice = voice;
   window.speechSynthesis.speak(utter);
@@ -563,14 +676,18 @@ function getAllMergedRawTags() {
   return Array.from(new Set([...customTags, ...fromItems]));
 }
 
+function setSubTagVisibility(visible) {
+  if (subTagFilterSelect) subTagFilterSelect.style.display = visible ? "" : "none";
+  if (subTagFieldGroup) subTagFieldGroup.style.display = visible ? "" : "none";
+}
+
 function syncSubTagSelect(parentTag, initialSubTag = "") {
   if (!subTagFilterSelect) return;
 
   if (!parentTag || parentTag === "__ALL__" || parentTag === "__UNTAGGED__") {
     subTagFilterSelect.innerHTML = '<option value="">選択しない</option>';
     subTagFilterSelect.value = "";
-    subTagFilterSelect.style.display = "none";
-    if (subTagFilterLabel) subTagFilterLabel.style.display = "none";
+    setSubTagVisibility(false);
     return;
   }
 
@@ -579,8 +696,7 @@ function syncSubTagSelect(parentTag, initialSubTag = "") {
   if (children.length === 0) {
     subTagFilterSelect.innerHTML = '<option value="">選択しない</option>';
     subTagFilterSelect.value = "";
-    subTagFilterSelect.style.display = "none";
-    if (subTagFilterLabel) subTagFilterLabel.style.display = "none";
+    setSubTagVisibility(false);
     return;
   }
 
@@ -599,8 +715,7 @@ function syncSubTagSelect(parentTag, initialSubTag = "") {
 
   const normalizedSubTag = String(initialSubTag || "").trim().replace(/^#+/, "");
   subTagFilterSelect.value = children.includes(normalizedSubTag) ? normalizedSubTag : "";
-  subTagFilterSelect.style.display = "";
-  if (subTagFilterLabel) subTagFilterLabel.style.display = "";
+  setSubTagVisibility(true);
 }
 
 function getTagFilteredItems() {
@@ -680,44 +795,6 @@ function clearQuizTimer() {
   if (quizRafId !== null) {
     window.cancelAnimationFrame(quizRafId);
     quizRafId = null;
-  }
-}
-
-function syncReviewControlsVisibility() {
-  if (controlsPanel) {
-    controlsPanel.classList.toggle("is-collapsed", reviewControlsCollapsed);
-  }
-  if (toggleControlsBtn) {
-    toggleControlsBtn.setAttribute("aria-expanded", String(!reviewControlsCollapsed));
-  }
-  if (reviewControlsCollapseBadge) {
-    reviewControlsCollapseBadge.textContent = reviewControlsCollapsed ? "＋" : "−";
-  }
-}
-
-async function loadReviewControlsCollapsed() {
-  reviewControlsCollapsed = true;
-  if (hasReviewLocalStorage()) {
-    try {
-      const prefs = await getReviewStorage({ [REVIEW_CONTROLS_COLLAPSED_KEY]: true });
-      reviewControlsCollapsed = Boolean(prefs[REVIEW_CONTROLS_COLLAPSED_KEY]);
-    } catch (error) {
-      console.error("Failed to load controls panel state.", error);
-    }
-  }
-  syncReviewControlsVisibility();
-}
-
-async function toggleReviewControls() {
-  reviewControlsCollapsed = !reviewControlsCollapsed;
-  syncReviewControlsVisibility();
-  if (!hasReviewLocalStorage()) return;
-  try {
-    await setReviewStorage({
-      [REVIEW_CONTROLS_COLLAPSED_KEY]: reviewControlsCollapsed
-    });
-  } catch (error) {
-    console.error("Failed to save controls panel state.", error);
   }
 }
 
@@ -821,23 +898,97 @@ function isPhraseStyle(text) {
   return normalized.length >= 24 || /\s+/.test(normalized);
 }
 
+function getSymbolSignature(text) {
+  const value = String(text || "");
+  const kinds = [];
+  if (/[〜～~]/.test(value)) kinds.push("tilde");
+  if (/[（）()]/.test(value)) kinds.push("paren");
+  if (/[【】\[\]「」『』]/.test(value)) kinds.push("bracket");
+  if (/[・･]/.test(value)) kinds.push("cdot");
+  return kinds.join("+");
+}
+
+function getNormalizedTagParts(rawTag) {
+  const cleaned = String(rawTag || "").trim().replace(/^#+/, "");
+  if (!cleaned) return null;
+  if (!cleaned.includes("/")) {
+    return { parent: cleaned, child: "", full: cleaned };
+  }
+  const slashIndex = cleaned.indexOf("/");
+  const parent = cleaned.slice(0, slashIndex).trim();
+  const child = cleaned.slice(slashIndex + 1).trim();
+  if (!parent) return null;
+  return {
+    parent,
+    child,
+    full: child ? `${parent}/${child}` : parent
+  };
+}
+
 function buildQuizOptionsForItem(targetItem, isEnToJa) {
   const choiceLang = isEnToJa ? "ja" : "en";
   const correctText = getChoiceTextForItem(targetItem, choiceLang).trim();
-  const targetTags = Array.isArray(targetItem.tags) ? targetItem.tags : [];
+  const targetSymbolSig = getSymbolSignature(correctText);
+  const targetParsedTags = (Array.isArray(targetItem.tags) ? targetItem.tags : [])
+    .map(getNormalizedTagParts)
+    .filter(Boolean);
+  const targetFullTags = new Set(targetParsedTags.map((tag) => tag.full));
+  const targetParentTags = new Set(targetParsedTags.map((tag) => tag.parent));
+  const targetChildFullTags = new Set(
+    targetParsedTags.filter((tag) => tag.child).map((tag) => tag.full)
+  );
+  const hasChildTag = targetChildFullTags.size > 0;
+  const isTargetUntagged = targetFullTags.size === 0;
   const seenTexts = new Set([correctText.toLocaleLowerCase()]);
   const sameTagCandidates = [];
+  const sameParentCandidates = [];
   const otherRegisteredCandidates = [];
 
   allKnownItemsForQuiz.forEach((candidate) => {
     if (!candidate || candidate.id === targetItem.id) return;
     const text = getChoiceTextForItem(candidate, choiceLang).trim();
     if (!text || seenTexts.has(text.toLocaleLowerCase())) return;
-    const candidateTags = Array.isArray(candidate.tags) ? candidate.tags : [];
-    if (targetTags.some((tag) => candidateTags.includes(tag))) {
-      sameTagCandidates.push(text);
+
+    const candidateParsedTags = (Array.isArray(candidate.tags) ? candidate.tags : [])
+      .map(getNormalizedTagParts)
+      .filter(Boolean);
+    const candidateFullTags = new Set(candidateParsedTags.map((tag) => tag.full));
+    const candidateParentTags = new Set(candidateParsedTags.map((tag) => tag.parent));
+
+    if (hasChildTag) {
+      const sharesChildTag = Array.from(targetChildFullTags).some((tag) =>
+        candidateFullTags.has(tag)
+      );
+      const sharesParent = Array.from(targetParentTags).some((tag) =>
+        candidateParentTags.has(tag)
+      );
+      if (sharesChildTag) {
+        sameTagCandidates.push(text);
+      } else if (sharesParent) {
+        sameParentCandidates.push(text);
+      } else {
+        otherRegisteredCandidates.push(text);
+      }
+    } else if (isTargetUntagged) {
+      if (candidateFullTags.size === 0) {
+        sameTagCandidates.push(text);
+      } else {
+        otherRegisteredCandidates.push(text);
+      }
     } else {
-      otherRegisteredCandidates.push(text);
+      const sharesExactTag = Array.from(targetFullTags).some((tag) =>
+        candidateFullTags.has(tag)
+      );
+      const sharesParent = Array.from(targetParentTags).some((tag) =>
+        candidateParentTags.has(tag)
+      );
+      if (sharesExactTag) {
+        sameTagCandidates.push(text);
+      } else if (sharesParent) {
+        sameParentCandidates.push(text);
+      } else {
+        otherRegisteredCandidates.push(text);
+      }
     }
   });
 
@@ -847,14 +998,19 @@ function buildQuizOptionsForItem(targetItem, isEnToJa) {
   const targetLength = correctText.length;
   const targetIsPhrase = isPhraseStyle(correctText);
   const pickSimilar = (pool, needed) => {
+    if (needed <= 0) return [];
     const ranked = pool
-      .map((text) => ({
-        text,
-        score:
-          (isPhraseStyle(text) === targetIsPhrase ? 0 : 10000) +
-          Math.abs(text.length - targetLength),
-        tieBreaker: Math.random()
-      }))
+      .map((text) => {
+        const sameSymbol = getSymbolSignature(text) === targetSymbolSig;
+        const symbolPenalty = sameSymbol ? 0 : 20000;
+        const phrasePenalty = isPhraseStyle(text) === targetIsPhrase ? 0 : 10000;
+        const lengthDiff = Math.abs(text.length - targetLength);
+        return {
+          text,
+          score: symbolPenalty + phrasePenalty + lengthDiff,
+          tieBreaker: Math.random()
+        };
+      })
       .sort((a, b) => a.score - b.score || a.tieBreaker - b.tieBreaker);
     const picked = [];
     for (const candidate of ranked) {
@@ -868,7 +1024,12 @@ function buildQuizOptionsForItem(targetItem, isEnToJa) {
   };
 
   const distractors = [];
-  for (const pool of [sameTagCandidates, otherRegisteredCandidates, fallbackCandidates]) {
+  for (const pool of [
+    sameTagCandidates,
+    sameParentCandidates,
+    otherRegisteredCandidates,
+    fallbackCandidates
+  ]) {
     distractors.push(...pickSimilar(pool, 3 - distractors.length));
     if (distractors.length === 3) break;
   }
@@ -1277,7 +1438,7 @@ function renderQuizQuestionCard() {
       status.textContent = "❌ 不正解…もう一度出題されます";
     } else if (currentQuizOutcome.isWithinTimeLimit) {
       status.style.color = isLightTheme ? "#00b140" : "#4ade80";
-      status.textContent = `⭕ 制限時間内に正解！（${currentQuizOutcome.quizEasyStreak}/3回）`;
+      status.textContent = `⭕ 制限時間内に正解！（${currentQuizOutcome.quizEasyStreak}/4回）`;
     } else {
       status.style.color = isLightTheme ? "#049ce0" : "#38bdf8";
       status.textContent = "⭕ 時間切れ後ですが正解！";
@@ -1352,7 +1513,8 @@ function rebuildSession() {
   const scoped = getTagFilteredItems();
   const nowMs = Date.now();
   const dueItems = scoped.filter((item) => isCardDue(item, nowMs));
-  const sessionItems = mode === "srs" ? [...dueItems] : [...scoped];
+  const baseItems = mode === "srs" ? [...dueItems] : [...scoped];
+  const sessionItems = reviewShuffleEnabled ? shuffleReviewArray(baseItems) : baseItems;
 
   dueSummaryText.textContent = `要復習 ${dueItems.length}件 / 全 ${scoped.length}件`;
 
@@ -1566,9 +1728,9 @@ function renderCurrentCard() {
 
   // 裏面エリア（答え表示後・見出し行の右側に再生ボタンを配置）
   if (isAnswerRevealed) {
-    const hr = document.createElement("hr");
-    hr.className = "divider";
-    bodyWrap.appendChild(hr);
+    const divider = document.createElement("div");
+    divider.className = "divider";
+    bodyWrap.appendChild(divider);
 
     const backSection = document.createElement("div");
     backSection.className = "side-section";
@@ -1715,7 +1877,7 @@ async function handleRateCard(rating) {
       const { englishText } = getCardTexts(item);
       const notice = document.createElement("div");
       notice.style.cssText =
-        "margin-bottom:12px; padding:10px 14px; border-radius:8px; background:rgba(234,179,8,0.18); border:1px solid #facc15; color:#fef08a; font-size:13px; font-weight:700;";
+        "margin-bottom:12px; padding:10px 14px; border-radius:8px; background:rgba(234,179,8,0.18); color:#fef08a; font-size:13px; font-weight:700;";
       notice.textContent = `🏆「${englishText}」が殿堂入りしました！`;
       cardStage.prepend(notice);
       return;
@@ -1762,15 +1924,10 @@ tagFilterSelect.addEventListener("change", () => {
   saveReviewSelectionPref(REVIEW_SUB_TAG_FILTER_KEY, "");
   rebuildSession();
 });
-if (subTagFilterSelect) {
-  subTagFilterSelect.addEventListener("change", () => {
-    saveReviewSelectionPref(REVIEW_SUB_TAG_FILTER_KEY, subTagFilterSelect.value);
-    rebuildSession();
-  });
-}
-if (toggleControlsBtn) {
-  toggleControlsBtn.addEventListener("click", toggleReviewControls);
-}
+subTagFilterSelect?.addEventListener("change", () => {
+  saveReviewSelectionPref(REVIEW_SUB_TAG_FILTER_KEY, subTagFilterSelect.value);
+  rebuildSession();
+});
 if (modeFlashcardBtn) {
   modeFlashcardBtn.addEventListener("click", () => setReviewFormatMode("flashcard"));
 }
@@ -1792,6 +1949,67 @@ autoSpeakJaCheckbox.addEventListener("change", () => {
   saveAutoSpeakPref(REVIEW_AUTO_SPEAK_JA_KEY, autoSpeakJaCheckbox.checked);
 });
 
+function openReviewSettingsModal() {
+  syncReviewVoiceSettingsUI();
+  if (reviewSettingsBackdrop) {
+    reviewSettingsBackdrop.classList.add("is-open");
+    closeReviewMenuBtn?.focus();
+  }
+}
+
+function closeReviewSettingsModal() {
+  if (reviewSettingsBackdrop) {
+    reviewSettingsBackdrop.classList.remove("is-open");
+    openReviewMenuBtn?.focus();
+  }
+}
+
+openReviewMenuBtn?.addEventListener("click", openReviewSettingsModal);
+closeReviewMenuBtn?.addEventListener("click", closeReviewSettingsModal);
+reviewSettingsBackdrop?.addEventListener("click", (event) => {
+  if (event.target === reviewSettingsBackdrop) {
+    closeReviewSettingsModal();
+  }
+});
+
+shuffleQuestionsCheckbox?.addEventListener("change", () => {
+  reviewShuffleEnabled = shuffleQuestionsCheckbox.checked;
+  void saveReviewShufflePref();
+  rebuildSession();
+});
+
+enVoiceSelect?.addEventListener("change", () => {
+  reviewVoicePrefs.enVoice = enVoiceSelect.value;
+  void saveReviewVoicePrefs();
+  speakPreviewSample("en");
+});
+
+jaVoiceSelect?.addEventListener("change", () => {
+  reviewVoicePrefs.jaVoice = jaVoiceSelect.value;
+  void saveReviewVoicePrefs();
+  speakPreviewSample("ja");
+});
+
+enRateRange?.addEventListener("input", () => {
+  reviewVoicePrefs.enRate = clampReviewRate(enRateRange.value);
+  if (enRateValue) enRateValue.textContent = `${reviewVoicePrefs.enRate.toFixed(2)}x`;
+  speakPreviewSample("en");
+});
+
+jaRateRange?.addEventListener("input", () => {
+  reviewVoicePrefs.jaRate = clampReviewRate(jaRateRange.value);
+  if (jaRateValue) jaRateValue.textContent = `${reviewVoicePrefs.jaRate.toFixed(2)}x`;
+  speakPreviewSample("ja");
+});
+
+enRateRange?.addEventListener("change", () => {
+  void saveReviewVoicePrefs();
+});
+
+jaRateRange?.addEventListener("change", () => {
+  void saveReviewVoicePrefs();
+});
+
 backToListBtn.addEventListener("click", () => {
   window.open(chrome.runtime.getURL("favorites.html"), "_blank");
 });
@@ -1804,6 +2022,11 @@ if (openListeningFromReviewBtn) {
 }
 
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && reviewSettingsBackdrop?.classList.contains("is-open")) {
+    closeReviewSettingsModal();
+    return;
+  }
+
   const isInputTarget =
     e.target && ["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName);
   const isQuizTimeLimitInput =
@@ -1891,16 +2114,19 @@ document.addEventListener("keydown", (e) => {
 async function initReviewPage() {
   loadVoices();
   if (window.speechSynthesis) {
-    window.speechSynthesis.onvoiceschanged = loadVoices;
+    window.speechSynthesis.onvoiceschanged = () => {
+      loadVoices();
+      syncReviewVoiceSettingsUI();
+    };
   }
 
   const [autoSpeakPrefs] = await Promise.all([
     loadAutoSpeakPrefs(),
-    loadVoiceSettings(),
-    loadReviewControlsCollapsed()
+    loadReviewShuffleAndVoicePrefs()
   ]);
   autoSpeakEnCheckbox.checked = autoSpeakPrefs.en;
   autoSpeakJaCheckbox.checked = autoSpeakPrefs.ja;
+  syncReviewVoiceSettingsUI();
 
   [allItems, customTags, parentTagOrder, childTagOrder] = await Promise.all([
     getFavorites(),

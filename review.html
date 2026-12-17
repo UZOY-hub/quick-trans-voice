@@ -60,7 +60,6 @@
     .mode-switch-btn {
       padding: 8px 14px;
       border-radius: 8px;
-      border: 0px solid #1e1f24;
       background: #54678f;
       color: #ffffff;
       font-size: 17px;
@@ -70,7 +69,6 @@
     }
     .mode-switch-btn.is-inactive {
       background: var(--rev-card-bg);
-      border-color: var(--rev-border);
       color: var(--rev-muted);
       opacity: 0.55;
     }
@@ -99,7 +97,6 @@
     }
     .daily-goal-box {
       background: linear-gradient(135deg, rgba(245, 158, 11, 0.1));
-      border: 0px solid #f59e0b;
       border-radius: 12px;
       padding: 10px 16px 16px;
       margin-bottom: 15px;
@@ -136,12 +133,12 @@
       width: 64px;
       padding: 4px 8px;
       border-radius: 6px;
-      border: 1px solid #bd7d4a;
       background: #291d14;
       color: #fff7ed;
       font-size: 13px;
       font-weight: 700;
       text-align: center;
+      border: none;
     }
     .daily-goal-progress {
       flex: 1 0 100%;
@@ -189,12 +186,12 @@
       width: 72px;
       padding: 6px 8px;
       border-radius: 6px;
-      border: 0px ;
       background: var(--rev-card-bg);
       color: var(--rev-text);
       font-size: 15px;
       font-weight: 700;
       text-align: center;
+      border: none;
     }
     .quiz-timer-bar {
       display: flex;
@@ -241,7 +238,6 @@
       text-align: left;
       padding: 13px 16px;
       border-radius: 10px;
-      border: 0px solid var(--rev-border);
       background: var(--rev-card-alt);
       color: var(--rev-text);
       font-size: 16px;
@@ -260,7 +256,6 @@
       height: 24px;
       border-radius: 6px;
       background: var(--rev-card-bg);
-      border: 0px solid var(--rev-border);
       color: var(--rev-muted);
       font-size: 12px;
       font-weight: 700;
@@ -270,7 +265,6 @@
     }
     .quiz-option-btn.is-correct {
       background: rgba(22, 163, 74, 0.24);
-      border: 1px solid #22c55e;;
       color: #fff;
     }
     .quiz-option-btn.is-wrong {
@@ -299,87 +293,12 @@
       background: #2563eb;
       color: #ffffff;
     }
-    .controls-panel {
-      background: var(--rev-card-bg);
-      border-radius: 12px;
-      padding: 20px 20px;
-      margin-bottom: 16px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px 20px;
-      align-items: center;
-    }
-    .controls-panel.is-collapsed {
-      display: none;
-    }
-    .controls-header {
-      display: flex;
-      align-items: center;
-      margin-bottom: 5px;
-    }
-    .controls-toggle-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: none;
-      color: var(--rev-text-secondary);
-      font-size: 16px;
-      padding: 6px 10px;
-      border-radius: 8px;
-      transition: background-color 0.15s ease, color 0.15s ease;
-    }
-    
-    .review-controls-collapse-badge {
-      flex: 0 0 auto;
-      width: 22px;
-      height: 22px;
-      border-radius: 6px;
-      background: var(--rev-card-bg);
-      border: 1px solid var(--rev-border);
-      color: var(--rev-text-secondary);
-      font-size: 14px;
-      font-weight: 700;
-      line-height: 1;
-      padding: 0;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      transition: background-color 0.15s ease, color 0.15s ease;
-    }
-    .controls-toggle-btn:hover .review-controls-collapse-badge {
-      background: var(--rev-border);
-      color: #ffffff;
-    }
-    .control-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 15px;
-    }
-    .tag-filter-group {
-      flex-wrap: wrap;
-      flex-shrink: 0;
-      max-width: 100%;
-    }
-    .control-group label {
-      color: var(--rev-text-secondary);
-      font-weight: 600;
-      font-size: 12px;
-    }
     select {
       padding: 9px 10px;
       border-radius: 6px;
-      border: 0px solid var(--rev-border);
       background: var(--rev-card-alt);
       color: var(--rev-text);
       font-size: 15px;
-    }
-    .auto-speak-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px 20px;
-      width: 100%;
-      padding-top: 4px;
     }
     .checkbox-label {
       display: inline-flex;
@@ -484,7 +403,6 @@
       padding: 10px 14px;
       border-radius: 8px;
       background: rgba(245, 158, 11, 0.14);
-      border: 1px solid rgba(245, 158, 11, 0.65);
       color: #fde68a;
       font-size: 14px;
       line-height: 1.5;
@@ -497,8 +415,8 @@
       border-radius: 8px;
     }
     .divider {
-      border: none;
-      border-top: 1px solid var(--rev-border);
+      height: 1px;
+      background: var(--rev-border);
       margin: 14px 0;
     }
     .reveal-btn {
@@ -537,7 +455,6 @@
     }
     .empty-box {
       background: var(--rev-card-bg);
-      border: 1px dashed var(--rev-border);
       border-radius: 14px;
       padding: 36px 24px;
       text-align: center;
@@ -547,6 +464,168 @@
       font-size: 15px;
       margin: 0 0 16px;
       line-height: 1.6;
+    }
+    .menu-trigger-btn {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      font-size: 20px;
+      background: var(--rev-card-bg);
+      color: var(--rev-text);
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    body.light-theme .menu-trigger-btn {
+      background: #9e9891;
+    }
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 0;
+    }
+    .sheet-backdrop.is-open {
+      display: flex;
+    }
+    @media (min-width: 540px) {
+      .sheet-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+    .settings-sheet {
+      width: 100%;
+      max-width: 460px;
+      max-height: 88dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--rev-card-bg);
+      color: var(--rev-text);
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+    @media (min-width: 540px) {
+      .settings-sheet {
+        border-radius: 18px;
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
+      }
+    }
+    body.light-theme .settings-sheet {
+      background: #c2bdbc;
+    }
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--rev-border);
+    }
+    .sheet-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .sheet-close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--rev-card-alt);
+      color: var(--rev-text-secondary);
+      font-size: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    body.light-theme .sheet-close-btn {
+      background: #b0a8a2;
+    }
+    .sheet-body {
+      padding: 14px 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .sheet-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--rev-card-alt);
+    }
+    body.light-theme .sheet-section {
+      background: #dfd8d3;
+    }
+    .sheet-section-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--rev-text-secondary);
+      font-weight: 600;
+    }
+    .field-val {
+      color: #60a5fa;
+      font-weight: 700;
+    }
+    body.light-theme .field-val {
+      color: #d47028;
+    }
+    .sheet-select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--rev-card-bg);
+      color: var(--rev-text);
+      font-size: 13px;
+      border: none;
+    }
+    body.light-theme .sheet-select {
+      background: #cac1bd;
+    }
+    .settings-sheet input[type="range"] {
+      width: 100%;
+      accent-color: #3b82f6;
+      cursor: pointer;
+    }
+    body.light-theme .settings-sheet input[type="range"] {
+      accent-color: #e5833d;
+    }
+    .shortcut-nav-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .nav-shortcut-btn {
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: #16a34a;
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .nav-shortcut-btn:hover {
+      background: #15803d;
     }
     body.light-theme .btn-primary,
     body.light-theme .reveal-btn,
@@ -571,7 +650,6 @@
     body.light-theme .tag-pill {
       color: #de5700;
       background: #bbb5b37a;
-      border: none;
     }
     body.light-theme .tag-pill.is-child-tag {
       color: #ea8749;
@@ -594,14 +672,13 @@
       background: #827875;
     }
     body.light-theme .daily-goal-box {
-      background: #584d3d38;
+      background: #9e9891;
     }
     body.light-theme .quiz-timer-bar {
       background: #d1cac6;
     }
     body.light-theme .quiz-option-btn.is-correct {
       background: #59a977;
-      border: none;
     }
     body.light-theme .quiz-option-btn.is-wrong {
       background: #c87575;
@@ -640,15 +717,19 @@
         <button id="modeFlashcardBtn" class="mode-switch-btn" type="button">🃏フラッシュカード</button>
         <button id="modeQuizBtn" class="mode-switch-btn is-inactive" type="button">💡4択クイズ</button>
       </div>
-      <div style="display:inline-flex; align-items:center; gap:8px; flex-wrap:wrap;">
-        <button id="openListeningFromReviewBtn" class="btn-sub" type="button">🎧 リスニング</button>
-        <button id="backToListBtn" class="btn-sub" type="button">⭐️ お気に入り</button>
-      </div>
+      <button
+        id="openReviewMenuBtn"
+        class="menu-trigger-btn"
+        type="button"
+        aria-label="復習設定を開く"
+        aria-haspopup="dialog"
+        aria-controls="reviewSettingsBackdrop"
+      >⋮</button>
     </div>
 
     <div
       id="reviewHallOfFameNotifyBanner"
-      style="display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 10px; background: rgba(234, 179, 8, 0.2); border: 1px solid #facc15; color: #fef08a; font-size: 13px; font-weight: 700;"
+      style="display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 10px; background: rgba(234, 179, 8, 0.2); color: #fef08a; font-size: 13px; font-weight: 700;"
     ></div>
 
     <div class="daily-goal-box">
@@ -675,64 +756,6 @@
       </div>
     </div>
 
-    <div class="controls-header">
-      <button
-        id="toggleControlsBtn"
-        class="controls-toggle-btn"
-        type="button"
-        aria-controls="controlsPanel"
-        aria-expanded="false"
-      >
-        <span>設定</span>
-        <span
-          id="reviewControlsCollapseBadge"
-          class="review-controls-collapse-badge"
-          aria-hidden="true"
-        >＋</span>
-      </button>
-    </div>
-
-    <div id="controlsPanel" class="controls-panel is-collapsed">
-      <div class="control-group">
-        <label for="studyModeSelect">モード</label>
-        <select id="studyModeSelect">
-          <option value="srs">間隔反復（今日の復習分）</option>
-          <option value="manual">手動復習（対象すべて）</option>
-          <option value="practice">練習モード（殿堂入りなし）</option>
-        </select>
-      </div>
-
-      <div class="control-group">
-        <label for="directionSelect">出題方向</label>
-        <select id="directionSelect">
-          <option value="en-to-ja">英 → 日</option>
-          <option value="ja-to-en">日 → 英</option>
-        </select>
-      </div>
-
-      <div class="control-group tag-filter-group">
-        <label for="tagFilterSelect">親タグ</label>
-        <select id="tagFilterSelect">
-          <option value="__ALL__">すべて</option>
-        </select>
-        <label id="subTagFilterLabel" for="subTagFilterSelect" style="display: none;">子タグ</label>
-        <select id="subTagFilterSelect" aria-label="子タグ絞り込み" style="display: none;">
-          <option value="">選択しない</option>
-        </select>
-      </div>
-
-      <div class="auto-speak-group">
-        <label class="checkbox-label">
-          <input id="autoSpeakEnCheckbox" type="checkbox" checked />
-          英語が表示された時に自動再生
-        </label>
-        <label class="checkbox-label">
-          <input id="autoSpeakJaCheckbox" type="checkbox" />
-          日本語が表示された時に自動再生
-        </label>
-      </div>
-    </div>
-
     <div class="progress-row">
       <span id="progressText">準備中...</span>
       <div>
@@ -745,6 +768,121 @@
 
     <div id="shortcutHint" class="shortcut-hint">
       ショートカット: [Space] 答え表示 / [1]〜[3] 評価 / [E] 英語 / [J] 日本語
+    </div>
+
+    <div id="reviewSettingsBackdrop" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="reviewSettingsTitle">
+      <div class="settings-sheet">
+        <div class="sheet-header">
+          <h2 id="reviewSettingsTitle" class="sheet-title">復習設定</h2>
+          <button id="closeReviewMenuBtn" class="sheet-close-btn" type="button" aria-label="閉じる">✕</button>
+        </div>
+
+        <div class="sheet-body">
+          <section class="sheet-section">
+            <h3 class="sheet-section-title">出題・再生設定</h3>
+
+            <div class="field-group">
+              <label class="field-label-row" for="tagFilterSelect">
+                <span>親タグ</span>
+              </label>
+              <select id="tagFilterSelect" class="sheet-select">
+                <option value="__ALL__">すべて</option>
+              </select>
+            </div>
+
+            <div id="subTagFieldGroup" class="field-group" style="display: none;">
+              <label class="field-label-row" for="subTagFilterSelect">
+                <span>子タグ</span>
+              </label>
+              <select id="subTagFilterSelect" class="sheet-select" aria-label="子タグ絞り込み">
+                <option value="">選択しない</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="checkbox-label" for="shuffleQuestionsCheckbox">
+                <input id="shuffleQuestionsCheckbox" type="checkbox" />
+                問題シャッフル
+              </label>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label-row" for="studyModeSelect">
+                <span>モード</span>
+              </label>
+              <select id="studyModeSelect" class="sheet-select">
+                <option value="srs">間隔反復（今日の復習分）</option>
+                <option value="manual">手動復習（対象すべて）</option>
+                <option value="practice">練習モード（殿堂入りなし）</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label-row" for="directionSelect">
+                <span>出題方向</span>
+              </label>
+              <select id="directionSelect" class="sheet-select">
+                <option value="en-to-ja">英 → 日</option>
+                <option value="ja-to-en">日 → 英</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label-row">自動再生</span>
+              <label class="checkbox-label">
+                <input id="autoSpeakEnCheckbox" type="checkbox" checked />
+                英語が表示された時に自動再生
+              </label>
+              <label class="checkbox-label">
+                <input id="autoSpeakJaCheckbox" type="checkbox" />
+                日本語が表示された時に自動再生
+              </label>
+            </div>
+          </section>
+
+          <section class="sheet-section">
+            <h3 class="sheet-section-title">音声・スピード</h3>
+
+            <div class="field-group">
+              <label class="field-label-row" for="enVoiceSelect">
+                <span>英語ボイス</span>
+              </label>
+              <select id="enVoiceSelect" class="sheet-select"></select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label-row" for="jaVoiceSelect">
+                <span>日本語ボイス</span>
+              </label>
+              <select id="jaVoiceSelect" class="sheet-select"></select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label-row" for="enRateRange">
+                <span>英語スピード</span>
+                <span id="enRateValue" class="field-val">0.98x</span>
+              </label>
+              <input id="enRateRange" type="range" min="0.5" max="2.0" step="0.02" value="0.98" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label-row" for="jaRateRange">
+                <span>日本語スピード</span>
+                <span id="jaRateValue" class="field-val">0.98x</span>
+              </label>
+              <input id="jaRateRange" type="range" min="0.5" max="2.0" step="0.02" value="0.98" />
+            </div>
+          </section>
+
+          <section class="sheet-section">
+            <h3 class="sheet-section-title">画面移動</h3>
+            <div class="shortcut-nav-grid">
+              <button id="openListeningFromReviewBtn" class="nav-shortcut-btn" type="button">🎧 リスニング</button>
+              <button id="backToListBtn" class="nav-shortcut-btn" type="button">⭐️ お気に入り</button>
+            </div>
+          </section>
+        </div>
+      </div>
     </div>
   </div>
 

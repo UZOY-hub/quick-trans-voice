@@ -2830,7 +2830,7 @@ function computeNextSrsState(prevSrs, rating) {
 }
 
 /**
- * SRS更新。「簡単」2回連続で殿堂入りへ移動する。
+ * SRS更新。「簡単」3回連続で殿堂入りへ移動する。
  * 戻り値: { ok, item, hallOfFameMoved }
  */
 async function updateFavoriteSrs(itemId, rating) {
@@ -2843,7 +2843,7 @@ async function updateFavoriteSrs(itemId, rating) {
   const nextSrs = computeNextSrsState(target.srs, rating);
   const nowIso = new Date().toISOString();
 
-  if (rating === "easy" && nextSrs.consecutiveEasy >= 2) {
+  if (rating === "easy" && nextSrs.consecutiveEasy >= 3) {
     const remainingList = currentList.filter((item) => item.id !== itemId);
     const hofList = await getHallOfFameList();
     const hofItem = {
@@ -2884,7 +2884,7 @@ async function updateFavoriteSrs(itemId, rating) {
 
 /**
  * 4択クイズ用SRS更新。
- * 制限時間内の正解を3回連続で達成すると殿堂入りへ移動する。
+ * 制限時間内の正解を4回連続で達成すると殿堂入りへ移動する。
  */
 async function updateFavoriteQuizSrs(itemId, isCorrect, isWithinTimeLimit) {
   const currentList = await getFavorites();
@@ -2903,7 +2903,7 @@ async function updateFavoriteQuizSrs(itemId, isCorrect, isWithinTimeLimit) {
   nextSrs.quizEasyStreak = quizEasyStreak;
   const nowIso = new Date().toISOString();
 
-  if (rating === "easy" && quizEasyStreak >= 3) {
+  if (rating === "easy" && quizEasyStreak >= 4) {
     const remainingList = currentList.filter((item) => item.id !== itemId);
     const hallOfFameList = await getHallOfFameList();
     const hallOfFameItem = {
