@@ -7,18 +7,29 @@ const QUIZ_TIME_LIMIT_KEY = "qtvQuizTimeLimitSec";
 const REVIEW_STUDY_MODE_KEY = "qtvReviewStudyMode";
 const REVIEW_TAG_FILTER_KEY = "qtvReviewTagFilter";
 const REVIEW_SUB_TAG_FILTER_KEY = "qtvReviewSubTagFilter";
+const REVIEW_SELECTED_TAGS_KEY = "qtvReviewSelectedTags";
 const REVIEW_DIRECTION_KEY = "qtvReviewDirection";
 const REVIEW_SHUFFLE_KEY = "qtvReviewShuffleEnabled";
+const ALL_TAGS_TOKEN = "__ALL__";
+const UNTAGGED_TOKEN = "__UNTAGGED__";
+const REVIEW_NO_CHILD_TAG_PREFIX = "__NO_CHILD__:";
 const VOICE_SAMPLE_TEXT_EN = "Hello, this is a voice test.";
 const VOICE_SAMPLE_TEXT_JA = "こんにちは、これは音声テストです";
 const DEFAULT_DAILY_GOAL = 15;
 const DEFAULT_QUIZ_TIME_LIMIT = 10;
 
 const studyModeSelect = document.getElementById("studyModeSelect");
-const tagFilterSelect = document.getElementById("tagFilterSelect");
-const subTagFilterSelect = document.getElementById("subTagFilterSelect");
-const subTagFieldGroup = document.getElementById("subTagFieldGroup");
-const shuffleQuestionsCheckbox = document.getElementById("shuffleQuestionsCheckbox");
+const openReviewTagModalBtn = document.getElementById("openReviewTagModalBtn");
+const selectedReviewTagsBadge = document.getElementById("selectedReviewTagsBadge");
+const reviewTagModalBackdrop = document.getElementById("reviewTagModalBackdrop");
+const closeReviewTagModalBtn = document.getElementById("closeReviewTagModalBtn");
+const applyReviewTagModalBtn = document.getElementById("applyReviewTagModalBtn");
+const selectAllReviewTagsBtn = document.getElementById("selectAllReviewTagsBtn");
+const clearReviewTagsBtn = document.getElementById("clearReviewTagsBtn");
+const reviewTagModalList = document.getElementById("reviewTagModalList");
+const reviewTagValidationMsg = document.getElementById("reviewTagValidationMsg");
+const reviewTagMatchSummary = document.getElementById("reviewTagMatchSummary");
+const shuffleSelect = document.getElementById("shuffleSelect");
 const modeFlashcardBtn = document.getElementById("modeFlashcardBtn");
 const modeQuizBtn = document.getElementById("modeQuizBtn");
 const directionSelect = document.getElementById("directionSelect");
@@ -79,6 +90,9 @@ let dailyGoalTarget = DEFAULT_DAILY_GOAL;
 let dailyResetTimer = null;
 let reviewFormat = "flashcard";
 let reviewShuffleEnabled = false;
+let selectedReviewTags = new Set([ALL_TAGS_TOKEN]);
+let draftSelectedReviewTags = new Set([ALL_TAGS_TOKEN]);
+let expandedReviewParentTags = new Set();
 let reviewVoicePrefs = {
   enVoice: "",
   jaVoice: "",
@@ -365,8 +379,7 @@ function saveAutoSpeakPref(key, value) {
 async function loadReviewSelectionPrefs() {
   const fallback = {
     mode: "srs",
-    tag: "",
-    subTag: "",
+    selectedTags: [ALL_TAGS_TOKEN],
     direction: "en-to-ja"
   };
   if (!hasReviewLocalStorage()) {
@@ -375,6 +388,7 @@ async function loadReviewSelectionPrefs() {
   try {
     const prefs = await getReviewStorage({
       [REVIEW_STUDY_MODE_KEY]: "srs",
+      [REVIEW_SELECTED_TAGS_KEY]: null,
       [REVIEW_TAG_FILTER_KEY]: "",
       [REVIEW_SUB_TAG_FILTER_KEY]: "",
       [REVIEW_DIRECTION_KEY]: "en-to-ja"
@@ -385,13 +399,21 @@ async function loadReviewSelectionPrefs() {
     const direction = ["en-to-ja", "ja-to-en"].includes(prefs[REVIEW_DIRECTION_KEY])
       ? prefs[REVIEW_DIRECTION_KEY]
       : "en-to-ja";
-    const tag = typeof prefs[REVIEW_TAG_FILTER_KEY] === "string"
-      ? prefs[REVIEW_TAG_FILTER_KEY].trim()
-      : "";
-    const subTag = typeof prefs[REVIEW_SUB_TAG_FILTER_KEY] === "string"
-      ? prefs[REVIEW_SUB_TAG_FILTER_KEY].trim()
-      : "";
-    return { mode, tag, subTag, direction };
+    let selectedTags = [ALL_TAGS_TOKEN];
+    if (Array.isArray(prefs[REVIEW_SELECTED_TAGS_KEY])) {
+      selectedTags = prefs[REVIEW_SELECTED_TAGS_KEY];
+    } else if (typeof prefs[REVIEW_TAG_FILTER_KEY] === "string" && prefs[REVIEW_TAG_FILTER_KEY].trim()) {
+      const parent = normalizeTagPath(prefs[REVIEW_TAG_FILTER_KEY]);
+      const sub = normalizeTagPath(prefs[REVIEW_SUB_TAG_FILTER_KEY]);
+      if (parent === ALL_TAGS_TOKEN) {
+        selectedTags = [ALL_TAGS_TOKEN];
+      } else if (parent === UNTAGGED_TOKEN) {
+        selectedTags = [UNTAGGED_TOKEN];
+      } else if (parent) {
+        selectedTags = [sub ? `${parent}/${sub}` : parent];
+      }
+    }
+    return { mode, selectedTags, direction };
   } catch (error) {
     console.error("Failed to load review selection preferences.", error);
     return fallback;
@@ -400,9 +422,9 @@ async function loadReviewSelectionPrefs() {
 
 function saveReviewSelectionPref(key, value) {
   if (!hasReviewLocalStorage()) return;
-  try {
-    chrome.storage.local.set({ [key]: value });
-  } catch (_) {}
+  void setReviewStorage({ [key]: value }).catch((error) => {
+    console.error(`Failed to save review preference "${key}".`, error);
+  });
 }
 
 function clampReviewRate(rate, fallback = 0.98) {
@@ -509,7 +531,7 @@ function syncReviewVoiceSettingsUI() {
   if (enRateValue) enRateValue.textContent = `${reviewVoicePrefs.enRate.toFixed(2)}x`;
   if (jaRateRange) jaRateRange.value = String(reviewVoicePrefs.jaRate);
   if (jaRateValue) jaRateValue.textContent = `${reviewVoicePrefs.jaRate.toFixed(2)}x`;
-  if (shuffleQuestionsCheckbox) shuffleQuestionsCheckbox.checked = reviewShuffleEnabled;
+  if (shuffleSelect) shuffleSelect.value = reviewShuffleEnabled ? "on" : "off";
 }
 
 function speakPreviewSample(side) {
@@ -643,7 +665,7 @@ function parseTagHierarchy(rawTags) {
   const childMap = new Map();
 
   tags.forEach((rawTag) => {
-    const cleaned = String(rawTag || "").trim().replace(/^#+/, "");
+    const cleaned = normalizeTagPath(rawTag);
     if (!cleaned) return;
 
     if (cleaned.includes("/")) {
@@ -676,115 +698,436 @@ function getAllMergedRawTags() {
   return Array.from(new Set([...customTags, ...fromItems]));
 }
 
-function setSubTagVisibility(visible) {
-  if (subTagFilterSelect) subTagFilterSelect.style.display = visible ? "" : "none";
-  if (subTagFieldGroup) subTagFieldGroup.style.display = visible ? "" : "none";
+function normalizeTagPath(rawTag) {
+  return String(rawTag || "")
+    .trim()
+    .replace(/^#+/, "")
+    .split("/")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join("/");
 }
 
-function syncSubTagSelect(parentTag, initialSubTag = "") {
-  if (!subTagFilterSelect) return;
+function getAvailableReviewTagTokens() {
+  return [ALL_TAGS_TOKEN, UNTAGGED_TOKEN, ...getReviewAllAvailableTagKeys()];
+}
 
-  if (!parentTag || parentTag === "__ALL__" || parentTag === "__UNTAGGED__") {
-    subTagFilterSelect.innerHTML = '<option value="">選択しない</option>';
-    subTagFilterSelect.value = "";
-    setSubTagVisibility(false);
-    return;
-  }
+function getReviewNoChildTagKey(parentName) {
+  return `${REVIEW_NO_CHILD_TAG_PREFIX}${parentName}`;
+}
 
-  const { childMap } = parseTagHierarchy(getAllMergedRawTags());
-  const children = childMap.has(parentTag) ? Array.from(childMap.get(parentTag)) : [];
-  if (children.length === 0) {
-    subTagFilterSelect.innerHTML = '<option value="">選択しない</option>';
-    subTagFilterSelect.value = "";
-    setSubTagVisibility(false);
-    return;
-  }
+function getReviewNoChildParentName(key) {
+  const value = String(key || "");
+  if (!value.startsWith(REVIEW_NO_CHILD_TAG_PREFIX)) return null;
+  return value.slice(REVIEW_NO_CHILD_TAG_PREFIX.length).trim() || null;
+}
 
-  subTagFilterSelect.innerHTML = "";
-  const defaultOption = document.createElement("option");
-  defaultOption.value = "";
-  defaultOption.textContent = "選択しない";
-  subTagFilterSelect.appendChild(defaultOption);
-
-  children.forEach((childName) => {
-    const option = document.createElement("option");
-    option.value = childName;
-    option.textContent = `#${childName}`;
-    subTagFilterSelect.appendChild(option);
+function getReviewAllAvailableTagKeys() {
+  const { parents, childMap } = parseTagHierarchy(getAllMergedRawTags());
+  const tokens = [];
+  parents.forEach((parentName) => {
+    tokens.push(parentName);
+    const children = childMap.has(parentName) ? Array.from(childMap.get(parentName)) : [];
+    children.forEach((childName) => {
+      if (childName && childName !== parentName) {
+        tokens.push(`${parentName}/${childName}`);
+      }
+    });
+    const noChildKey = getReviewNoChildTagKey(parentName);
+    if (getReviewTagMatchedCount(new Set([noChildKey])) > 0) {
+      tokens.push(noChildKey);
+    }
   });
+  return tokens;
+}
 
-  const normalizedSubTag = String(initialSubTag || "").trim().replace(/^#+/, "");
-  subTagFilterSelect.value = children.includes(normalizedSubTag) ? normalizedSubTag : "";
-  setSubTagVisibility(true);
+function sanitizeReviewTagSelection(rawTokens) {
+  const available = new Set(getAvailableReviewTagTokens());
+  const list = Array.isArray(rawTokens) ? rawTokens : [];
+  const next = new Set();
+  list.forEach((token) => {
+    if (token === ALL_TAGS_TOKEN || token === UNTAGGED_TOKEN) {
+      if (available.has(token)) next.add(token);
+      return;
+    }
+    const normalized = normalizeTagPath(token);
+    if (normalized && available.has(normalized)) next.add(normalized);
+  });
+  if (next.has(ALL_TAGS_TOKEN)) return new Set([ALL_TAGS_TOKEN]);
+  if (next.size === 0) next.add(ALL_TAGS_TOKEN);
+  return next;
+}
+
+function getItemNormalizedTags(item) {
+  const tags = Array.isArray(item && item.tags) ? item.tags : [];
+  return tags.map(normalizeTagPath).filter(Boolean);
+}
+
+function itemMatchesTagToken(item, token) {
+  if (token === ALL_TAGS_TOKEN) return true;
+  const itemTags = getItemNormalizedTags(item);
+  if (token === UNTAGGED_TOKEN) return itemTags.length === 0;
+  const noChildParent = getReviewNoChildParentName(token);
+  if (noChildParent) {
+    const hasParent = itemTags.some((tag) =>
+      tag === noChildParent || tag.startsWith(`${noChildParent}/`)
+    );
+    const hasChild = itemTags.some((tag) => tag.startsWith(`${noChildParent}/`));
+    return hasParent && !hasChild;
+  }
+  return itemTags.some((tag) => tag === token || tag.startsWith(`${token}/`));
+}
+
+function getReviewTagMatchedCount(tagSet) {
+  if (!tagSet || tagSet.size === 0) return 0;
+  if (tagSet.has(ALL_TAGS_TOKEN)) return allItems.length;
+  const activeTokens = Array.from(tagSet);
+  return allItems.filter((item) =>
+    activeTokens.some((token) => itemMatchesTagToken(item, token))
+  ).length;
 }
 
 function getTagFilteredItems() {
-  const selectedParent = tagFilterSelect.value;
-  const selectedSub =
-    subTagFilterSelect && subTagFilterSelect.style.display !== "none"
-      ? String(subTagFilterSelect.value || "").trim()
-      : "";
+  if (selectedReviewTags.has(ALL_TAGS_TOKEN)) return allItems;
+  const activeTokens = Array.from(selectedReviewTags);
+  if (activeTokens.length === 0) return [];
+  return allItems.filter((item) =>
+    activeTokens.some((token) => itemMatchesTagToken(item, token))
+  );
+}
 
-  if (selectedParent === "__ALL__") return allItems;
-  if (selectedParent === "__UNTAGGED__") {
-    return allItems.filter((item) => !item.tags || item.tags.length === 0);
+function getSelectedSingleParentTagName(tagSet) {
+  if (!tagSet || tagSet.has(ALL_TAGS_TOKEN) || tagSet.has(UNTAGGED_TOKEN) || tagSet.size === 0) {
+    return null;
+  }
+  const tokens = Array.from(tagSet);
+  if (tokens.length === 1 && !tokens[0].includes("/") && !tokens[0].startsWith(REVIEW_NO_CHILD_TAG_PREFIX)) {
+    return tokens[0];
+  }
+  const parentNames = new Set();
+  for (const token of tokens) {
+    const parentName =
+      token !== UNTAGGED_TOKEN &&
+      !token.includes("/") &&
+      !token.startsWith(REVIEW_NO_CHILD_TAG_PREFIX)
+        ? token
+        : getReviewTokenParentName(token);
+    if (!parentName) return null;
+    parentNames.add(parentName);
+    if (parentNames.size > 1) return null;
+  }
+  const [onlyParent] = Array.from(parentNames);
+  if (!onlyParent) return null;
+  const childTokens = getReviewChildSelectionTokens(onlyParent);
+  const expectedSet = new Set([onlyParent, ...childTokens]);
+  if (tokens.some((token) => token === onlyParent) && tokens.every((token) => expectedSet.has(token))) {
+    return onlyParent;
+  }
+  return null;
+}
+
+function isAllReviewTagsSelected(tagSet) {
+  if (!tagSet || tagSet.size === 0) return false;
+  if (tagSet.has(ALL_TAGS_TOKEN)) return true;
+  const allKeys = new Set([...getReviewAllAvailableTagKeys(), UNTAGGED_TOKEN]);
+  return allKeys.size > 0 && Array.from(allKeys).every((key) => tagSet.has(key));
+}
+
+function updateSelectedReviewTagsBadge() {
+  if (!selectedReviewTagsBadge) return;
+  if (isAllReviewTagsSelected(selectedReviewTags)) {
+    selectedReviewTagsBadge.textContent = "全件";
+    return;
+  }
+  const count = selectedReviewTags.size;
+  if (count === 0) {
+    selectedReviewTagsBadge.textContent = "0件";
+    return;
+  }
+  const singleParent = getSelectedSingleParentTagName(selectedReviewTags);
+  if (singleParent) {
+    selectedReviewTagsBadge.textContent = `#${singleParent}`;
+    return;
+  }
+  if (count === 1) {
+    const only = Array.from(selectedReviewTags)[0];
+    selectedReviewTagsBadge.textContent = only === UNTAGGED_TOKEN ? "未設定" : `#${only}`;
+    return;
+  }
+  selectedReviewTagsBadge.textContent = `${count}件`;
+}
+
+function getChildTokensForParent(parentName) {
+  const { childMap } = parseTagHierarchy(getAllMergedRawTags());
+  const children = childMap.has(parentName) ? Array.from(childMap.get(parentName)) : [];
+  return children
+    .filter((childName) => childName && childName !== parentName)
+    .map((childName) => `${parentName}/${childName}`);
+}
+
+function getReviewChildSelectionTokens(parentName) {
+  const keys = getChildTokensForParent(parentName);
+  const noChildKey = getReviewNoChildTagKey(parentName);
+  if (getReviewTagMatchedCount(new Set([noChildKey])) > 0) keys.push(noChildKey);
+  return keys;
+}
+
+function getReviewTokenParentName(token) {
+  const noChildParent = getReviewNoChildParentName(token);
+  if (noChildParent) return noChildParent;
+  const slashIndex = String(token || "").indexOf("/");
+  return slashIndex > 0 ? token.slice(0, slashIndex).trim() : null;
+}
+
+function collectReviewExpandedParentsFromDraft() {
+  const expanded = new Set();
+  if (!draftSelectedReviewTags || draftSelectedReviewTags.has(ALL_TAGS_TOKEN)) return expanded;
+  draftSelectedReviewTags.forEach((token) => {
+    const parentName = getReviewTokenParentName(token);
+    if (parentName) expanded.add(parentName);
+  });
+  return expanded;
+}
+
+function isReviewDraftTokenChecked(token) {
+  if (draftSelectedReviewTags.has(ALL_TAGS_TOKEN)) return true;
+  if (token === UNTAGGED_TOKEN) return draftSelectedReviewTags.has(UNTAGGED_TOKEN);
+  const parentName = getReviewTokenParentName(token);
+  if (parentName && draftSelectedReviewTags.has(parentName)) return true;
+  if (token.includes(REVIEW_NO_CHILD_TAG_PREFIX)) {
+    return draftSelectedReviewTags.has(token);
+  }
+  if (token.includes("/")) return draftSelectedReviewTags.has(token);
+  const childTokens = getReviewChildSelectionTokens(token);
+  return (
+    draftSelectedReviewTags.has(token) ||
+    (childTokens.length > 0 && childTokens.every((childToken) => draftSelectedReviewTags.has(childToken)))
+  );
+}
+
+function toggleReviewDraftToken(token, checked) {
+  if (draftSelectedReviewTags.has(ALL_TAGS_TOKEN)) {
+    draftSelectedReviewTags = new Set([
+      ...getReviewAllAvailableTagKeys(),
+      UNTAGGED_TOKEN
+    ]);
   }
 
-  return allItems.filter((item) => {
-    const tags = Array.isArray(item.tags) ? item.tags : [];
-    return tags.some((rawTag) => {
-      const cleaned = String(rawTag || "").trim().replace(/^#+/, "");
-      if (!cleaned) return false;
-      if (selectedSub) {
-        return cleaned === `${selectedParent}/${selectedSub}`;
+  if (token === UNTAGGED_TOKEN) {
+    if (checked) draftSelectedReviewTags.add(token);
+    else draftSelectedReviewTags.delete(token);
+    return;
+  }
+
+  if (!token.includes("/") && !token.startsWith(REVIEW_NO_CHILD_TAG_PREFIX)) {
+    const childTokens = getReviewChildSelectionTokens(token);
+    if (checked) {
+      draftSelectedReviewTags.add(token);
+      childTokens.forEach((childToken) => draftSelectedReviewTags.add(childToken));
+    } else {
+      draftSelectedReviewTags.delete(token);
+      childTokens.forEach((childToken) => draftSelectedReviewTags.delete(childToken));
+    }
+    return;
+  }
+
+  const parentName = getReviewTokenParentName(token);
+  if (checked) {
+    draftSelectedReviewTags.add(token);
+    if (parentName) {
+      const childTokens = getReviewChildSelectionTokens(parentName);
+      if (childTokens.length > 0 && childTokens.every((childToken) => draftSelectedReviewTags.has(childToken))) {
+        draftSelectedReviewTags.add(parentName);
       }
-      return cleaned === selectedParent || cleaned.startsWith(`${selectedParent}/`);
-    });
+    }
+  } else {
+    draftSelectedReviewTags.delete(token);
+    if (parentName) draftSelectedReviewTags.delete(parentName);
+  }
+}
+
+function updateReviewDraftTagSummary() {
+  if (!reviewTagMatchSummary) return;
+  if (draftSelectedReviewTags.size === 0) {
+    reviewTagMatchSummary.textContent = "未選択（0タグ）";
+    return;
+  }
+  const matchedCount = getReviewTagMatchedCount(draftSelectedReviewTags);
+  const labelCount = draftSelectedReviewTags.has(ALL_TAGS_TOKEN)
+    ? getReviewAllAvailableTagKeys().length + 1
+    : draftSelectedReviewTags.size;
+  reviewTagMatchSummary.textContent = `対象: ${matchedCount}件（${labelCount}タグ選択）`;
+}
+
+function setReviewTagValidationMessage(message = "") {
+  if (reviewTagValidationMsg) reviewTagValidationMsg.textContent = message;
+}
+
+function syncReviewTagModalCheckboxes() {
+  if (!reviewTagModalList) return;
+  const inputs = reviewTagModalList.querySelectorAll('input[type="checkbox"][data-tag-token]');
+  inputs.forEach((input) => {
+    const token = input.getAttribute("data-tag-token");
+    if (token) input.checked = isReviewDraftTokenChecked(token);
   });
 }
 
-function populateTagSelect(initialTag = "__ALL__", initialSubTag = "") {
-  const { parents } = parseTagHierarchy(getAllMergedRawTags());
+function renderReviewTagModalList() {
+  if (!reviewTagModalList) return;
+  reviewTagModalList.innerHTML = "";
 
-  tagFilterSelect.innerHTML = "";
-  const allOpt = document.createElement("option");
-  allOpt.value = "__ALL__";
-  allOpt.textContent = "すべて";
-  tagFilterSelect.appendChild(allOpt);
+  const createRow = (token, labelText, count, isChild, onToggle) => {
+    const label = document.createElement("label");
+    label.className = "tag-check-item" + (isChild ? " is-child" : "");
 
-  const untaggedOpt = document.createElement("option");
-  untaggedOpt.value = "__UNTAGGED__";
-  untaggedOpt.textContent = "タグ未設定";
-  tagFilterSelect.appendChild(untaggedOpt);
+    const left = document.createElement("span");
+    left.className = "tag-check-left";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.setAttribute("data-tag-token", token);
+    checkbox.checked = isReviewDraftTokenChecked(token);
+    checkbox.addEventListener("change", () => {
+      onToggle(checkbox.checked);
+      syncReviewTagModalCheckboxes();
+      setReviewTagValidationMessage("");
+      updateReviewDraftTagSummary();
+    });
 
+    const text = document.createElement("span");
+    text.textContent = labelText;
+    const countSpan = document.createElement("span");
+    countSpan.className = "tag-check-count";
+    countSpan.textContent = `${count}件`;
+    left.append(checkbox, text);
+    label.append(left, countSpan);
+    return label;
+  };
+
+  const { parents, childMap } = parseTagHierarchy(getAllMergedRawTags());
   parents.forEach((parentName) => {
-    const opt = document.createElement("option");
-    opt.value = parentName;
-    opt.textContent = `#${parentName}`;
-    tagFilterSelect.appendChild(opt);
+    const childTokens = getChildTokensForParent(parentName);
+    const hasChildren = childTokens.length > 0;
+    const noChildKey = getReviewNoChildTagKey(parentName);
+    const noChildCount = getReviewTagMatchedCount(new Set([noChildKey]));
+    const showNoChildRow = hasChildren && noChildCount > 0;
+    const isExpanded = hasChildren && expandedReviewParentTags.has(parentName);
+
+    const container = document.createElement("div");
+    const row = document.createElement("div");
+    row.className = "tag-parent-row";
+    const parentLabel = createRow(
+      parentName,
+      `#${parentName}`,
+      getReviewTagMatchedCount(new Set([parentName])),
+      false,
+      (checked) => {
+        toggleReviewDraftToken(parentName, checked);
+      }
+    );
+    row.appendChild(parentLabel);
+
+    let childrenGroup = null;
+    if (hasChildren) {
+      const expandBtn = document.createElement("button");
+      expandBtn.type = "button";
+      expandBtn.className = "tag-expand-btn";
+      expandBtn.textContent = isExpanded ? "▽" : "△";
+      expandBtn.setAttribute("aria-expanded", String(isExpanded));
+      expandBtn.setAttribute("aria-label", `${parentName}の子タグを${isExpanded ? "閉じる" : "開く"}`);
+
+      childrenGroup = document.createElement("div");
+      childrenGroup.className = "tag-children-group" + (isExpanded ? " is-expanded" : "");
+      expandBtn.addEventListener("click", () => {
+        const nextExpanded = !expandedReviewParentTags.has(parentName);
+        if (nextExpanded) expandedReviewParentTags.add(parentName);
+        else expandedReviewParentTags.delete(parentName);
+        expandBtn.textContent = nextExpanded ? "▽" : "△";
+        expandBtn.setAttribute("aria-expanded", String(nextExpanded));
+        expandBtn.setAttribute(
+          "aria-label",
+          `${parentName}の子タグを${nextExpanded ? "閉じる" : "開く"}`
+        );
+        childrenGroup.classList.toggle("is-expanded", nextExpanded);
+      });
+
+      childTokens.forEach((childToken) => {
+        const childName = childToken.slice(childToken.indexOf("/") + 1);
+        childrenGroup.appendChild(
+          createRow(
+            childToken,
+            `└ #${childName}`,
+            getReviewTagMatchedCount(new Set([childToken])),
+            true,
+            (checked) => {
+              toggleReviewDraftToken(childToken, checked);
+            }
+          )
+        );
+      });
+      if (showNoChildRow) {
+        childrenGroup.appendChild(
+          createRow(
+            noChildKey,
+            "└ 未設定",
+            noChildCount,
+            true,
+            (checked) => {
+              toggleReviewDraftToken(noChildKey, checked);
+            }
+          )
+        );
+      }
+      row.appendChild(expandBtn);
+    }
+
+    container.appendChild(row);
+    if (childrenGroup) container.appendChild(childrenGroup);
+    reviewTagModalList.appendChild(container);
   });
 
-  let resolvedParent = String(initialTag || "").trim().replace(/^#+/, "");
-  let resolvedSubTag = String(initialSubTag || "").trim().replace(/^#+/, "");
-  if (resolvedParent.includes("/")) {
-    const slashIndex = resolvedParent.indexOf("/");
-    if (!resolvedSubTag) {
-      resolvedSubTag = resolvedParent.slice(slashIndex + 1).trim();
-    }
-    resolvedParent = resolvedParent.slice(0, slashIndex).trim();
-  }
+  reviewTagModalList.appendChild(
+    createRow(
+      UNTAGGED_TOKEN,
+      "タグ未設定",
+      getReviewTagMatchedCount(new Set([UNTAGGED_TOKEN])),
+      false,
+      (checked) => toggleReviewDraftToken(UNTAGGED_TOKEN, checked)
+    )
+  );
+  updateReviewDraftTagSummary();
+}
 
-  if (
-    resolvedParent === "__ALL__" ||
-    resolvedParent === "__UNTAGGED__" ||
-    parents.includes(resolvedParent)
-  ) {
-    tagFilterSelect.value = resolvedParent || "__ALL__";
-  } else {
-    tagFilterSelect.value = "__ALL__";
+function openReviewTagModal() {
+  draftSelectedReviewTags = new Set(selectedReviewTags);
+  expandedReviewParentTags = collectReviewExpandedParentsFromDraft();
+  setReviewTagValidationMessage("");
+  renderReviewTagModalList();
+  if (reviewTagModalBackdrop) {
+    reviewTagModalBackdrop.classList.add("is-open");
+    closeReviewTagModalBtn?.focus();
   }
+}
 
-  syncSubTagSelect(tagFilterSelect.value, resolvedSubTag);
+function closeReviewTagModal() {
+  setReviewTagValidationMessage("");
+  if (reviewTagModalBackdrop) {
+    reviewTagModalBackdrop.classList.remove("is-open");
+    openReviewTagModalBtn?.focus();
+  }
+}
+
+async function applyReviewTagModalSelection() {
+  if (draftSelectedReviewTags.size === 0) {
+    setReviewTagValidationMessage("タグを1つ以上選んでください");
+    return;
+  }
+  setReviewTagValidationMessage("");
+  selectedReviewTags = new Set(draftSelectedReviewTags);
+  updateSelectedReviewTagsBadge();
+  saveReviewSelectionPref(REVIEW_SELECTED_TAGS_KEY, Array.from(selectedReviewTags));
+  if (reviewFormat === "quiz") await refreshAllKnownItemsForQuiz();
+  rebuildSession();
+  closeReviewTagModal();
 }
 
 function clearQuizTimer() {
@@ -1918,15 +2261,28 @@ studyModeSelect.addEventListener("change", () => {
   saveReviewSelectionPref(REVIEW_STUDY_MODE_KEY, studyModeSelect.value);
   rebuildSession();
 });
-tagFilterSelect.addEventListener("change", () => {
-  syncSubTagSelect(tagFilterSelect.value, "");
-  saveReviewSelectionPref(REVIEW_TAG_FILTER_KEY, tagFilterSelect.value);
-  saveReviewSelectionPref(REVIEW_SUB_TAG_FILTER_KEY, "");
-  rebuildSession();
+openReviewTagModalBtn?.addEventListener("click", openReviewTagModal);
+closeReviewTagModalBtn?.addEventListener("click", closeReviewTagModal);
+applyReviewTagModalBtn?.addEventListener("click", () => {
+  void applyReviewTagModalSelection();
 });
-subTagFilterSelect?.addEventListener("change", () => {
-  saveReviewSelectionPref(REVIEW_SUB_TAG_FILTER_KEY, subTagFilterSelect.value);
-  rebuildSession();
+reviewTagModalBackdrop?.addEventListener("click", (event) => {
+  if (event.target === reviewTagModalBackdrop) closeReviewTagModal();
+});
+selectAllReviewTagsBtn?.addEventListener("click", () => {
+  draftSelectedReviewTags = new Set([
+    ...getReviewAllAvailableTagKeys(),
+    UNTAGGED_TOKEN
+  ]);
+  expandedReviewParentTags = collectReviewExpandedParentsFromDraft();
+  setReviewTagValidationMessage("");
+  renderReviewTagModalList();
+});
+clearReviewTagsBtn?.addEventListener("click", () => {
+  draftSelectedReviewTags.clear();
+  expandedReviewParentTags.clear();
+  setReviewTagValidationMessage("");
+  renderReviewTagModalList();
 });
 if (modeFlashcardBtn) {
   modeFlashcardBtn.addEventListener("click", () => setReviewFormatMode("flashcard"));
@@ -1972,8 +2328,8 @@ reviewSettingsBackdrop?.addEventListener("click", (event) => {
   }
 });
 
-shuffleQuestionsCheckbox?.addEventListener("change", () => {
-  reviewShuffleEnabled = shuffleQuestionsCheckbox.checked;
+shuffleSelect?.addEventListener("change", () => {
+  reviewShuffleEnabled = shuffleSelect.value === "on";
   void saveReviewShufflePref();
   rebuildSession();
 });
@@ -2022,6 +2378,10 @@ if (openListeningFromReviewBtn) {
 }
 
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && reviewTagModalBackdrop?.classList.contains("is-open")) {
+    closeReviewTagModal();
+    return;
+  }
   if (e.key === "Escape" && reviewSettingsBackdrop?.classList.contains("is-open")) {
     closeReviewSettingsModal();
     return;
@@ -2140,13 +2500,6 @@ async function initReviewPage() {
   const selectionPrefs = await loadReviewSelectionPrefs();
   const params = new URLSearchParams(window.location.search);
   const queryTag = params.get("tag");
-  const savedTag =
-    typeof selectionPrefs.tag === "string" && selectionPrefs.tag.trim()
-      ? selectionPrefs.tag.trim()
-      : "";
-  const initialTag =
-    savedTag || (queryTag && queryTag.trim() ? queryTag.trim() : "__ALL__");
-  const initialSubTag = savedTag ? selectionPrefs.subTag : "";
   const initialMode = params.get("mode");
   if (initialMode === "manual" || initialMode === "srs" || initialMode === "practice") {
     studyModeSelect.value = initialMode;
@@ -2154,8 +2507,20 @@ async function initReviewPage() {
     studyModeSelect.value = selectionPrefs.mode;
   }
   directionSelect.value = selectionPrefs.direction;
-
-  populateTagSelect(initialTag, initialSubTag);
+  if (queryTag && queryTag.trim()) {
+    const normalizedQueryTag = normalizeTagPath(queryTag);
+    selectedReviewTags = sanitizeReviewTagSelection([
+      normalizedQueryTag === ALL_TAGS_TOKEN
+        ? ALL_TAGS_TOKEN
+        : normalizedQueryTag === UNTAGGED_TOKEN
+          ? UNTAGGED_TOKEN
+          : normalizedQueryTag
+    ]);
+  } else {
+    selectedReviewTags = sanitizeReviewTagSelection(selectionPrefs.selectedTags);
+  }
+  updateSelectedReviewTagsBadge();
+  if (shuffleSelect) shuffleSelect.value = reviewShuffleEnabled ? "on" : "off";
   await loadDailyGoalAndLearned();
   if (todayAddedSummaryText && typeof getTodayAddedCount === "function") {
     const todayCount = await getTodayAddedCount();
@@ -2167,34 +2532,69 @@ async function initReviewPage() {
 
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener(async (changes, areaName) => {
-      if (
-        areaName !== "local" ||
-        !(
-          changes[CUSTOM_TAGS_STORAGE_KEY] ||
-          changes[PARENT_TAG_ORDER_STORAGE_KEY] ||
-          changes[CHILD_TAG_ORDER_STORAGE_KEY]
-        )
-      ) {
-        return;
+      if (areaName !== "local") return;
+      const tagsChanged = Boolean(
+        changes[CUSTOM_TAGS_STORAGE_KEY] ||
+        changes[PARENT_TAG_ORDER_STORAGE_KEY] ||
+        changes[CHILD_TAG_ORDER_STORAGE_KEY] ||
+        changes[FAVORITES_STORAGE_KEY]
+      );
+      if (tagsChanged) {
+        const [nextItems, nextCustomTags, nextParentOrder, nextChildOrder] = await Promise.all([
+          changes[FAVORITES_STORAGE_KEY] ? getFavorites() : Promise.resolve(allItems),
+          changes[CUSTOM_TAGS_STORAGE_KEY] ? getCustomTags() : Promise.resolve(customTags),
+          changes[PARENT_TAG_ORDER_STORAGE_KEY] && typeof getParentTagOrder === "function"
+            ? getParentTagOrder()
+            : Promise.resolve(parentTagOrder),
+          changes[CHILD_TAG_ORDER_STORAGE_KEY] && typeof getChildTagOrder === "function"
+            ? getChildTagOrder()
+            : Promise.resolve(childTagOrder)
+        ]);
+        allItems = Array.isArray(nextItems) ? nextItems : [];
+        customTags = Array.isArray(nextCustomTags) ? nextCustomTags : [];
+        parentTagOrder = Array.isArray(nextParentOrder) ? nextParentOrder : [];
+        childTagOrder =
+          nextChildOrder && typeof nextChildOrder === "object" ? nextChildOrder : {};
       }
 
-      const [nextCustomTags, nextParentOrder, nextChildOrder] = await Promise.all([
-        getCustomTags(),
-        typeof getParentTagOrder === "function" ? getParentTagOrder() : Promise.resolve([]),
-        typeof getChildTagOrder === "function" ? getChildTagOrder() : Promise.resolve({})
-      ]);
-      customTags = Array.isArray(nextCustomTags) ? nextCustomTags : [];
-      parentTagOrder = Array.isArray(nextParentOrder) ? nextParentOrder : [];
-      childTagOrder =
-        nextChildOrder && typeof nextChildOrder === "object" ? nextChildOrder : {};
+      let selectionChanged = false;
+      if (changes[REVIEW_SELECTED_TAGS_KEY] && Array.isArray(changes[REVIEW_SELECTED_TAGS_KEY].newValue)) {
+        const nextSelection = sanitizeReviewTagSelection(changes[REVIEW_SELECTED_TAGS_KEY].newValue);
+        selectionChanged =
+          nextSelection.size !== selectedReviewTags.size ||
+          Array.from(nextSelection).some((token) => !selectedReviewTags.has(token));
+        selectedReviewTags = nextSelection;
+        updateSelectedReviewTagsBadge();
+        if (reviewTagModalBackdrop?.classList.contains("is-open")) {
+          draftSelectedReviewTags = new Set(selectedReviewTags);
+          expandedReviewParentTags = collectReviewExpandedParentsFromDraft();
+        }
+      } else if (tagsChanged) {
+        const nextSelection = sanitizeReviewTagSelection(Array.from(selectedReviewTags));
+        selectionChanged =
+          nextSelection.size !== selectedReviewTags.size ||
+          Array.from(nextSelection).some((token) => !selectedReviewTags.has(token));
+        selectedReviewTags = nextSelection;
+        updateSelectedReviewTagsBadge();
+        if (reviewTagModalBackdrop?.classList.contains("is-open")) {
+          draftSelectedReviewTags = new Set(selectedReviewTags);
+          expandedReviewParentTags = collectReviewExpandedParentsFromDraft();
+        }
+      }
 
-      const currentParent = tagFilterSelect.value;
-      const currentSub = subTagFilterSelect ? subTagFilterSelect.value : "";
-      populateTagSelect(currentParent, currentSub);
-      if (reviewFormat === "quiz" && quizStarted) {
-        renderQuizQuestionCard();
-      } else if (reviewFormat !== "quiz" && flashcardStarted) {
-        renderCurrentCard();
+      let shuffleChanged = false;
+      if (changes[REVIEW_SHUFFLE_KEY]) {
+        const nextShuffleEnabled = Boolean(changes[REVIEW_SHUFFLE_KEY].newValue);
+        shuffleChanged = nextShuffleEnabled !== reviewShuffleEnabled;
+        reviewShuffleEnabled = nextShuffleEnabled;
+        if (shuffleSelect) shuffleSelect.value = reviewShuffleEnabled ? "on" : "off";
+      }
+
+      if (reviewTagModalBackdrop?.classList.contains("is-open")) {
+        renderReviewTagModalList();
+      }
+      if (tagsChanged || selectionChanged || shuffleChanged) {
+        rebuildSession();
       }
     });
   }
