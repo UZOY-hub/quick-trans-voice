@@ -1934,9 +1934,6 @@ async function initReviewPage() {
   if (todayAddedSummaryText && typeof getTodayAddedCount === "function") {
     const todayCount = await getTodayAddedCount();
     todayAddedSummaryText.textContent = `本日の新規追加 ${todayCount} / ${DAILY_ADD_LIMIT}件`;
-    if (todayCount > DAILY_ADD_LIMIT) {
-      todayAddedSummaryText.style.color = "#fcd34d";
-    }
   }
   await updateReviewHallOfFameBanner();
   updateShortcutHint();

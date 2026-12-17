@@ -9,7 +9,7 @@ const BULK_IMPORT_COMMON_SUB_TAG_KEY = "qtvBulkImportCommonSubTag";
 let hofExportActionMode = "copy";
 let hofExportActionReady = Promise.resolve();
 let syncHofExportActionUiFn = null;
-const DAILY_ADD_LIMIT = 20;
+const DAILY_ADD_LIMIT = 30;
 let favoritesParentTagOrder = [];
 let favoritesChildTagOrder = {};
 
@@ -1839,7 +1839,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     };
 
     tagFilterList.appendChild(createFilterChip("すべて", "__ALL__"));
-    tagFilterList.appendChild(createFilterChip("タグ未設定", "__UNTAGGED__"));
+    tagFilterList.appendChild(createFilterChip("未設定", "__UNTAGGED__"));
 
     parentTags.forEach((tag) => {
       tagFilterList.appendChild(
