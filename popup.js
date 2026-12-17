@@ -3,10 +3,10 @@ const autoSpeakRow = document.getElementById("autoSpeakRow");
 const autoSpeakCheckbox = document.getElementById("autoSpeakCheckbox");
 const enSelect = document.getElementById("enVoiceSelect");
 const jaSelect = document.getElementById("jaVoiceSelect");
-const rateRange = document.getElementById("rateRange");
-const rateValue = document.getElementById("rateValue");
-const saveBtn = document.getElementById("saveBtn");
-const testBtn = document.getElementById("testBtn");
+const enRateRange = document.getElementById("enRateRange");
+const enRateValue = document.getElementById("enRateValue");
+const jaRateRange = document.getElementById("jaRateRange");
+const jaRateValue = document.getElementById("jaRateValue");
 const voiceSettingsBody = document.getElementById("voiceSettingsBody");
 const toggleVoiceSettingsBtn = document.getElementById("toggleVoiceSettingsBtn");
 const voiceCollapseBadge = document.getElementById("voiceCollapseBadge");
@@ -257,10 +257,38 @@ function syncAutoSpeakAvailability() {
   autoSpeakRow.classList.toggle("is-disabled", !popupOn);
 }
 
-function clampRate(rate) {
+function clampRate(rate, fallback = 0.98) {
   const num = Number(rate);
-  if (!Number.isFinite(num)) return 0.98;
+  if (!Number.isFinite(num)) return fallback;
   return Math.min(2.0, Math.max(0.5, num));
+}
+
+function savePopupSettings(showSavedNotice = false) {
+  if (!chrome || !chrome.storage || !chrome.storage.local) return;
+  const popupEnabled = Boolean(popupEnabledCheckbox.checked);
+  const autoSpeak = Boolean(autoSpeakCheckbox.checked);
+  const customVoiceEn = enSelect.value;
+  const customVoiceJa = jaSelect.value;
+  const speechRate = clampRate(enRateRange ? enRateRange.value : 0.98, 0.98);
+  const speechRateJa = clampRate(jaRateRange ? jaRateRange.value : 1.0, 1.0);
+
+  chrome.storage.local.set(
+    { popupEnabled, autoSpeak, customVoiceEn, customVoiceJa, speechRate, speechRateJa },
+    () => {
+      if (chrome.runtime && chrome.runtime.lastError) {
+        if (statusEl) statusEl.textContent = "設定を保存できませんでした。";
+        return;
+      }
+      if (showSavedNotice && statusEl) {
+        statusEl.textContent = "設定を自動保存しました。";
+        setTimeout(() => {
+          if (statusEl && statusEl.textContent === "設定を自動保存しました。") {
+            statusEl.textContent = "";
+          }
+        }, 1500);
+      }
+    }
+  );
 }
 
 function hasJapaneseText(text) {
@@ -301,13 +329,15 @@ function speakWithCurrentSettings(text, lang) {
   window.speechSynthesis.cancel();
 
   const resolvedLang = lang || detectLanguage(text);
-  const voiceName = resolvedLang.toLowerCase().startsWith("en")
-    ? enSelect.value
-    : jaSelect.value;
+  const isEn = resolvedLang.toLowerCase().startsWith("en");
+  const voiceName = isEn ? enSelect.value : jaSelect.value;
+  const rate = isEn
+    ? clampRate(enRateRange ? enRateRange.value : 0.98, 0.98)
+    : clampRate(jaRateRange ? jaRateRange.value : 1.0, 1.0);
 
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = resolvedLang;
-  utter.rate = clampRate(rateRange.value);
+  utter.rate = rate;
 
   const voice = pickVoiceForPopup(resolvedLang, voiceName);
   if (voice) {
@@ -537,9 +567,16 @@ function populateSelect(selectEl, voices, langPrefix, savedVoiceName) {
   }
 }
 
-function updateRateLabel() {
-  const val = clampRate(rateRange.value).toFixed(2);
-  rateValue.textContent = `${val}x`;
+function updateEnRateLabel() {
+  if (!enRateRange || !enRateValue) return;
+  const val = clampRate(enRateRange.value, 0.98).toFixed(2);
+  enRateValue.textContent = `${val}x`;
+}
+
+function updateJaRateLabel() {
+  if (!jaRateRange || !jaRateValue) return;
+  const val = clampRate(jaRateRange.value, 1.0).toFixed(2);
+  jaRateValue.textContent = `${val}x`;
 }
 
 function init() {
@@ -549,6 +586,7 @@ function init() {
       customVoiceEn: "",
       customVoiceJa: "",
       speechRate: 0.98,
+      speechRateJa: 1.0,
       autoSpeak: true,
       [VOICE_SETTINGS_COLLAPSED_KEY]: true
     },
@@ -561,9 +599,14 @@ function init() {
       autoSpeakCheckbox.checked = prefs.autoSpeak !== false;
       syncAutoSpeakAvailability();
 
-      const rate = clampRate(prefs.speechRate);
-      rateRange.value = String(rate);
-      updateRateLabel();
+      if (enRateRange) {
+        enRateRange.value = String(clampRate(prefs.speechRate, 0.98));
+        updateEnRateLabel();
+      }
+      if (jaRateRange) {
+        jaRateRange.value = String(clampRate(prefs.speechRateJa, 1.0));
+        updateJaRateLabel();
+      }
 
       const renderVoices = () => {
         const voices = loadVoices();
@@ -581,43 +624,43 @@ function init() {
 
 popupEnabledCheckbox.addEventListener("change", () => {
   syncAutoSpeakAvailability();
+  savePopupSettings(true);
 });
 
-rateRange.addEventListener("input", updateRateLabel);
+autoSpeakCheckbox.addEventListener("change", () => {
+  savePopupSettings(true);
+});
+
+enRateRange?.addEventListener("input", () => {
+  updateEnRateLabel();
+  speakWithCurrentSettings("Hello, this is a voice test.", "en-US");
+});
+
+enRateRange?.addEventListener("change", () => {
+  updateEnRateLabel();
+  savePopupSettings(true);
+  speakWithCurrentSettings("Hello, this is a voice test.", "en-US");
+});
+
+jaRateRange?.addEventListener("input", () => {
+  updateJaRateLabel();
+  speakWithCurrentSettings("こんにちは、これは音声テストです", "ja-JP");
+});
+
+jaRateRange?.addEventListener("change", () => {
+  updateJaRateLabel();
+  savePopupSettings(true);
+  speakWithCurrentSettings("こんにちは、これは音声テストです", "ja-JP");
+});
 
 enSelect.addEventListener("change", () => {
+  savePopupSettings(true);
   speakWithCurrentSettings("Hello, this is a voice test.", "en-US");
 });
 
 jaSelect.addEventListener("change", () => {
+  savePopupSettings(true);
   speakWithCurrentSettings("こんにちは、これは音声テストです", "ja-JP");
-});
-
-saveBtn.addEventListener("click", () => {
-  const popupEnabled = Boolean(popupEnabledCheckbox.checked);
-  const autoSpeak = Boolean(autoSpeakCheckbox.checked);
-  const customVoiceEn = enSelect.value;
-  const customVoiceJa = jaSelect.value;
-  const speechRate = clampRate(rateRange.value);
-
-  chrome.storage.local.set({ popupEnabled, autoSpeak, customVoiceEn, customVoiceJa, speechRate }, () => {
-    statusEl.textContent = "設定を保存しました。";
-    setTimeout(() => {
-      statusEl.textContent = "";
-    }, 2000);
-  });
-});
-
-let nextTestLang = "en";
-
-testBtn.addEventListener("click", () => {
-  if (nextTestLang === "en") {
-    speakWithCurrentSettings("Hello, this is a voice test.", "en-US");
-    nextTestLang = "ja";
-  } else {
-    speakWithCurrentSettings("こんにちは、これは音声テストです", "ja-JP");
-    nextTestLang = "en";
-  }
 });
 
 manualTextInput.addEventListener("paste", () => {

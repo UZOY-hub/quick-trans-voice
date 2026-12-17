@@ -179,6 +179,11 @@
       background: #131c2e;
       border-color: #263248;
     }
+    body.light-theme .toggle-row.is-disabled {
+      opacity: 0.62;
+      background: #b8b2af;
+      border-color: #9c9591;
+    }
     .toggle-row.is-disabled label,
     .toggle-row.is-disabled input[type="checkbox"] {
       cursor: not-allowed;
@@ -466,15 +471,17 @@
     <select id="jaVoiceSelect"></select>
 
     <div class="rate-row">
-      <label for="rateRange" style="margin-bottom:0;">発音スピード</label>
-      <span id="rateValue" class="rate-val">0.98x</span>
+      <label for="enRateRange" style="margin-bottom:0;">英語スピード</label>
+      <span id="enRateValue" class="rate-val">0.98x</span>
     </div>
-    <input id="rateRange" type="range" min="0.5" max="1.5" step="0.02" value="0.98" />
+    <input id="enRateRange" type="range" min="0.5" max="1.5" step="0.02" value="0.98" />
 
-    <div class="row">
-      <button id="testBtn" class="btn-secondary" type="button">🔊 テスト再生</button>
-      <button id="saveBtn" class="btn-primary" type="button">保存</button>
+    <div class="rate-row">
+      <label for="jaRateRange" style="margin-bottom:0;">日本語スピード</label>
+      <span id="jaRateValue" class="rate-val">1.00x</span>
     </div>
+    <input id="jaRateRange" type="range" min="0.5" max="1.5" step="0.02" value="1.00" />
+
     <div class="section">
       <div class="section-title">テーマ設定</div>
       <div class="theme-row">
