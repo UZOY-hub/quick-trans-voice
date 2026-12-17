@@ -1,6 +1,8 @@
 const LISTENING_PREFS_KEY = "qtvListeningPrefs";
 const UNTAGGED_KEY = "__UNTAGGED__";
 const NO_CHILD_TAG_PREFIX = "__NO_CHILD__:";
+const VOICE_SAMPLE_TEXT_EN = "Hello, this is a voice test.";
+const VOICE_SAMPLE_TEXT_JA = "こんにちは、これは音声テストです";
 
 function makeNoChildTagKey(parentName) {
   return `${NO_CHILD_TAG_PREFIX}${parentName}`;
@@ -11,6 +13,30 @@ function parseNoChildTagKey(key) {
   if (!str.startsWith(NO_CHILD_TAG_PREFIX)) return null;
   const parentName = str.slice(NO_CHILD_TAG_PREFIX.length).trim();
   return parentName || null;
+}
+
+function getParentNameFromTagKey(key) {
+  const str = String(key || "").trim();
+  if (!str || str === UNTAGGED_KEY) return null;
+  const noChildParent = parseNoChildTagKey(str);
+  if (noChildParent) return noChildParent;
+  const slashIdx = str.indexOf("/");
+  if (slashIdx > 0) {
+    return str.slice(0, slashIdx).trim() || null;
+  }
+  return null;
+}
+
+function collectParentNamesForChildKeys(tagSet) {
+  const parents = new Set();
+  if (!tagSet) return parents;
+  tagSet.forEach((key) => {
+    const parentName = getParentNameFromTagKey(key);
+    if (parentName) {
+      parents.add(parentName);
+    }
+  });
+  return parents;
 }
 
 function getItemChildNamesForParent(item, parentName) {
@@ -842,6 +868,30 @@ function speakUtteranceStep(side, lang, text, token, onDone) {
   }
 }
 
+function speakListeningPreviewSample(side) {
+  if (typeof window === "undefined" || !window.speechSynthesis) return;
+  clearPlaybackTimersAndSpeech();
+
+  const isEn = side === "en";
+  const utterance = new SpeechSynthesisUtterance(
+    isEn ? VOICE_SAMPLE_TEXT_EN : VOICE_SAMPLE_TEXT_JA
+  );
+  utterance.lang = isEn ? "en-US" : "ja-JP";
+  utterance.rate = isEn ? voicePrefs.enRate : voicePrefs.jaRate;
+
+  const voice = pickVoiceForLang(
+    isEn ? "en" : "ja",
+    isEn ? voicePrefs.enVoice : voicePrefs.jaVoice
+  );
+  if (voice) {
+    utterance.voice = voice;
+  }
+
+  try {
+    window.speechSynthesis.speak(utterance);
+  } catch (_) {}
+}
+
 function speakSingleSide(side, text) {
   if (!text) return;
   clearPlaybackTimersAndSpeech();
@@ -1162,7 +1212,6 @@ function renderTagChecklist() {
             if (showNoChildRow) {
               draftSelectedTagKeys.add(noChildKey);
             }
-            expandedParentTags.add(parentKey);
           }
         } else {
           draftSelectedTagKeys.delete(parentKey);
@@ -1171,6 +1220,9 @@ function renderTagChecklist() {
             draftSelectedTagKeys.delete(noChildKey);
           }
         }
+        collectParentNamesForChildKeys(draftSelectedTagKeys).forEach((parentName) => {
+          expandedParentTags.add(parentName);
+        });
         renderTagChecklist();
       }
     );
@@ -1216,6 +1268,9 @@ function renderTagChecklist() {
               draftSelectedTagKeys.delete(childKey);
               draftSelectedTagKeys.delete(parentKey);
             }
+            collectParentNamesForChildKeys(draftSelectedTagKeys).forEach((parentName) => {
+              expandedParentTags.add(parentName);
+            });
             renderTagChecklist();
           }
         );
@@ -1235,6 +1290,9 @@ function renderTagChecklist() {
               draftSelectedTagKeys.delete(noChildKey);
               draftSelectedTagKeys.delete(parentKey);
             }
+            collectParentNamesForChildKeys(draftSelectedTagKeys).forEach((parentName) => {
+              expandedParentTags.add(parentName);
+            });
             renderTagChecklist();
           }
         );
@@ -1268,7 +1326,7 @@ function renderTagChecklist() {
 
 function openTagSheet() {
   draftSelectedTagKeys = new Set(selectedTagKeys);
-  expandedParentTags = new Set();
+  expandedParentTags = collectParentNamesForChildKeys(draftSelectedTagKeys);
   setTagValidationMessage("");
   renderTagChecklist();
   if (tagSheetBackdrop) {
@@ -1348,6 +1406,7 @@ function wireEvents() {
   if (selectAllTagsBtn) {
     selectAllTagsBtn.addEventListener("click", () => {
       draftSelectedTagKeys = new Set([...getAllAvailableTagKeys(), UNTAGGED_KEY]);
+      expandedParentTags = collectParentNamesForChildKeys(draftSelectedTagKeys);
       setTagValidationMessage("");
       renderTagChecklist();
     });
@@ -1355,6 +1414,7 @@ function wireEvents() {
   if (clearTagsBtn) {
     clearTagsBtn.addEventListener("click", () => {
       draftSelectedTagKeys.clear();
+      expandedParentTags.clear();
       setTagValidationMessage("");
       renderTagChecklist();
     });
@@ -1386,16 +1446,23 @@ function wireEvents() {
     enVoiceSelect.addEventListener("change", () => {
       voicePrefs.enVoice = enVoiceSelect.value;
       saveListeningPrefs();
+      speakListeningPreviewSample("en");
     });
   }
   if (jaVoiceSelect) {
     jaVoiceSelect.addEventListener("change", () => {
       voicePrefs.jaVoice = jaVoiceSelect.value;
       saveListeningPrefs();
+      speakListeningPreviewSample("ja");
     });
   }
   if (enRateRange) {
     enRateRange.addEventListener("input", () => {
+      voicePrefs.enRate = clampSpeechRate(enRateRange.value, 0.98);
+      if (enRateValue) enRateValue.textContent = `${voicePrefs.enRate.toFixed(2)}x`;
+      speakListeningPreviewSample("en");
+    });
+    enRateRange.addEventListener("change", () => {
       voicePrefs.enRate = clampSpeechRate(enRateRange.value, 0.98);
       if (enRateValue) enRateValue.textContent = `${voicePrefs.enRate.toFixed(2)}x`;
       saveListeningPrefs();
@@ -1403,6 +1470,11 @@ function wireEvents() {
   }
   if (jaRateRange) {
     jaRateRange.addEventListener("input", () => {
+      voicePrefs.jaRate = clampSpeechRate(jaRateRange.value, 1.0);
+      if (jaRateValue) jaRateValue.textContent = `${voicePrefs.jaRate.toFixed(2)}x`;
+      speakListeningPreviewSample("ja");
+    });
+    jaRateRange.addEventListener("change", () => {
       voicePrefs.jaRate = clampSpeechRate(jaRateRange.value, 1.0);
       if (jaRateValue) jaRateValue.textContent = `${voicePrefs.jaRate.toFixed(2)}x`;
       saveListeningPrefs();
@@ -1475,6 +1547,7 @@ function wireEvents() {
 }
 
 async function initListeningPage() {
+  expandedParentTags = new Set();
   initThemeSync();
   loadVoices();
   if (typeof window !== "undefined" && window.speechSynthesis) {
