@@ -117,6 +117,7 @@ let currentQuizCorrectIndex = -1;
 let currentQuizSelectedIndex = -1;
 let currentQuizOutcome = null;
 let allKnownItemsForQuiz = [];
+let isSavingReviewSrs = false;
 
 const FALLBACK_QUIZ_PAIRS = [
   { en: "acknowledge", ja: "認める・感謝の意を表す" },
@@ -130,6 +131,31 @@ const FALLBACK_QUIZ_PAIRS = [
   { en: "obsolete", ja: "時代遅れの・廃れた" },
   { en: "reluctant", ja: "気が進まない・しぶしぶの" }
 ];
+
+function haveFavoriteTagsChanged(previousValue, nextValue) {
+  const previousItems = Array.isArray(previousValue) ? previousValue : [];
+  const nextItems = Array.isArray(nextValue) ? nextValue : [];
+  if (previousItems.length !== nextItems.length) return true;
+
+  const previousById = new Map(previousItems.map((item) => [item && item.id, item]));
+  const nextById = new Map(nextItems.map((item) => [item && item.id, item]));
+  if (previousById.size !== nextById.size) return true;
+
+  for (const [id, previousItem] of previousById) {
+    if (!nextById.has(id)) return true;
+    const previousTags = Array.isArray(previousItem && previousItem.tags) ? previousItem.tags : [];
+    const nextItem = nextById.get(id);
+    const nextTags = Array.isArray(nextItem && nextItem.tags) ? nextItem.tags : [];
+    if (
+      previousTags.length !== nextTags.length ||
+      previousTags.some((tag, index) => tag !== nextTags[index])
+    ) {
+      return true;
+    }
+  }
+
+  return false;
+}
 
 function getLocalDateKey(date = new Date()) {
   const y = date.getFullYear();
@@ -1580,11 +1606,16 @@ async function handleSelectQuizOption(selectedIndex) {
   let updateFailed = false;
 
   if (!practice) {
+    isSavingReviewSrs = true;
     try {
       result = await updateFavoriteQuizSrs(item.id, isCorrect, isWithinTimeLimit);
     } catch (error) {
       console.error("Failed to update quiz review progress.", error);
       updateFailed = true;
+    } finally {
+      window.setTimeout(() => {
+        isSavingReviewSrs = false;
+      }, 0);
     }
     if (result && result.ok && result.item) {
       const itemIndex = allItems.findIndex((candidate) => candidate.id === item.id);
@@ -2207,7 +2238,15 @@ async function handleRateCard(rating) {
   await incrementTodayLearnedCount();
 
   if (!isPracticeMode()) {
-    const res = await updateFavoriteSrs(item.id, rating);
+    isSavingReviewSrs = true;
+    let res;
+    try {
+      res = await updateFavoriteSrs(item.id, rating);
+    } finally {
+      window.setTimeout(() => {
+        isSavingReviewSrs = false;
+      }, 0);
+    }
 
     if (res && res.hallOfFameMoved) {
       allItems = allItems.filter((i) => i.id !== item.id);
@@ -2533,15 +2572,19 @@ async function initReviewPage() {
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener(async (changes, areaName) => {
       if (areaName !== "local") return;
+      const favChange = changes[FAVORITES_STORAGE_KEY];
+      const ignoreSelfFavChange = Boolean(favChange && isSavingReviewSrs);
+      const externalFavChange = Boolean(favChange && !ignoreSelfFavChange);
       const tagsChanged = Boolean(
         changes[CUSTOM_TAGS_STORAGE_KEY] ||
         changes[PARENT_TAG_ORDER_STORAGE_KEY] ||
         changes[CHILD_TAG_ORDER_STORAGE_KEY] ||
-        changes[FAVORITES_STORAGE_KEY]
+        (externalFavChange &&
+          haveFavoriteTagsChanged(favChange.oldValue, favChange.newValue))
       );
-      if (tagsChanged) {
+      if (tagsChanged || externalFavChange) {
         const [nextItems, nextCustomTags, nextParentOrder, nextChildOrder] = await Promise.all([
-          changes[FAVORITES_STORAGE_KEY] ? getFavorites() : Promise.resolve(allItems),
+          externalFavChange ? getFavorites() : Promise.resolve(allItems),
           changes[CUSTOM_TAGS_STORAGE_KEY] ? getCustomTags() : Promise.resolve(customTags),
           changes[PARENT_TAG_ORDER_STORAGE_KEY] && typeof getParentTagOrder === "function"
             ? getParentTagOrder()
