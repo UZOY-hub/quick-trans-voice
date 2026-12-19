@@ -10,6 +10,7 @@ const REVIEW_SUB_TAG_FILTER_KEY = "qtvReviewSubTagFilter";
 const REVIEW_SELECTED_TAGS_KEY = "qtvReviewSelectedTags";
 const REVIEW_DIRECTION_KEY = "qtvReviewDirection";
 const REVIEW_SHUFFLE_KEY = "qtvReviewShuffleEnabled";
+const SHARED_VOICE_PREFS_KEY = "qtvSharedVoicePrefs";
 const ALL_TAGS_TOKEN = "__ALL__";
 const UNTAGGED_TOKEN = "__UNTAGGED__";
 const REVIEW_NO_CHILD_TAG_PREFIX = "__NO_CHILD__:";
@@ -99,6 +100,8 @@ let reviewVoicePrefs = {
   enRate: 0.98,
   jaRate: 0.98
 };
+let isSavingSharedVoicePrefs = false;
+let sharedVoicePrefsSaveCount = 0;
 let quizTimeLimitSec = DEFAULT_QUIZ_TIME_LIMIT;
 let quizStarted = false;
 let flashcardStarted = false;
@@ -236,6 +239,28 @@ function setReviewStorage(values) {
       resolve();
     });
   });
+}
+
+async function saveSharedVoicePrefs() {
+  if (!hasReviewLocalStorage()) return;
+  sharedVoicePrefsSaveCount += 1;
+  isSavingSharedVoicePrefs = true;
+  try {
+    await setReviewStorage({
+      [SHARED_VOICE_PREFS_KEY]: {
+        enVoice: reviewVoicePrefs.enVoice,
+        jaVoice: reviewVoicePrefs.jaVoice,
+        enRate: reviewVoicePrefs.enRate,
+        jaRate: reviewVoicePrefs.jaRate,
+        updatedAt: Date.now()
+      }
+    });
+  } catch (error) {
+    console.error("Failed to save shared voice settings.", error);
+  } finally {
+    sharedVoicePrefsSaveCount -= 1;
+    isSavingSharedVoicePrefs = sharedVoicePrefsSaveCount > 0;
+  }
 }
 
 function renderDailyGoalBox() {
@@ -480,19 +505,29 @@ async function loadReviewShuffleAndVoicePrefs() {
       qtvReviewEnVoice: "",
       qtvReviewJaVoice: "",
       qtvReviewEnRate: null,
-      qtvReviewJaRate: null
+      qtvReviewJaRate: null,
+      [SHARED_VOICE_PREFS_KEY]: null
     });
     reviewShuffleEnabled = Boolean(prefs[REVIEW_SHUFFLE_KEY]);
     const baseRate = clampReviewRate(prefs.speechRate, 0.98);
+    const sharedVoicePrefs = prefs[SHARED_VOICE_PREFS_KEY];
     reviewVoicePrefs = {
-      enVoice: typeof prefs.qtvReviewEnVoice === "string" && prefs.qtvReviewEnVoice
-        ? prefs.qtvReviewEnVoice
-        : String(prefs.customVoiceEn || ""),
-      jaVoice: typeof prefs.qtvReviewJaVoice === "string" && prefs.qtvReviewJaVoice
-        ? prefs.qtvReviewJaVoice
-        : String(prefs.customVoiceJa || ""),
-      enRate: clampReviewRate(prefs.qtvReviewEnRate, baseRate),
-      jaRate: clampReviewRate(prefs.qtvReviewJaRate, baseRate)
+      enVoice: sharedVoicePrefs && typeof sharedVoicePrefs.enVoice === "string"
+        ? sharedVoicePrefs.enVoice
+        : typeof prefs.qtvReviewEnVoice === "string" && prefs.qtvReviewEnVoice
+          ? prefs.qtvReviewEnVoice
+          : String(prefs.customVoiceEn || ""),
+      jaVoice: sharedVoicePrefs && typeof sharedVoicePrefs.jaVoice === "string"
+        ? sharedVoicePrefs.jaVoice
+        : typeof prefs.qtvReviewJaVoice === "string" && prefs.qtvReviewJaVoice
+          ? prefs.qtvReviewJaVoice
+          : String(prefs.customVoiceJa || ""),
+      enRate: sharedVoicePrefs
+        ? clampReviewRate(sharedVoicePrefs.enRate, baseRate)
+        : clampReviewRate(prefs.qtvReviewEnRate, baseRate),
+      jaRate: sharedVoicePrefs
+        ? clampReviewRate(sharedVoicePrefs.jaRate, baseRate)
+        : clampReviewRate(prefs.qtvReviewJaRate, baseRate)
     };
   } catch (error) {
     console.error("Failed to load review shuffle/voice settings.", error);
@@ -511,6 +546,7 @@ async function saveReviewVoicePrefs() {
       qtvReviewEnRate: reviewVoicePrefs.enRate,
       qtvReviewJaRate: reviewVoicePrefs.jaRate
     });
+    await saveSharedVoicePrefs();
   } catch (error) {
     console.error("Failed to save review voice settings.", error);
   }
@@ -2572,6 +2608,26 @@ async function initReviewPage() {
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener(async (changes, areaName) => {
       if (areaName !== "local") return;
+      const sharedPrefsChange = changes[SHARED_VOICE_PREFS_KEY];
+      const sharedPrefs = sharedPrefsChange && sharedPrefsChange.newValue;
+      if (
+        sharedPrefs &&
+        typeof sharedPrefs === "object" &&
+        !isSavingSharedVoicePrefs
+      ) {
+        reviewVoicePrefs = {
+          ...reviewVoicePrefs,
+          enVoice: typeof sharedPrefs.enVoice === "string"
+            ? sharedPrefs.enVoice
+            : reviewVoicePrefs.enVoice,
+          jaVoice: typeof sharedPrefs.jaVoice === "string"
+            ? sharedPrefs.jaVoice
+            : reviewVoicePrefs.jaVoice,
+          enRate: clampReviewRate(sharedPrefs.enRate, reviewVoicePrefs.enRate),
+          jaRate: clampReviewRate(sharedPrefs.jaRate, reviewVoicePrefs.jaRate)
+        };
+        syncReviewVoiceSettingsUI();
+      }
       const favChange = changes[FAVORITES_STORAGE_KEY];
       const ignoreSelfFavChange = Boolean(favChange && isSavingReviewSrs);
       const externalFavChange = Boolean(favChange && !ignoreSelfFavChange);

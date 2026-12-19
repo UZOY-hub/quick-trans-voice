@@ -1,4 +1,5 @@
 const LISTENING_PREFS_KEY = "qtvListeningPrefs";
+const SHARED_VOICE_PREFS_KEY = "qtvSharedVoicePrefs";
 const UNTAGGED_KEY = "__UNTAGGED__";
 const NO_CHILD_TAG_PREFIX = "__NO_CHILD__:";
 const VOICE_SAMPLE_TEXT_EN = "Hello, this is a voice test.";
@@ -140,6 +141,8 @@ let voicePrefs = {
   jaRate: 1.0,
   pauseMs: 700
 };
+let isSavingSharedVoicePrefs = false;
+let sharedVoicePrefsSaveCount = 0;
 
 let playerState = "idle"; // "idle" | "playing" | "paused" | "completed"
 let currentStepIndex = 0;
@@ -283,6 +286,54 @@ function saveListeningPrefs() {
       }
     });
   } catch (_) {}
+}
+
+async function loadSharedVoicePrefs() {
+  if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return null;
+  return new Promise((resolve) => {
+    try {
+      chrome.storage.local.get({ [SHARED_VOICE_PREFS_KEY]: null }, (res) => {
+        const error = chrome.runtime && chrome.runtime.lastError;
+        if (error) {
+          console.error("Failed to load shared voice settings.", error);
+          resolve(null);
+          return;
+        }
+        resolve(res && res[SHARED_VOICE_PREFS_KEY]);
+      });
+    } catch (error) {
+      console.error("Failed to load shared voice settings.", error);
+      resolve(null);
+    }
+  });
+}
+
+async function saveSharedVoicePrefs() {
+  if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return;
+  sharedVoicePrefsSaveCount += 1;
+  isSavingSharedVoicePrefs = true;
+  try {
+    await new Promise((resolve, reject) => {
+      chrome.storage.local.set({
+        [SHARED_VOICE_PREFS_KEY]: {
+          enVoice: voicePrefs.enVoice,
+          jaVoice: voicePrefs.jaVoice,
+          enRate: voicePrefs.enRate,
+          jaRate: voicePrefs.jaRate,
+          updatedAt: Date.now()
+        }
+      }, () => {
+        const error = chrome.runtime && chrome.runtime.lastError;
+        if (error) reject(new Error(error.message));
+        else resolve();
+      });
+    });
+  } catch (error) {
+    console.error("Failed to save shared voice settings.", error);
+  } finally {
+    sharedVoicePrefsSaveCount -= 1;
+    isSavingSharedVoicePrefs = sharedVoicePrefsSaveCount > 0;
+  }
 }
 
 function pickVoiceForLang(langPrefix, savedName) {
@@ -1446,6 +1497,7 @@ function wireEvents() {
     enVoiceSelect.addEventListener("change", () => {
       voicePrefs.enVoice = enVoiceSelect.value;
       saveListeningPrefs();
+      saveSharedVoicePrefs();
       speakListeningPreviewSample("en");
     });
   }
@@ -1453,6 +1505,7 @@ function wireEvents() {
     jaVoiceSelect.addEventListener("change", () => {
       voicePrefs.jaVoice = jaVoiceSelect.value;
       saveListeningPrefs();
+      saveSharedVoicePrefs();
       speakListeningPreviewSample("ja");
     });
   }
@@ -1466,6 +1519,7 @@ function wireEvents() {
       voicePrefs.enRate = clampSpeechRate(enRateRange.value, 0.98);
       if (enRateValue) enRateValue.textContent = `${voicePrefs.enRate.toFixed(2)}x`;
       saveListeningPrefs();
+      saveSharedVoicePrefs();
     });
   }
   if (jaRateRange) {
@@ -1478,6 +1532,7 @@ function wireEvents() {
       voicePrefs.jaRate = clampSpeechRate(jaRateRange.value, 1.0);
       if (jaRateValue) jaRateValue.textContent = `${voicePrefs.jaRate.toFixed(2)}x`;
       saveListeningPrefs();
+      saveSharedVoicePrefs();
     });
   }
   if (pauseIntervalRange) {
@@ -1497,6 +1552,7 @@ function wireEvents() {
       voicePrefs.jaRate = extDefaults.speechRate;
       syncVoiceSettingsUI();
       saveListeningPrefs();
+      await saveSharedVoicePrefs();
     });
   }
 
@@ -1568,6 +1624,7 @@ async function initListeningPage() {
       typeof getParentTagOrder === "function" ? getParentTagOrder() : Promise.resolve([]),
       typeof getChildTagOrder === "function" ? getChildTagOrder() : Promise.resolve({})
     ]);
+  const sharedVoicePrefs = await loadSharedVoicePrefs();
 
   allItems = Array.isArray(loadedItems) ? loadedItems : [];
   customTags = Array.isArray(loadedTags) ? loadedTags : [];
@@ -1579,10 +1636,18 @@ async function initListeningPage() {
   shuffleEnabled = savedPrefs.shuffleEnabled;
   repeatMode = savedPrefs.repeatMode;
   voicePrefs = {
-    enVoice: savedPrefs.enVoice,
-    jaVoice: savedPrefs.jaVoice,
-    enRate: savedPrefs.enRate,
-    jaRate: savedPrefs.jaRate,
+    enVoice: sharedVoicePrefs && typeof sharedVoicePrefs.enVoice === "string"
+      ? sharedVoicePrefs.enVoice
+      : savedPrefs.enVoice,
+    jaVoice: sharedVoicePrefs && typeof sharedVoicePrefs.jaVoice === "string"
+      ? sharedVoicePrefs.jaVoice
+      : savedPrefs.jaVoice,
+    enRate: sharedVoicePrefs
+      ? clampSpeechRate(sharedVoicePrefs.enRate, savedPrefs.enRate)
+      : savedPrefs.enRate,
+    jaRate: sharedVoicePrefs
+      ? clampSpeechRate(sharedVoicePrefs.jaRate, savedPrefs.jaRate)
+      : savedPrefs.jaRate,
     pauseMs: savedPrefs.pauseMs
   };
 
@@ -1598,6 +1663,22 @@ async function initListeningPage() {
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener(async (changes, areaName) => {
       if (areaName !== "local") return;
+      const sharedPrefsChange = changes[SHARED_VOICE_PREFS_KEY];
+      const sharedPrefs = sharedPrefsChange && sharedPrefsChange.newValue;
+      if (
+        sharedPrefs &&
+        typeof sharedPrefs === "object" &&
+        !isSavingSharedVoicePrefs
+      ) {
+        voicePrefs = {
+          ...voicePrefs,
+          enVoice: typeof sharedPrefs.enVoice === "string" ? sharedPrefs.enVoice : voicePrefs.enVoice,
+          jaVoice: typeof sharedPrefs.jaVoice === "string" ? sharedPrefs.jaVoice : voicePrefs.jaVoice,
+          enRate: clampSpeechRate(sharedPrefs.enRate, voicePrefs.enRate),
+          jaRate: clampSpeechRate(sharedPrefs.jaRate, voicePrefs.jaRate)
+        };
+        syncVoiceSettingsUI();
+      }
       if (
         changes[FAVORITES_STORAGE_KEY] ||
         changes[CUSTOM_TAGS_STORAGE_KEY] ||
