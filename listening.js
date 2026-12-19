@@ -105,7 +105,6 @@ const tagChecklist = document.getElementById("tagChecklist");
 const tagMatchSummary = document.getElementById("tagMatchSummary");
 const applyTagsAndPlayBtn = document.getElementById("applyTagsAndPlayBtn");
 
-const syncExtensionPrefsBtn = document.getElementById("syncExtensionPrefsBtn");
 const enVoiceSelect = document.getElementById("enVoiceSelect");
 const jaVoiceSelect = document.getElementById("jaVoiceSelect");
 const enRateRange = document.getElementById("enRateRange");
@@ -1540,19 +1539,6 @@ function wireEvents() {
       voicePrefs.pauseMs = clampPauseMs(pauseIntervalRange.value);
       if (pauseIntervalValue) pauseIntervalValue.textContent = `${voicePrefs.pauseMs}ms`;
       saveListeningPrefs();
-    });
-  }
-
-  if (syncExtensionPrefsBtn) {
-    syncExtensionPrefsBtn.addEventListener("click", async () => {
-      const extDefaults = await loadExtensionVoiceDefaults();
-      voicePrefs.enVoice = extDefaults.customVoiceEn;
-      voicePrefs.jaVoice = extDefaults.customVoiceJa;
-      voicePrefs.enRate = extDefaults.speechRate;
-      voicePrefs.jaRate = extDefaults.speechRate;
-      syncVoiceSettingsUI();
-      saveListeningPrefs();
-      await saveSharedVoicePrefs();
     });
   }
 
