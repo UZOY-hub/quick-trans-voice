@@ -621,7 +621,9 @@ function syncTransportUI() {
 
   if (shuffleBtn) {
     shuffleBtn.classList.toggle("is-active", shuffleEnabled);
+    shuffleBtn.textContent = shuffleEnabled ? "🔀" : "➡️";
     shuffleBtn.setAttribute("aria-pressed", String(shuffleEnabled));
+    shuffleBtn.setAttribute("aria-label", shuffleEnabled ? "シャッフル: ON" : "シャッフル: OFF");
     shuffleBtn.title = shuffleEnabled ? "シャッフル ON" : "シャッフル OFF";
   }
 

@@ -502,6 +502,13 @@
       background: var(--listen-accent-soft);
     }
 
+    #shuffleBtn.transport-btn,
+    #shuffleBtn.transport-btn:hover:not(:disabled),
+    #shuffleBtn.transport-btn:active:not(:disabled),
+    #shuffleBtn.transport-btn.is-active {
+      background: transparent;
+    }
+
     .repeat-badge {
       position: absolute;
       right: 4px;
@@ -933,10 +940,10 @@
         id="shuffleBtn"
         class="transport-btn"
         type="button"
-        title="シャッフル"
-        aria-label="シャッフル"
+        title="シャッフル OFF"
+        aria-label="シャッフル: OFF"
         aria-pressed="false"
-      >🔀</button>
+      >➡️</button>
       <button
         id="prevBtn"
         class="transport-btn"
