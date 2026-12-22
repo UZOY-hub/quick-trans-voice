@@ -626,12 +626,24 @@
       gap: 10px;
       padding: 12px;
       border-radius: 12px;
+      background: var(--fav-card-alt);
+    }
+
+    body.light-theme .sheet-section {
       background: var(--listen-card-surface);
     }
 
     #tagSheetBackdrop .sheet-section {
       flex: 1;
       min-height: 0;
+    }
+
+    #tagSheetBackdrop .tag-check-item {
+      background: var(--fav-card-bg);
+    }
+
+    body.light-theme #tagSheetBackdrop .tag-check-item {
+      background: rgba(163, 157, 154, 0.45);
     }
 
     .sheet-section-header {
@@ -823,15 +835,19 @@
     }
 
     .field-val {
-      color: var(--listen-accent);
+      color: #60a5fa;
       font-weight: 700;
+    }
+
+    body.light-theme .field-val {
+      color: var(--listen-accent);
     }
 
     .sheet-select {
       width: 100%;
       padding: 8px 10px;
       border-radius: 8px;
-      background: var(--fav-card-alt);
+      background: var(--fav-card-bg);
       color: var(--fav-text);
       font-size: 13px;
       border: none;
@@ -854,16 +870,17 @@
     }
 
     .nav-shortcut-btn {
-      padding: 8px 12px;
+      padding: 9px 12px;
       border-radius: 9px;
       background: #16a34a;
       color: #f8fafc;
-      font-size: 15px;
+      font-size: 14px;
+      font-weight: 700;
       text-align: center;
     }
 
     .nav-shortcut-btn:hover {
-      border-color: var(--listen-accent);
+      background: #15803d;
     }
   </style>
 </head>

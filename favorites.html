@@ -55,7 +55,7 @@
       display: inline-flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 13px;
     }
     .export-action-group {
       display: inline-flex;
@@ -349,7 +349,6 @@
     .pagination-btn {
       padding: 7px 14px;
       border-radius: 8px;
-      border: 1px solid var(--fav-border);
       background: var(--fav-card-bg);
       color: var(--fav-text);
       font-size: 13px;
@@ -581,8 +580,8 @@
       display: flex;
       flex-direction: column;
       align-items: stretch;
-      gap: 8px;
-      margin: 8px 0 10px;
+      gap: 0px;
+      margin: 0 0 5px;
     }
     .edit-field-group {
       display: flex;
@@ -619,6 +618,7 @@
       display: flex;
       justify-content: flex-end;
       gap: 8px;
+      padding-right: 100px;
     }
     .trans-save-btn {
       flex: 0 0 auto;
@@ -1194,6 +1194,168 @@
     body.light-theme #mergeConfirmBtn {
       background: #e5833d;
     }
+    .menu-trigger-btn {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      font-size: 20px;
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    body.light-theme .menu-trigger-btn {
+      background: #9e9891;
+    }
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 0;
+    }
+    .sheet-backdrop.is-open {
+      display: flex;
+    }
+    @media (min-width: 540px) {
+      .sheet-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
+    }
+    .settings-sheet {
+      width: 100%;
+      max-width: 460px;
+      max-height: 88dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+    }
+    @media (min-width: 540px) {
+      .settings-sheet {
+        border-radius: 18px;
+        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
+      }
+    }
+    body.light-theme .settings-sheet {
+      background: #c2bdbc;
+    }
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--fav-border);
+    }
+    .sheet-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .sheet-close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--fav-card-alt);
+      color: var(--fav-text-secondary);
+      font-size: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    body.light-theme .sheet-close-btn {
+      background: #b0a8a2;
+    }
+    .sheet-body {
+      padding: 14px 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .sheet-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--fav-card-alt);
+    }
+    body.light-theme .sheet-section {
+      background: #dfd8d3;
+    }
+    .sheet-section-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--fav-text-secondary);
+      font-weight: 600;
+    }
+    .field-val {
+      color: #60a5fa;
+      font-weight: 700;
+    }
+    body.light-theme .field-val {
+      color: #d47028;
+    }
+    .sheet-select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
+      font-size: 13px;
+      border: none;
+    }
+    body.light-theme .sheet-select {
+      background: #cac1bd;
+    }
+    .settings-sheet input[type="range"] {
+      width: 100%;
+      accent-color: #3b82f6;
+      cursor: pointer;
+    }
+    body.light-theme .settings-sheet input[type="range"] {
+      accent-color: #e5833d;
+    }
+    .shortcut-nav-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .nav-shortcut-btn {
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: #16a34a;
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 700;
+      text-align: center;
+    }
+    .nav-shortcut-btn:hover {
+      background: #15803d;
+    }
   </style>
 </head>
 <body>
@@ -1201,8 +1363,6 @@
     <div class="top-bar">
       <h1>⭐️ お気に入り</h1>
       <div class="export-group">
-        <button id="openReviewFromListBtn" class="review-mode-btn" type="button">🧠 復習モード</button>
-        <button id="openListeningFromListBtn" class="review-mode-btn" type="button">🎧 リスニング</button>
         <div class="export-action-group" role="group" aria-label="MD・CSV出力">
           <button id="exportMdBtn" class="btn-md export-run-btn" type="button">MD コピー</button>
           <button id="exportCsvBtn" class="btn-csv export-run-btn" type="button">CSV コピー</button>
@@ -1215,6 +1375,14 @@
             aria-pressed="false"
           >📋</button>
         </div>
+        <button
+          id="openReviewMenuBtn"
+          class="menu-trigger-btn"
+          type="button"
+          aria-label="設定を開く"
+          aria-haspopup="dialog"
+          aria-controls="reviewSettingsBackdrop"
+        >⋮</button>
       </div>
     </div>
 
@@ -1429,6 +1597,59 @@
       <div class="tag-modal-actions">
         <button id="mergeCancelBtn" class="btn-sub" type="button">キャンセル</button>
         <button id="mergeConfirmBtn" class="btn-md" type="button">合算を確定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="reviewSettingsBackdrop" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="reviewSettingsTitle">
+    <div class="settings-sheet">
+      <div class="sheet-header">
+        <h2 id="reviewSettingsTitle" class="sheet-title">設定</h2>
+        <button id="closeReviewMenuBtn" class="sheet-close-btn" type="button" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="sheet-body">
+        <section class="sheet-section">
+          <h3 class="sheet-section-title">音声・スピード</h3>
+
+          <div class="field-group">
+            <label class="field-label-row" for="enVoiceSelect">
+              <span>英語ボイス</span>
+            </label>
+            <select id="enVoiceSelect" class="sheet-select"></select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label-row" for="jaVoiceSelect">
+              <span>日本語ボイス</span>
+            </label>
+            <select id="jaVoiceSelect" class="sheet-select"></select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label-row" for="enRateRange">
+              <span>英語スピード</span>
+              <span id="enRateValue" class="field-val">0.98x</span>
+            </label>
+            <input id="enRateRange" type="range" min="0.5" max="2.0" step="0.02" value="0.98" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label-row" for="jaRateRange">
+              <span>日本語スピード</span>
+              <span id="jaRateValue" class="field-val">0.98x</span>
+            </label>
+            <input id="jaRateRange" type="range" min="0.5" max="2.0" step="0.02" value="0.98" />
+          </div>
+        </section>
+
+        <section class="sheet-section">
+          <h3 class="sheet-section-title">画面移動</h3>
+          <div class="shortcut-nav-grid">
+            <button id="openListeningFromListBtn" class="nav-shortcut-btn" type="button">🎧 リスニング</button>
+            <button id="openReviewFromListBtn" class="nav-shortcut-btn" type="button">🧠 復習モード</button>
+          </div>
+        </section>
       </div>
     </div>
   </div>

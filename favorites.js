@@ -3,6 +3,9 @@ const CUSTOM_TAGS_STORAGE_KEY = "qtvCustomTags";
 const PARENT_TAG_ORDER_STORAGE_KEY = "qtvParentTagOrder";
 const CHILD_TAG_ORDER_STORAGE_KEY = "qtvChildTagOrder";
 const FAVORITES_SORT_ORDER_KEY = "qtvFavoritesSortOrder";
+const FAVORITES_SHARED_VOICE_PREFS_KEY = "qtvSharedVoicePrefs";
+const FAVORITES_VOICE_SAMPLE_TEXT_EN = "Hello, this is a voice test.";
+const FAVORITES_VOICE_SAMPLE_TEXT_JA = "こんにちは、これは音声テストです";
 const ITEMS_PER_PAGE = 40;
 const FAVORITES_EXPORT_ACTION_KEY = "qtvFavoritesExportAction";
 const HALL_OF_FAME_EXPORT_ACTION_KEY = "qtvHofExportAction";
@@ -82,28 +85,40 @@ if (typeof window !== "undefined" && window.speechSynthesis) {
   window.speechSynthesis.onvoiceschanged = loadFavoriteVoices;
 }
 
+function clampFavoriteRate(rate, fallback = 0.98) {
+  if (rate === null || rate === undefined || rate === "") return fallback;
+  const num = Number(rate);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(2.0, Math.max(0.5, Math.round(num * 100) / 100));
+}
+
 function getFavoriteVoiceSettings() {
   return new Promise((resolve, reject) => {
     if (!isFavoritesContextValid()) {
       reject(new Error("Favorites extension context is unavailable."));
       return;
     }
-    chrome.storage.local.get({ customVoiceEn: "", speechRate: 0.98 }, (prefs) => {
-      const lastError = chrome.runtime && chrome.runtime.lastError;
-      if (!isFavoritesContextValid() || lastError) {
-        reject(new Error(lastError ? lastError.message : "Favorites extension context is unavailable."));
-        return;
-      }
+    chrome.storage.local.get(
+      { customVoiceEn: "", speechRate: 0.98, [FAVORITES_SHARED_VOICE_PREFS_KEY]: null },
+      (prefs) => {
+        const lastError = chrome.runtime && chrome.runtime.lastError;
+        if (!isFavoritesContextValid() || lastError) {
+          reject(new Error(lastError ? lastError.message : "Favorites extension context is unavailable."));
+          return;
+        }
 
-      const rawRate = Number(prefs && prefs.speechRate);
-      const speechRate = Number.isFinite(rawRate)
-        ? Math.min(2.0, Math.max(0.5, rawRate))
-        : 0.98;
-      resolve({
-        customVoiceEn: String((prefs && prefs.customVoiceEn) || ""),
-        speechRate
-      });
-    });
+        const baseRate = clampFavoriteRate(prefs && prefs.speechRate, 0.98);
+        const shared = prefs && prefs[FAVORITES_SHARED_VOICE_PREFS_KEY];
+        resolve({
+          customVoiceEn: shared && typeof shared.enVoice === "string"
+            ? shared.enVoice
+            : String((prefs && prefs.customVoiceEn) || ""),
+          speechRate: shared
+            ? clampFavoriteRate(shared.enRate, baseRate)
+            : baseRate
+        });
+      }
+    );
   });
 }
 
@@ -3527,6 +3542,235 @@ if (window.location.protocol === "chrome-extension:") {
   }
 }
 
+function initFavoritesSettingsMenu() {
+  const openMenuBtn = document.getElementById("openReviewMenuBtn");
+  const backdrop = document.getElementById("reviewSettingsBackdrop");
+  const closeMenuBtn = document.getElementById("closeReviewMenuBtn");
+  const enVoiceSelect = document.getElementById("enVoiceSelect");
+  const jaVoiceSelect = document.getElementById("jaVoiceSelect");
+  const enRateRange = document.getElementById("enRateRange");
+  const enRateValue = document.getElementById("enRateValue");
+  const jaRateRange = document.getElementById("jaRateRange");
+  const jaRateValue = document.getElementById("jaRateValue");
+  if (!openMenuBtn || !backdrop) return;
+
+  let favVoicePrefs = {
+    enVoice: "",
+    jaVoice: "",
+    enRate: 0.98,
+    jaRate: 0.98
+  };
+  let isSavingShared = false;
+  let saveCounter = 0;
+
+  function populateVoiceSelect(selectEl, langPrefix, currentValue) {
+    if (!selectEl) return;
+    const voices = loadFavoriteVoices();
+    selectEl.innerHTML = "";
+
+    const autoOpt = document.createElement("option");
+    autoOpt.value = "";
+    autoOpt.textContent = "自動選択（おすすめ優先）";
+    selectEl.appendChild(autoOpt);
+
+    voices
+      .filter((voice) => voice.lang && voice.lang.toLowerCase().startsWith(langPrefix))
+      .forEach((voice) => {
+        const option = document.createElement("option");
+        option.value = voice.name;
+        option.textContent = `${voice.name} (${voice.lang})`;
+        option.selected = voice.name === currentValue;
+        selectEl.appendChild(option);
+      });
+
+    if (currentValue && selectEl.value !== currentValue) {
+      selectEl.value = "";
+    }
+  }
+
+  function syncUI() {
+    populateVoiceSelect(enVoiceSelect, "en", favVoicePrefs.enVoice);
+    populateVoiceSelect(jaVoiceSelect, "ja", favVoicePrefs.jaVoice);
+    if (enRateRange) enRateRange.value = String(favVoicePrefs.enRate);
+    if (enRateValue) enRateValue.textContent = `${favVoicePrefs.enRate.toFixed(2)}x`;
+    if (jaRateRange) jaRateRange.value = String(favVoicePrefs.jaRate);
+    if (jaRateValue) jaRateValue.textContent = `${favVoicePrefs.jaRate.toFixed(2)}x`;
+  }
+
+  function pickPreviewVoice(targetLang) {
+    const voices = loadFavoriteVoices();
+    if (!voices || voices.length === 0) return null;
+    const isEn = targetLang.toLowerCase().startsWith("en");
+    const customName = isEn ? favVoicePrefs.enVoice : favVoicePrefs.jaVoice;
+    if (customName) {
+      const exact = voices.find((v) => v.name === customName);
+      if (exact) return exact;
+    }
+    const prefix = targetLang.split("-")[0].toLowerCase();
+    const matched = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
+    if (matched.length === 0) return null;
+    const googleMatch = matched.find((v) => v.name.toLowerCase().includes("google"));
+    return googleMatch || matched[0];
+  }
+
+  function speakPreviewSample(side) {
+    if (!window.speechSynthesis) return;
+    window.speechSynthesis.cancel();
+    const isEn = side === "en";
+    const utterance = new SpeechSynthesisUtterance(
+      isEn ? FAVORITES_VOICE_SAMPLE_TEXT_EN : FAVORITES_VOICE_SAMPLE_TEXT_JA
+    );
+    utterance.lang = isEn ? "en-US" : "ja-JP";
+    utterance.rate = isEn ? favVoicePrefs.enRate : favVoicePrefs.jaRate;
+    const voice = pickPreviewVoice(utterance.lang);
+    if (voice) utterance.voice = voice;
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function loadPrefs() {
+    if (!isFavoritesContextValid()) return;
+    chrome.storage.local.get(
+      {
+        customVoiceEn: "",
+        customVoiceJa: "",
+        speechRate: 0.98,
+        qtvReviewEnVoice: "",
+        qtvReviewJaVoice: "",
+        qtvReviewEnRate: null,
+        qtvReviewJaRate: null,
+        [FAVORITES_SHARED_VOICE_PREFS_KEY]: null
+      },
+      (prefs) => {
+        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) return;
+        const baseRate = clampFavoriteRate(prefs.speechRate, 0.98);
+        const shared = prefs[FAVORITES_SHARED_VOICE_PREFS_KEY];
+        favVoicePrefs = {
+          enVoice: shared && typeof shared.enVoice === "string"
+            ? shared.enVoice
+            : typeof prefs.qtvReviewEnVoice === "string" && prefs.qtvReviewEnVoice
+              ? prefs.qtvReviewEnVoice
+              : String(prefs.customVoiceEn || ""),
+          jaVoice: shared && typeof shared.jaVoice === "string"
+            ? shared.jaVoice
+            : typeof prefs.qtvReviewJaVoice === "string" && prefs.qtvReviewJaVoice
+              ? prefs.qtvReviewJaVoice
+              : String(prefs.customVoiceJa || ""),
+          enRate: shared
+            ? clampFavoriteRate(shared.enRate, baseRate)
+            : clampFavoriteRate(prefs.qtvReviewEnRate, baseRate),
+          jaRate: shared
+            ? clampFavoriteRate(shared.jaRate, baseRate)
+            : clampFavoriteRate(prefs.qtvReviewJaRate, baseRate)
+        };
+        syncUI();
+      }
+    );
+  }
+
+  function savePrefs() {
+    if (!isFavoritesContextValid()) return;
+    saveCounter += 1;
+    isSavingShared = true;
+    chrome.storage.local.set(
+      {
+        customVoiceEn: favVoicePrefs.enVoice,
+        customVoiceJa: favVoicePrefs.jaVoice,
+        speechRate: favVoicePrefs.enRate,
+        qtvReviewEnVoice: favVoicePrefs.enVoice,
+        qtvReviewJaVoice: favVoicePrefs.jaVoice,
+        qtvReviewEnRate: favVoicePrefs.enRate,
+        qtvReviewJaRate: favVoicePrefs.jaRate,
+        [FAVORITES_SHARED_VOICE_PREFS_KEY]: {
+          enVoice: favVoicePrefs.enVoice,
+          jaVoice: favVoicePrefs.jaVoice,
+          enRate: favVoicePrefs.enRate,
+          jaRate: favVoicePrefs.jaRate,
+          updatedAt: Date.now()
+        }
+      },
+      () => {
+        saveCounter -= 1;
+        isSavingShared = saveCounter > 0;
+      }
+    );
+  }
+
+  function openModal() {
+    syncUI();
+    backdrop.classList.add("is-open");
+    closeMenuBtn?.focus();
+  }
+
+  function closeModal() {
+    backdrop.classList.remove("is-open");
+    openMenuBtn.focus();
+  }
+
+  openMenuBtn.addEventListener("click", openModal);
+  closeMenuBtn?.addEventListener("click", closeModal);
+  backdrop.addEventListener("click", (event) => {
+    if (event.target === backdrop) closeModal();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && backdrop.classList.contains("is-open")) {
+      event.preventDefault();
+      closeModal();
+    }
+  });
+
+  enVoiceSelect?.addEventListener("change", () => {
+    favVoicePrefs.enVoice = enVoiceSelect.value;
+    savePrefs();
+    speakPreviewSample("en");
+  });
+  jaVoiceSelect?.addEventListener("change", () => {
+    favVoicePrefs.jaVoice = jaVoiceSelect.value;
+    savePrefs();
+    speakPreviewSample("ja");
+  });
+  enRateRange?.addEventListener("input", () => {
+    favVoicePrefs.enRate = clampFavoriteRate(enRateRange.value);
+    if (enRateValue) enRateValue.textContent = `${favVoicePrefs.enRate.toFixed(2)}x`;
+    speakPreviewSample("en");
+  });
+  jaRateRange?.addEventListener("input", () => {
+    favVoicePrefs.jaRate = clampFavoriteRate(jaRateRange.value);
+    if (jaRateValue) jaRateValue.textContent = `${favVoicePrefs.jaRate.toFixed(2)}x`;
+    speakPreviewSample("ja");
+  });
+  enRateRange?.addEventListener("change", savePrefs);
+  jaRateRange?.addEventListener("change", savePrefs);
+
+  if (typeof window !== "undefined" && window.speechSynthesis) {
+    const prevHandler = window.speechSynthesis.onvoiceschanged;
+    window.speechSynthesis.onvoiceschanged = () => {
+      if (typeof prevHandler === "function") prevHandler();
+      loadFavoriteVoices();
+      syncUI();
+    };
+  }
+
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== "local" || isSavingShared) return;
+      const sharedChange = changes[FAVORITES_SHARED_VOICE_PREFS_KEY];
+      const shared = sharedChange && sharedChange.newValue;
+      if (shared && typeof shared === "object") {
+        favVoicePrefs = {
+          ...favVoicePrefs,
+          enVoice: typeof shared.enVoice === "string" ? shared.enVoice : favVoicePrefs.enVoice,
+          jaVoice: typeof shared.jaVoice === "string" ? shared.jaVoice : favVoicePrefs.jaVoice,
+          enRate: clampFavoriteRate(shared.enRate, favVoicePrefs.enRate),
+          jaRate: clampFavoriteRate(shared.jaRate, favVoicePrefs.jaRate)
+        };
+        syncUI();
+      }
+    });
+  }
+
+  loadPrefs();
+}
+
 async function updateListDailyCountBadge() {
   const countAnchor =
     document.getElementById("sortSelect") ||
@@ -4295,6 +4539,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   updateListDailyCountBadge();
   initHallOfFameUI();
   initBulkImportUI();
+  initFavoritesSettingsMenu();
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener((changes, areaName) => {
       if (areaName === "local" && (changes.qtvFavorites || changes.qtvHallOfFame)) {
