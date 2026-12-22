@@ -2277,7 +2277,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     const filtered = getFilteredItems();
     const availableTags = getAllAvailableTags();
 
-    countLabel.textContent = `表示 ${filtered.length}件 / 全${allItems.length}件`;
+    countLabel.textContent = `${filtered.length} / ${allItems.length}件`;
     listContainer.innerHTML = "";
 
     if (filtered.length === 0) {
@@ -3263,7 +3263,7 @@ async function updateListDailyCountBadge() {
     });
     countAnchor.insertAdjacentElement("afterend", dailyBadge);
   }
-  dailyBadge.textContent = `本日の新規追加 ${todayCount} / ${DAILY_ADD_LIMIT}件`;
+  dailyBadge.textContent = `本日の追加 ${todayCount} / ${DAILY_ADD_LIMIT}件`;
   syncDailyBadgeStyle(dailyBadge, todayCount);
 }
 
@@ -3432,7 +3432,7 @@ async function renderHallOfFameSection() {
   const threshold =
     typeof HALL_OF_FAME_NOTIFY_THRESHOLD === "number" ? HALL_OF_FAME_NOTIFY_THRESHOLD : 30;
 
-  toggleBtn.textContent = `🏆 殿堂入り（${count}件）`;
+  toggleBtn.textContent = `🏆（${count}件）`;
 
   if (notifyBanner) {
     if (count >= threshold) {
