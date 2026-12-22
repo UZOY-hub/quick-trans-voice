@@ -2,6 +2,8 @@ const FAVORITES_STORAGE_KEY = "qtvFavorites";
 const CUSTOM_TAGS_STORAGE_KEY = "qtvCustomTags";
 const PARENT_TAG_ORDER_STORAGE_KEY = "qtvParentTagOrder";
 const CHILD_TAG_ORDER_STORAGE_KEY = "qtvChildTagOrder";
+const FAVORITES_SORT_ORDER_KEY = "qtvFavoritesSortOrder";
+const ITEMS_PER_PAGE = 40;
 const FAVORITES_EXPORT_ACTION_KEY = "qtvFavoritesExportAction";
 const HALL_OF_FAME_EXPORT_ACTION_KEY = "qtvHofExportAction";
 const BULK_IMPORT_COMMON_TAG_KEY = "qtvBulkImportCommonTag";
@@ -1003,23 +1005,28 @@ async function addFavoriteItem({
         const japaneseMatch = languagePairs.find(
           ({ jaText }) => normalizeJaForCompare(jaText) === normIncomingJa
         );
-        const conflict = englishMatch || japaneseMatch;
-
-        if (conflict) {
-          mergeIndex = conflict.index;
-          existingEnText = conflict.enText;
-          existingJaText = conflict.jaText;
-          const conflictType = englishMatch ? "english" : "japanese";
-
-          if (conflictResolution !== "overwrite" && conflictResolution !== "append") {
-            const message = conflictType === "japanese"
-              ? `「${existingJaText}」は「${existingEnText}」として追加されています。\n\nOK：新しい内容で上書き保存\nキャンセル：訳文を追記・統合`
-              : `「${existingEnText}」は「${existingJaText}」として追加されています。\n\nOK：新しい内容で上書き保存\nキャンセル：訳文を追記・統合`;
-            conflictResolution = window.confirm(message) ? "overwrite" : "append";
+        if (englishMatch) {
+          mergeIndex = englishMatch.index;
+          existingEnText = englishMatch.enText;
+          existingJaText = englishMatch.jaText;
+          mergeMode = conflictResolution === "overwrite" ? "overwrite" : "english-append";
+        } else if (japaneseMatch) {
+          existingEnText = japaneseMatch.enText;
+          existingJaText = japaneseMatch.jaText;
+          const message = `${incomingEnText}（${incomingJaText}）を ${existingEnText}（${existingJaText}）に統合しますか？`;
+          const shouldMerge =
+            conflictResolution === "append" ||
+            conflictResolution === "overwrite" ||
+            (typeof window !== "undefined" && typeof window.confirm === "function"
+              ? window.confirm(message)
+              : false);
+          if (shouldMerge) {
+            mergeIndex = japaneseMatch.index;
+            mergeMode = conflictResolution === "overwrite" ? "overwrite" : "japanese-append";
+          } else {
+            mergeIndex = -1;
+            mergeMode = "";
           }
-          mergeMode = conflictResolution === "append"
-            ? `${conflictType}-append`
-            : "overwrite";
         }
       }
     }
@@ -1234,6 +1241,37 @@ async function saveItemJapaneseText(itemId, rawJapaneseText) {
   return { ok: saved, reason: saved ? "ok" : "save_failed" };
 }
 
+async function saveItemEnJaTexts(itemId, rawEnglishText, rawJapaneseText) {
+  const nextEn = String(rawEnglishText || "").trim();
+  const nextJa = String(rawJapaneseText || "").trim();
+  if (!nextEn || !nextJa) {
+    return { ok: false, reason: "empty" };
+  }
+
+  const currentList = await getFavorites();
+  const nowIso = new Date().toISOString();
+  let found = false;
+
+  const nextList = currentList.map((item) => {
+    if (item.id !== itemId) return item;
+    found = true;
+    const isJa = resolveIsJapanese(item);
+    return {
+      ...item,
+      originalText: isJa ? nextJa : nextEn,
+      translatedText: isJa ? nextEn : nextJa,
+      updatedAt: nowIso
+    };
+  });
+
+  if (!found) {
+    return { ok: false, reason: "not_found" };
+  }
+
+  const saved = await saveFavoritesList(nextList);
+  return { ok: saved, reason: saved ? "ok" : "save_failed" };
+}
+
 function formatDateJa(isoStr) {
   try {
     const d = new Date(isoStr);
@@ -1409,9 +1447,13 @@ let filterTodayOnly = false;
 let currentTodayCount = 0;
 
 if (window.location.protocol === "chrome-extension:" && document.getElementById("favoritesList")) {
+  const searchBtn = document.getElementById("searchBtn");
   const searchInput = document.getElementById("searchInput");
+  const sortSelect = document.getElementById("sortSelect");
   const countLabel = document.getElementById("countLabel");
   const listContainer = document.getElementById("favoritesList");
+  const paginationBar = document.getElementById("paginationBar");
+  const scrollTopBtn = document.getElementById("scrollTopBtn");
   const toastEl = document.getElementById("toast");
   const exportMdBtn = document.getElementById("exportMdBtn");
   const exportCsvBtn = document.getElementById("exportCsvBtn");
@@ -1448,6 +1490,10 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   let allItems = [];
   let customTags = [];
   let exportActionMode = "copy";
+  let currentSortOrder = "newest";
+  let currentPage = 1;
+  let toastTimerId = null;
+  let pendingScrollItemId = null;
   let selectedTagFilter = "__ALL__"; // "__ALL__" | "__UNTAGGED__" | "<parentTag>"
   let selectedSubTagFilter = "__ALL__"; // "__ALL__" | "__UNASSIGNED__" | "<parentTag/childTag>"
   let isTagEditMode = false;
@@ -1464,10 +1510,53 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
   function showToast(msg) {
     if (!toastEl) return;
+    if (toastTimerId) {
+      clearTimeout(toastTimerId);
+      toastTimerId = null;
+    }
+    if (!msg) {
+      toastEl.classList.remove("is-visible");
+      toastEl.textContent = "";
+      return;
+    }
     toastEl.textContent = msg;
-    setTimeout(() => {
-      if (toastEl.textContent === msg) toastEl.textContent = "";
+    toastEl.classList.add("is-visible");
+    toastTimerId = setTimeout(() => {
+      toastEl.classList.remove("is-visible");
+      toastTimerId = null;
     }, 2500);
+  }
+  window.__qtvShowToast = showToast;
+
+  function loadSortOrder() {
+    return new Promise((resolve) => {
+      if (!isFavoritesContextValid()) {
+        resolve("newest");
+        return;
+      }
+      try {
+        chrome.storage.local.get({ [FAVORITES_SORT_ORDER_KEY]: "newest" }, (res) => {
+          if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+            resolve("newest");
+            return;
+          }
+          const val = res[FAVORITES_SORT_ORDER_KEY];
+          const valid = ["newest", "oldest", "en_asc", "en_desc"].includes(val) ? val : "newest";
+          currentSortOrder = valid;
+          if (sortSelect) sortSelect.value = valid;
+          resolve(valid);
+        });
+      } catch (_) {
+        resolve("newest");
+      }
+    });
+  }
+
+  function saveSortOrder(order) {
+    if (!isFavoritesContextValid()) return;
+    try {
+      chrome.storage.local.set({ [FAVORITES_SORT_ORDER_KEY]: order });
+    } catch (_) {}
   }
 
   function syncTagEditModeButton() {
@@ -2044,11 +2133,17 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     }
   }
 
+  function getItemTimestamp(item) {
+    const raw = (item && (item.createdAt || item.updatedAt)) || "";
+    const ts = raw ? Date.parse(raw) : NaN;
+    return Number.isNaN(ts) ? 0 : ts;
+  }
+
   function getFilteredItems() {
     const q = (searchInput.value || "").trim().toLowerCase();
     const nowDate = new Date();
 
-    return allItems.filter((item) => {
+    const filtered = allItems.filter((item) => {
       if (filterTodayOnly && !isSameLocalDate(item.createdAt, nowDate)) {
         return false;
       }
@@ -2070,6 +2165,26 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         itemTags.some((t) => t.toLowerCase().includes(q))
       );
     });
+
+    const sorted = [...filtered];
+    if (currentSortOrder === "oldest") {
+      sorted.sort((a, b) => getItemTimestamp(a) - getItemTimestamp(b));
+    } else if (currentSortOrder === "en_asc") {
+      sorted.sort((a, b) =>
+        getItemEnJa(a).enText.trim().localeCompare(getItemEnJa(b).enText.trim(), "en", {
+          sensitivity: "base"
+        })
+      );
+    } else if (currentSortOrder === "en_desc") {
+      sorted.sort((a, b) =>
+        getItemEnJa(b).enText.trim().localeCompare(getItemEnJa(a).enText.trim(), "en", {
+          sensitivity: "base"
+        })
+      );
+    } else {
+      sorted.sort((a, b) => getItemTimestamp(b) - getItemTimestamp(a));
+    }
+    return sorted;
   }
 
   function getSelectAllScopeItems() {
@@ -2167,6 +2282,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
           return;
         }
         selectedItemIds.clear();
+        currentPage = 1;
         if (isSubTag) {
           selectedSubTagFilter = filterKey;
         } else {
@@ -2273,6 +2389,49 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     renderTagReorderPanel(parentTags, childTags);
   }
 
+  function renderPagination(totalItems, totalPages) {
+    if (!paginationBar) return;
+    paginationBar.innerHTML = "";
+    if (totalItems === 0 || totalPages <= 1) {
+      paginationBar.style.display = "none";
+      return;
+    }
+
+    paginationBar.style.display = "flex";
+
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "pagination-btn";
+    prevBtn.textContent = "← 前へ";
+    prevBtn.disabled = currentPage <= 1;
+    prevBtn.addEventListener("click", () => {
+      if (currentPage <= 1) return;
+      currentPage -= 1;
+      renderList();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    const info = document.createElement("span");
+    info.className = "pagination-info";
+    info.textContent = `${currentPage} / ${totalPages} ページ`;
+
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "pagination-btn";
+    nextBtn.textContent = "次へ →";
+    nextBtn.disabled = currentPage >= totalPages;
+    nextBtn.addEventListener("click", () => {
+      if (currentPage >= totalPages) return;
+      currentPage += 1;
+      renderList();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    paginationBar.appendChild(prevBtn);
+    paginationBar.appendChild(info);
+    paginationBar.appendChild(nextBtn);
+  }
+
   function renderList() {
     const filtered = getFilteredItems();
     const availableTags = getAllAvailableTags();
@@ -2281,19 +2440,28 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     listContainer.innerHTML = "";
 
     if (filtered.length === 0) {
+      currentPage = 1;
       const empty = document.createElement("div");
       empty.className = "empty-state";
       empty.textContent = allItems.length === 0
         ? "まだお気に入りが登録されていません。翻訳ポップアップや手動翻訳の「☆ 保存」から追加できます。"
         : "条件に一致する項目がありません。";
       listContainer.appendChild(empty);
+      renderPagination(0, 1);
       syncBulkControlsState();
       return;
     }
 
-    filtered.forEach((item) => {
+    const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+    const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+    const pageItems = filtered.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+
+    pageItems.forEach((item) => {
       const card = document.createElement("div");
       card.className = "card";
+      card.dataset.itemId = item.id;
 
       const meta = document.createElement("div");
       meta.className = "meta";
@@ -2331,30 +2499,50 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       cardTopRow.appendChild(cardTopLeft);
       cardTopRow.appendChild(meta);
 
+      const isEditingJa = editingJaCardIds.has(item.id);
+
       const wordRow = document.createElement("div");
       wordRow.className = "word-row";
 
-      const enSpeakRow = document.createElement("div");
-      enSpeakRow.className = "en-speak-row";
+      let enInput = null;
+      if (isEditingJa) {
+        const enGroup = document.createElement("div");
+        enGroup.className = "edit-field-group";
+        const enLabel = document.createElement("span");
+        enLabel.className = "edit-field-label";
+        enLabel.textContent = "英文";
+        enInput = document.createElement("textarea");
+        enInput.rows = 2;
+        enInput.className = "trans-edit-input";
+        enInput.value = enText;
+        enInput.setAttribute("aria-label", "英文を編集");
+        enGroup.appendChild(enLabel);
+        enGroup.appendChild(enInput);
+        wordRow.appendChild(enGroup);
+      } else {
+        const enSpeakRow = document.createElement("div");
+        enSpeakRow.className = "en-speak-row";
 
-      const speakBtn = document.createElement("button");
-      speakBtn.type = "button";
-      speakBtn.className = "speak-en-btn";
-      speakBtn.textContent = "🔊";
-      speakBtn.title = "英語を発音";
-      speakBtn.setAttribute("aria-label", `${enText} を英語で発音`);
-      speakBtn.addEventListener("click", () => {
-        speakFavoriteEnglish(enText).catch((error) => {
-          console.error("Failed to speak favorite English text.", error);
-          showToast("英語音声の再生に失敗しました。");
+        const speakBtn = document.createElement("button");
+        speakBtn.type = "button";
+        speakBtn.className = "speak-en-btn";
+        speakBtn.textContent = "🔊";
+        speakBtn.title = "英語を発音";
+        speakBtn.setAttribute("aria-label", `${enText} を英語で発音`);
+        speakBtn.addEventListener("click", () => {
+          speakFavoriteEnglish(enText).catch((error) => {
+            console.error("Failed to speak favorite English text.", error);
+            showToast("英語音声の再生に失敗しました。");
+          });
         });
-      });
 
-      const origEl = document.createElement("div");
-      origEl.className = "orig";
-      origEl.textContent = enText;
-      enSpeakRow.appendChild(speakBtn);
-      enSpeakRow.appendChild(origEl);
+        const origEl = document.createElement("div");
+        origEl.className = "orig";
+        origEl.textContent = enText;
+        enSpeakRow.appendChild(speakBtn);
+        enSpeakRow.appendChild(origEl);
+        wordRow.appendChild(enSpeakRow);
+      }
 
       const memoSideArea = document.createElement("div");
       memoSideArea.className = "memo-side-area";
@@ -2373,21 +2561,45 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       });
 
       memoSideArea.appendChild(memoToggleBtn);
-      wordRow.appendChild(enSpeakRow);
       wordRow.appendChild(memoSideArea);
 
-      const isEditingJa = editingJaCardIds.has(item.id);
+      const editJaBtn = document.createElement("button");
+      editJaBtn.type = "button";
+      editJaBtn.className = "trans-edit-btn";
+      editJaBtn.textContent = "✏️ 編集";
+      editJaBtn.addEventListener("click", () => {
+        if (editingJaCardIds.has(item.id)) {
+          editingJaCardIds.delete(item.id);
+        } else {
+          editingJaCardIds.add(item.id);
+        }
+        renderList();
+      });
+
       let transAreaEl;
 
       if (isEditingJa) {
         transAreaEl = document.createElement("div");
         transAreaEl.className = "trans-edit-box";
 
+        const transRow = document.createElement("div");
+        transRow.className = "trans-row";
+
+        const jaGroup = document.createElement("div");
+        jaGroup.className = "edit-field-group";
+        const jaLabel = document.createElement("span");
+        jaLabel.className = "edit-field-label";
+        jaLabel.textContent = "日本文";
         const transInput = document.createElement("textarea");
         transInput.rows = 3;
         transInput.className = "trans-edit-input";
         transInput.value = jaText;
-        transInput.setAttribute("aria-label", "翻訳文を編集");
+        transInput.setAttribute("aria-label", "日本文を編集");
+        jaGroup.appendChild(jaLabel);
+        jaGroup.appendChild(transInput);
+
+        transRow.appendChild(jaGroup);
+        transRow.appendChild(editJaBtn);
 
         requestAnimationFrame(() => {
           transInput.focus();
@@ -2397,43 +2609,62 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
           } catch (_) {}
         });
 
-        async function commitJaEdit() {
+        async function commitCardEdit() {
+          const nextEn = enInput.value.trim();
           const nextJa = transInput.value.trim();
-          if (!nextJa) {
-            showToast("翻訳文を入力してください。");
-            transInput.focus();
+          if (!nextEn || !nextJa) {
+            showToast("英文と日本文の両方を入力してください。");
+            (!nextEn ? enInput : transInput).focus();
             return;
           }
-          const res = await saveItemJapaneseText(item.id, nextJa);
+          const res = await saveItemEnJaTexts(item.id, nextEn, nextJa);
           if (res && res.ok) {
             editingJaCardIds.delete(item.id);
             await refreshAndRender();
-            showToast("翻訳文を更新しました。");
+            showToast("更新しました。");
           } else {
-            showToast("翻訳文の更新に失敗しました。");
+            showToast("更新に失敗しました。");
           }
         }
 
-        transInput.addEventListener("keydown", (event) => {
+        function handleEditKeydown(event) {
           if (event.isComposing || event.keyCode === 229) return;
           if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
-            commitJaEdit();
+            commitCardEdit();
           } else if (event.key === "Escape") {
             event.preventDefault();
             editingJaCardIds.delete(item.id);
             renderList();
           }
+        }
+
+        enInput.addEventListener("keydown", handleEditKeydown);
+        transInput.addEventListener("keydown", handleEditKeydown);
+
+        const actionsRow = document.createElement("div");
+        actionsRow.className = "edit-actions-row";
+
+        const cancelEditBtn = document.createElement("button");
+        cancelEditBtn.type = "button";
+        cancelEditBtn.className = "trans-cancel-btn";
+        cancelEditBtn.textContent = "キャンセル";
+        cancelEditBtn.addEventListener("click", () => {
+          editingJaCardIds.delete(item.id);
+          renderList();
         });
 
-        const saveJaBtn = document.createElement("button");
-        saveJaBtn.type = "button";
-        saveJaBtn.className = "trans-save-btn";
-        saveJaBtn.textContent = "保存";
-        saveJaBtn.addEventListener("click", commitJaEdit);
+        const saveEditBtn = document.createElement("button");
+        saveEditBtn.type = "button";
+        saveEditBtn.className = "trans-save-btn";
+        saveEditBtn.textContent = "保存";
+        saveEditBtn.addEventListener("click", commitCardEdit);
 
-        transAreaEl.appendChild(transInput);
-        transAreaEl.appendChild(saveJaBtn);
+        actionsRow.appendChild(cancelEditBtn);
+        actionsRow.appendChild(saveEditBtn);
+
+        transAreaEl.appendChild(transRow);
+        transAreaEl.appendChild(actionsRow);
       } else {
         transAreaEl = document.createElement("div");
         transAreaEl.className = "trans-row";
@@ -2441,15 +2672,6 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         const transEl = document.createElement("div");
         transEl.className = "trans";
         transEl.textContent = jaText;
-
-        const editJaBtn = document.createElement("button");
-        editJaBtn.type = "button";
-        editJaBtn.className = "trans-edit-btn";
-        editJaBtn.textContent = "✏️ 編集";
-        editJaBtn.addEventListener("click", () => {
-          editingJaCardIds.add(item.id);
-          renderList();
-        });
 
         transAreaEl.appendChild(transEl);
         transAreaEl.appendChild(editJaBtn);
@@ -2530,19 +2752,41 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         const isSubTag = separatorIndex >= 0;
         const tagBadge = document.createElement("span");
         tagBadge.className = isSubTag ? "item-tag sub-item-tag" : "item-tag";
-        tagBadge.textContent = isSubTag
+
+        const tagLabel = document.createElement("span");
+        tagLabel.className = "item-tag-label";
+        tagLabel.textContent = isSubTag
           ? `#${normalizedTag.slice(separatorIndex + 1)}`
           : `#${tag}`;
+        tagLabel.title = "このタグで絞り込む";
+        tagLabel.addEventListener("click", () => {
+          selectedItemIds.clear();
+          if (isSubTag) {
+            selectedTagFilter = normalizedTag.slice(0, separatorIndex);
+            selectedSubTagFilter = normalizedTag;
+          } else {
+            selectedTagFilter = normalizedTag;
+            selectedSubTagFilter = "__ALL__";
+          }
+          renderTagFilters();
+          const nextFiltered = getFilteredItems();
+          const targetIdx = nextFiltered.findIndex((entry) => entry.id === item.id);
+          currentPage = targetIdx >= 0 ? Math.floor(targetIdx / ITEMS_PER_PAGE) + 1 : 1;
+          pendingScrollItemId = item.id;
+          renderList();
+        });
 
         const removeBtn = document.createElement("button");
         removeBtn.type = "button";
         removeBtn.textContent = "✕";
         removeBtn.title = "タグを外す";
-        removeBtn.addEventListener("click", async () => {
+        removeBtn.addEventListener("click", async (event) => {
+          event.stopPropagation();
           await toggleItemTag(item.id, tag, false);
           await refreshAndRender();
         });
 
+        tagBadge.appendChild(tagLabel);
         tagBadge.appendChild(removeBtn);
         tagsRow.appendChild(tagBadge);
       });
@@ -2667,7 +2911,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         footerActions.appendChild(mergeBtn);
       }
 
-      if (hasLineBreak(enText) || hasLineBreak(jaText)) {
+      if (!hasLineBreak(jaText) && hasLineBreak(enText)) {
         const splitBtn = document.createElement("button");
         splitBtn.className = "btn-split";
         splitBtn.type = "button";
@@ -2702,9 +2946,25 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       card.appendChild(footer);
       listContainer.appendChild(card);
     });
+    renderPagination(filtered.length, totalPages);
     syncBulkControlsState();
+    if (pendingScrollItemId) {
+      const targetId = pendingScrollItemId;
+      pendingScrollItemId = null;
+      const targetCard = Array.from(listContainer.querySelectorAll(".card")).find(
+        (el) => el.dataset.itemId === targetId
+      );
+      if (targetCard) {
+        requestAnimationFrame(() => {
+          targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+      }
+    }
   }
 
+  window.__qtvResetPage = () => {
+    currentPage = 1;
+  };
   window.__qtvRenderList = renderList;
 
   async function refreshAndRender() {
@@ -2932,7 +3192,37 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   if (exportCsvBtn) exportCsvBtn.addEventListener("click", runCsvExport);
   if (toggleExportActionBtn) toggleExportActionBtn.addEventListener("click", toggleExportActionMode);
 
-  searchInput.addEventListener("input", renderList);
+  if (searchInput) {
+    searchInput.addEventListener("input", () => {
+      currentPage = 1;
+      renderList();
+    });
+  }
+  if (searchBtn) {
+    searchBtn.addEventListener("click", () => {
+      currentPage = 1;
+      renderList();
+      if (searchInput) searchInput.focus();
+    });
+  }
+  if (sortSelect) {
+    sortSelect.addEventListener("change", () => {
+      currentSortOrder = sortSelect.value || "newest";
+      currentPage = 1;
+      saveSortOrder(currentSortOrder);
+      renderList();
+    });
+  }
+  if (scrollTopBtn) {
+    const syncScrollTopVisibility = () => {
+      scrollTopBtn.classList.toggle("is-visible", window.scrollY > 200);
+    };
+    window.addEventListener("scroll", syncScrollTopVisibility, { passive: true });
+    scrollTopBtn.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    syncScrollTopVisibility();
+  }
 
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener((changes, areaName) => {
@@ -2950,7 +3240,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     });
   }
 
-  refreshAndRender();
+  loadSortOrder().then(() => {
+    refreshAndRender();
+  });
 }
 
 const HALL_OF_FAME_KEY = "qtvHallOfFame";
@@ -3236,7 +3528,10 @@ if (window.location.protocol === "chrome-extension:") {
 }
 
 async function updateListDailyCountBadge() {
-  const countAnchor = document.getElementById("countBadge") || document.getElementById("countLabel");
+  const countAnchor =
+    document.getElementById("sortSelect") ||
+    document.getElementById("countBadge") ||
+    document.getElementById("countLabel");
   if (!countAnchor) return;
   const todayCount = await getTodayAddedCount();
   currentTodayCount = todayCount;
@@ -3257,6 +3552,9 @@ async function updateListDailyCountBadge() {
     dailyBadge.addEventListener("click", () => {
       filterTodayOnly = !filterTodayOnly;
       syncDailyBadgeStyle(dailyBadge, currentTodayCount);
+      if (typeof window.__qtvResetPage === "function") {
+        window.__qtvResetPage();
+      }
       if (typeof window.__qtvRenderList === "function") {
         window.__qtvRenderList();
       }
@@ -3386,7 +3684,16 @@ async function handleHallOfFameExport(format) {
   const content = isMd ? buildHallOfFameMarkdown(hofList) : buildHallOfFameCsv(hofList);
 
   if (hofExportActionMode === "copy") {
-    await copyTextToClipboard(content);
+    const ok = await copyTextToClipboard(content);
+    if (typeof window.__qtvShowToast === "function") {
+      window.__qtvShowToast(
+        ok
+          ? (isMd
+              ? "殿堂入りのMarkdownをクリップボードにコピーしました。"
+              : "殿堂入りのCSVをクリップボードにコピーしました。")
+          : "コピーに失敗しました。"
+      );
+    }
     return;
   }
 

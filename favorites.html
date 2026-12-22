@@ -255,29 +255,153 @@
       margin: 30px 0 0 0;
       flex-wrap: wrap;
     }
-    #searchInput {
+    .search-group {
+      display: flex;
+      align-items: center;
       flex: 1;
       min-width: 220px;
-      padding: 8px 12px;
-      border-radius: 6px;
-      border: 0px solid var(--fav-border);
       background: var(--fav-card-bg);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .search-icon-btn {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 6px 8px 12px;
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      color: var(--fav-muted);
+      font-size: 15px;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .search-icon-btn:hover {
+      color: var(--fav-text);
+    }
+    #searchInput {
+      flex: 1;
+      min-width: 0;
+      padding: 8px 12px 8px 4px;
+      border-radius: 0;
+      border: 0;
+      background: transparent;
       color: var(--fav-text);
       font-size: 16px;
+      outline: none;
+    }
+    #sortSelect {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: none;
+      background: var(--fav-card-bg);
+      color: var(--fav-text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
     }
     #countLabel {
       font-size: 12.5px;
       color: var(--fav-muted);
     }
     #toast {
-      min-height: 20px;
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(12px);
+      z-index: 2000;
+      max-width: min(90vw, 480px);
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid #475569;
+      color: #f8fafc;
       font-size: 13px;
-      color: #a3a3a3;
-      margin: 10px 10px 10px 0;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+      text-align: center;
+    }
+    #toast.is-visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(-50%) translateY(0);
     }
     body.light-theme #toast {
-      color: #453936;
+      background: rgba(69, 57, 54, 0.94);
+      border-color: #8f8885;
+      color: #f8fafc;
       font-weight: 600;
+    }
+    .pagination-bar {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin: 20px 0 8px;
+      flex-wrap: wrap;
+    }
+    .pagination-btn {
+      padding: 7px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--fav-border);
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pagination-btn:hover:not(:disabled) {
+      border-color: #60a5fa;
+    }
+    .pagination-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    .pagination-info {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--fav-text-secondary);
+      min-width: 90px;
+      text-align: center;
+    }
+    .scroll-top-btn {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 1500;
+      width: 50px;
+      height: 50px;
+      padding: 0;
+      border-radius: 50%;
+      border: none;
+      background: #1c50c0;
+      color: #ffffff;
+      font-size: 23px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(8px);
+      transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+    }
+    .scroll-top-btn.is-visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0);
+    }
+    body.light-theme .scroll-top-btn {
+      background: #ce7638;
+      color: #ffffff;
     }
     .card {
       background: var(--fav-card-bg);
@@ -384,7 +508,7 @@
       margin-bottom: 10px;
       padding: 10px 12px;
       border-radius: 8px;
-      background: var(--fav-card-alt);
+      background: var(--fav-bg);
       border: 1px solid var(--fav-border);
     }
     .memo-textarea {
@@ -455,12 +579,31 @@
 
     .trans-edit-box {
       display: flex;
-      align-items: flex-start;
+      flex-direction: column;
+      align-items: stretch;
       gap: 8px;
       margin: 8px 0 10px;
     }
-    .trans-edit-input {
+    .edit-field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .edit-field-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--fav-muted);
+    }
+    .word-row .edit-field-group,
+    .trans-row .edit-field-group {
       flex: 1 1 auto;
+      min-width: 0;
+    }
+    .trans-row .trans-edit-btn {
+      flex: 0 0 auto;
+    }
+    .trans-edit-input {
+      width: 100%;
       min-width: 0;
       padding: 7px 10px;
       border-radius: 6px;
@@ -472,12 +615,27 @@
       resize: vertical;
       white-space: pre-wrap;
     }
+    .edit-actions-row {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
     .trans-save-btn {
       flex: 0 0 auto;
       padding: 7px 12px;
       border-radius: 6px;
       background: #3b82f6;
       color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .trans-cancel-btn {
+      flex: 0 0 auto;
+      padding: 7px 12px;
+      border-radius: 6px;
+      background: var(--fav-border);
+      color: var(--fav-text);
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
@@ -528,6 +686,12 @@
       color: var(--fav-text-secondary);
       font-size: 14px;
       font-weight: 500;
+    }
+    .item-tag-label {
+      cursor: pointer;
+    }
+    .item-tag-label:hover {
+      text-decoration: underline;
     }
     .item-tag.sub-item-tag {
       padding: 4px 9px;
@@ -731,6 +895,9 @@
     }
     body.light-theme .trans-edit-input {
       background: #cac1bd;
+    }
+    body.light-theme .trans-cancel-btn {
+      color: #ffffff;
     }
     body.light-theme .item-tag,
     body.light-theme .tag-assign-select {
@@ -1166,12 +1333,20 @@
     </div>
 
     <div class="toolbar">
-      <input id="searchInput" type="search" placeholder="検索..." />
+      <div class="search-group">
+        <button id="searchBtn" class="search-icon-btn" type="button" title="検索" aria-label="検索">🔍</button>
+        <input id="searchInput" type="search" placeholder="検索..." />
+      </div>
       <span id="countLabel"></span>
+      <select id="sortSelect" aria-label="並び替え">
+        <option value="newest">新しい順</option>
+        <option value="oldest">古い順</option>
+        <option value="en_asc">A→Z</option>
+        <option value="en_desc">Z→A</option>
+      </select>
     </div>
 
-    <div id="toast"></div>
-    <div id="bulkActionBar" class="bulk-action-bar">
+    <div id="bulkActionBar" class="bulk-action-bar" style="margin-top: 12px;">
       <div class="bulk-left">
         <label class="bulk-select-label" for="selectAllCheckbox">
           <input id="selectAllCheckbox" type="checkbox" />
@@ -1182,6 +1357,7 @@
       <button id="deleteSelectedBtn" class="btn-danger" type="button" disabled>選択したものを削除</button>
     </div>
     <div id="favoritesList"></div>
+    <div id="paginationBar" class="pagination-bar" aria-label="ページネーション"></div>
   </div>
 
   <div
@@ -1257,6 +1433,8 @@
     </div>
   </div>
 
+  <div id="toast" role="status" aria-live="polite"></div>
+  <button id="scrollTopBtn" class="scroll-top-btn" type="button" title="トップに戻る" aria-label="トップに戻る">☝︎</button>
   <script src="favorites.js"></script>
 </body>
 </html>
