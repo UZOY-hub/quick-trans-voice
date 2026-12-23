@@ -675,7 +675,7 @@
       if (playbackOrderMode === "shuffle") {
         dom.shuffleBtn.textContent = "🔀";
         dom.shuffleBtn.setAttribute("aria-label", "出題順: シャッフル");
-        dom.shuffleBtn.title = "シャッフル ON";
+        dom.shuffleBtn.title = "シャッフル";
       } else if (playbackOrderMode === "weak") {
         dom.shuffleBtn.textContent = "❓";
         dom.shuffleBtn.setAttribute("aria-label", "出題順: 苦手優先");
@@ -683,7 +683,7 @@
       } else {
         dom.shuffleBtn.textContent = "➡️";
         dom.shuffleBtn.setAttribute("aria-label", "出題順: 通常");
-        dom.shuffleBtn.title = "シャッフル OFF";
+        dom.shuffleBtn.title = "通常";
       }
       dom.shuffleBtn.setAttribute("aria-pressed", String(isActiveMode));
     }

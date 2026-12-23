@@ -46,7 +46,6 @@ const enRateValue = document.getElementById("enRateValue");
 const jaRateRange = document.getElementById("jaRateRange");
 const jaRateValue = document.getElementById("jaRateValue");
 const progressText = document.getElementById("progressText");
-const todayAddedSummaryText = document.getElementById("todayAddedSummaryText");
 const dueSummaryText = document.getElementById("dueSummaryText");
 const cardStage = document.getElementById("cardStage");
 const backToListBtn = document.getElementById("backToListBtn");
@@ -1505,7 +1504,7 @@ function renderQuizCushion() {
   const scoped = getTagFilteredItems();
   const dueCount = scoped.filter((item) => isCardDue(item)).length;
   progressText.textContent = "準備中";
-  dueSummaryText.textContent = `要復習 ${dueCount}件 / 全 ${scoped.length}件`;
+  dueSummaryText.textContent = `要復習 ${dueCount} / ${scoped.length}件`;
 
   const box = document.createElement("div");
   box.className = "quiz-cushion-box";
@@ -1550,7 +1549,7 @@ function renderFlashcardCushion() {
   const scoped = getTagFilteredItems();
   const dueCount = scoped.filter((item) => isCardDue(item)).length;
   progressText.textContent = "準備中";
-  dueSummaryText.textContent = `要復習 ${dueCount}件 / 全 ${scoped.length}件`;
+  dueSummaryText.textContent = `要復習 ${dueCount} / ${scoped.length}件`;
 
   const box = document.createElement("div");
   box.className = "quiz-cushion-box";
@@ -1940,7 +1939,7 @@ function rebuildSession(options = {}) {
       ? [...baseItems].sort(compareFavoriteWeakness)
       : baseItems;
 
-  dueSummaryText.textContent = `要復習 ${dueItems.length}件 / 全 ${scoped.length}件`;
+  dueSummaryText.textContent = `要復習 ${dueItems.length} / ${scoped.length}件`;
 
   if (reviewFormat === "quiz") {
     if (!quizStarted) {
@@ -2096,7 +2095,7 @@ function renderCurrentCard(options = {}) {
   const backLang = isEnToJa ? "ja-JP" : "en-US";
   const backLabel = isEnToJa ? "裏面（JAPANESE）" : "裏面（ENGLISH）";
 
-  progressText.textContent = `進行中 ${currentIndex + 1} / ${totalInSession}件（完了${completedCount}件）`;
+  progressText.textContent = `進行中 ${currentIndex + 1} / ${totalInSession}件`;
 
   const card = document.createElement("div");
   card.className = "flashcard";
@@ -2614,10 +2613,6 @@ async function initReviewPage() {
   updateSelectedReviewTagsBadge();
   if (shuffleSelect) shuffleSelect.value = reviewShuffleMode;
   await loadDailyGoalAndLearned();
-  if (todayAddedSummaryText && typeof getTodayAddedCount === "function") {
-    const todayCount = await getTodayAddedCount();
-    todayAddedSummaryText.textContent = `本日の新規追加 ${todayCount} / ${DAILY_ADD_LIMIT}件`;
-  }
   await updateReviewHallOfFameBanner();
   updateShortcutHint();
   rebuildSession();
