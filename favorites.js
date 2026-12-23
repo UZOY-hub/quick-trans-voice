@@ -2919,6 +2919,10 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         const sourceLabel = document.createElement("span");
         sourceLabel.textContent = "テキスト登録";
         footer.appendChild(sourceLabel);
+      } else if (item.pageTitle === "手動入力") {
+        const sourceLabel = document.createElement("span");
+        sourceLabel.textContent = "手動入力";
+        footer.appendChild(sourceLabel);
       } else {
         footer.appendChild(document.createElement("span"));
       }
@@ -4027,7 +4031,7 @@ async function renderHallOfFameSection() {
   const threshold =
     typeof HALL_OF_FAME_NOTIFY_THRESHOLD === "number" ? HALL_OF_FAME_NOTIFY_THRESHOLD : 30;
 
-  toggleBtn.textContent = `🏆（${count}件）`;
+  toggleBtn.textContent = count > 0 ? `🏆（${count}件）` : "🏆";
 
   if (notifyBanner) {
     if (count >= threshold) {

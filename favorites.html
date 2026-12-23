@@ -45,7 +45,6 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 16px;
     }
     h1 {
       font-size: 20px;
@@ -1410,6 +1409,20 @@
     <div class="top-bar">
       <h1>⭐️ お気に入り</h1>
       <div class="export-group">
+        <button
+          id="toggleHallOfFameBtn"
+          class="hof-toggle-btn"
+          type="button"
+          title="殿堂入り"
+          aria-label="殿堂入り"
+        >🏆</button>
+        <button
+          id="toggleBulkImportBtn"
+          class="bulk-import-toggle-btn"
+          type="button"
+          title="テキスト登録"
+          aria-label="テキスト登録"
+        >📋</button>
         <div class="export-action-group" role="group" aria-label="MD・CSV出力">
           <button id="exportMdBtn" class="btn-md export-run-btn" type="button">MD</button>
           <button id="exportCsvBtn" class="btn-csv export-run-btn" type="button">CSV</button>
@@ -1434,20 +1447,6 @@
     </div>
 
     <div class="top-action-row">
-      <button
-        id="toggleHallOfFameBtn"
-        class="hof-toggle-btn"
-        type="button"
-      >
-        🏆（0件）
-      </button>
-      <button
-        id="toggleBulkImportBtn"
-        class="bulk-import-toggle-btn"
-        type="button"
-      >
-        📋
-      </button>
       <div
         id="hallOfFameNotifyBanner"
         class="hof-notify-banner"
