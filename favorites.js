@@ -2426,9 +2426,39 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
 
-    const info = document.createElement("span");
+    const info = document.createElement("div");
     info.className = "pagination-info";
-    info.textContent = `${currentPage} / ${totalPages} ページ`;
+
+    const pageSelect = document.createElement("select");
+    pageSelect.className = "pagination-select";
+    pageSelect.setAttribute("aria-label", "ページを選択");
+    for (let p = 1; p <= totalPages; p += 1) {
+      const opt = document.createElement("option");
+      opt.value = String(p);
+      opt.textContent = String(p);
+      if (p === currentPage) opt.selected = true;
+      pageSelect.appendChild(opt);
+    }
+    pageSelect.addEventListener("change", () => {
+      const nextPage = Number(pageSelect.value);
+      if (
+        !Number.isInteger(nextPage) ||
+        nextPage < 1 ||
+        nextPage > totalPages ||
+        nextPage === currentPage
+      ) {
+        return;
+      }
+      currentPage = nextPage;
+      renderList();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    const totalText = document.createElement("span");
+    totalText.textContent = `/ ${totalPages} ページ`;
+
+    info.appendChild(pageSelect);
+    info.appendChild(totalText);
 
     const nextBtn = document.createElement("button");
     nextBtn.type = "button";
@@ -2564,8 +2594,11 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
       const memoToggleBtn = document.createElement("button");
       memoToggleBtn.type = "button";
-      memoToggleBtn.className = "memo-toggle-btn" + (hasMemo ? " has-memo" : "");
+      memoToggleBtn.className = "memo-toggle-btn"
+        + (hasMemo ? " has-memo" : "")
+        + (isMemoOpen ? " is-active" : "");
       memoToggleBtn.textContent = hasMemo ? "📝 メモ編集" : "📝 メモ";
+      memoToggleBtn.setAttribute("aria-pressed", String(isMemoOpen));
       memoToggleBtn.addEventListener("click", () => {
         if (openMemoCardIds.has(item.id)) {
           openMemoCardIds.delete(item.id);
@@ -2580,8 +2613,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
       const editJaBtn = document.createElement("button");
       editJaBtn.type = "button";
-      editJaBtn.className = "trans-edit-btn";
+      editJaBtn.className = "trans-edit-btn" + (isEditingJa ? " is-active" : "");
       editJaBtn.textContent = "✏️ 編集";
+      editJaBtn.setAttribute("aria-pressed", String(isEditingJa));
       editJaBtn.addEventListener("click", () => {
         if (editingJaCardIds.has(item.id)) {
           editingJaCardIds.delete(item.id);

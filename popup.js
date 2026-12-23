@@ -381,6 +381,8 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
     manualActionBtns.appendChild(enBtn);
   }
 
+  const selectedTags = new Set();
+
   const payload = {
     originalText,
     translatedText,
@@ -392,15 +394,23 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
 
   if (typeof addFavoriteItem === "function" && translatedText) {
     const favBtn = createActionButton("⭐️ 保存", "btn-fav-save", async () => {
-      const res = await addFavoriteItem(payload);
+      const savePayload = {
+        ...payload,
+        translatedText: currentManualTranslatedText || translatedText,
+        tags: Array.from(selectedTags)
+      };
+      const res = await addFavoriteItem(savePayload);
       if (res.ok) {
         favBtn.textContent = res.status === "updated" ? "⭐️ 更新済" : "⭐️ 保存済";
+        const tagSummary = savePayload.tags.length > 0
+          ? `「${savePayload.tags.map((t) => `#${t}`).join(" ")}」を付けて`
+          : "";
         const baseMsg = res.status === "updated"
-          ? "既存のお気に入りを更新しました。"
-          : "お気に入りに保存しました。";
+          ? `${tagSummary}既存のお気に入りを更新しました。`
+          : `${tagSummary}お気に入りに保存しました。`;
         statusEl.textContent = baseMsg;
         if (res.item && res.item.id) {
-          const savedPayload = syncManualSavedTranslation(res.item, sourceIsJa, payload);
+          const savedPayload = syncManualSavedTranslation(res.item, sourceIsJa, savePayload);
           openManualPostSaveEditors(res.item.id, res.item.memo || "", savedPayload);
         }
       }
@@ -430,23 +440,26 @@ function renderManualButtons(originalText, translatedText, sourceIsJa) {
       parentTags.forEach((tagName) => {
         const chipBtn = document.createElement("button");
         chipBtn.type = "button";
-        chipBtn.textContent = `#${tagName}`;
-        chipBtn.addEventListener("click", async () => {
-          const taggedPayload = {
-            ...payload,
-            translatedText: currentManualTranslatedText,
-            tags: [tagName]
-          };
-          const res = await addFavoriteItem(taggedPayload);
-          if (res.ok) {
-            chipBtn.classList.add("is-selected");
-            chipBtn.textContent = `✓ #${tagName}`;
-            favBtn.textContent = "⭐️ 保存済";
-            statusEl.textContent = `「#${tagName}」を付けて保存しました。`;
-            if (res.item && res.item.id) {
-              const savedPayload = syncManualSavedTranslation(res.item, sourceIsJa, taggedPayload);
-              openManualPostSaveEditors(res.item.id, res.item.memo || "", savedPayload);
-            }
+        const syncChipState = () => {
+          const isSelected = selectedTags.has(tagName);
+          chipBtn.classList.toggle("is-selected", isSelected);
+          chipBtn.textContent = isSelected ? `✓ #${tagName}` : `#${tagName}`;
+        };
+        syncChipState();
+
+        chipBtn.addEventListener("click", () => {
+          if (selectedTags.has(tagName)) {
+            selectedTags.delete(tagName);
+          } else {
+            selectedTags.add(tagName);
+          }
+          syncChipState();
+          favBtn.textContent = "⭐️ 保存";
+          if (selectedTags.size > 0) {
+            const labels = Array.from(selectedTags).map((t) => `#${t}`).join(" ");
+            statusEl.textContent = `選択中: ${labels}`;
+          } else {
+            statusEl.textContent = "";
           }
         });
         manualTagBar.appendChild(chipBtn);
