@@ -2640,7 +2640,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         jaLabel.className = "edit-field-label";
         jaLabel.textContent = "日本文";
         const transInput = document.createElement("textarea");
-        transInput.rows = 3;
+        transInput.rows = 2;
         transInput.className = "trans-edit-input";
         transInput.value = jaText;
         transInput.setAttribute("aria-label", "日本文を編集");
