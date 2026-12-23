@@ -675,7 +675,7 @@ function handleSpeakShortcut(langKey, currentItem) {
 }
 
 function autoSpeakByLanguage(isEnglish, text) {
-  if (!text) return;
+  if (!text || document.hidden) return;
   if (isEnglish && autoSpeakEnCheckbox && autoSpeakEnCheckbox.checked) {
     speakText(text, "en-US");
   } else if (!isEnglish && autoSpeakJaCheckbox && autoSpeakJaCheckbox.checked) {
@@ -1697,7 +1697,8 @@ function advanceQuizNext() {
   renderQuizQuestionCard();
 }
 
-function renderQuizQuestionCard() {
+function renderQuizQuestionCard(options = {}) {
+  const shouldAutoSpeak = options.autoSpeak !== false;
   const isLightTheme = document.body.classList.contains("light-theme");
   clearQuizTimer();
   updateShortcutHint();
@@ -1903,22 +1904,26 @@ function renderQuizQuestionCard() {
     timerValue.textContent = quizIsExpired
       ? "時間切れ（回答済）"
       : `残り ${quizRemainingSec}秒（回答済）`;
-    if (isEnToJa) {
-      autoSpeakByLanguage(false, japaneseText);
-    } else {
-      autoSpeakByLanguage(true, englishText);
+    if (shouldAutoSpeak) {
+      if (isEnToJa) {
+        autoSpeakByLanguage(false, japaneseText);
+      } else {
+        autoSpeakByLanguage(true, englishText);
+      }
     }
   } else {
     startQuizCountdown(timerValue, elapsedFill);
-    if (isEnToJa) {
-      autoSpeakByLanguage(true, englishText);
-    } else {
-      autoSpeakByLanguage(false, japaneseText);
+    if (shouldAutoSpeak) {
+      if (isEnToJa) {
+        autoSpeakByLanguage(true, englishText);
+      } else {
+        autoSpeakByLanguage(false, japaneseText);
+      }
     }
   }
 }
 
-function rebuildSession() {
+function rebuildSession(options = {}) {
   const mode = studyModeSelect.value;
   const scoped = getTagFilteredItems();
   const nowMs = Date.now();
@@ -1938,7 +1943,7 @@ function rebuildSession() {
     completedCount = 0;
     quizAnsweredCurrent = false;
     currentQuizOutcome = null;
-    renderQuizQuestionCard();
+    renderQuizQuestionCard(options);
     return;
   }
 
@@ -1951,7 +1956,7 @@ function rebuildSession() {
   currentIndex = 0;
   completedCount = 0;
   isAnswerRevealed = false;
-  renderCurrentCard();
+  renderCurrentCard(options);
 }
 
 function formatNextIntervalPreview(item, rating) {
@@ -2004,7 +2009,8 @@ function buildOrderedCardTags(rawTags) {
   return ordered;
 }
 
-function renderCurrentCard() {
+function renderCurrentCard(options = {}) {
+  const shouldAutoSpeak = options.autoSpeak !== false;
   updateShortcutHint();
   cardStage.innerHTML = "";
   if (!flashcardStarted) {
@@ -2233,17 +2239,19 @@ function renderCurrentCard() {
     scrollToPageBottomIfContentOverflows(actionsDiv);
   }
 
-  if (!isAnswerRevealed) {
-    if (isEnToJa) {
-      autoSpeakByLanguage(true, englishText);
+  if (shouldAutoSpeak) {
+    if (!isAnswerRevealed) {
+      if (isEnToJa) {
+        autoSpeakByLanguage(true, englishText);
+      } else {
+        autoSpeakByLanguage(false, japaneseText);
+      }
     } else {
-      autoSpeakByLanguage(false, japaneseText);
-    }
-  } else {
-    if (isEnToJa) {
-      autoSpeakByLanguage(false, japaneseText);
-    } else {
-      autoSpeakByLanguage(true, englishText);
+      if (isEnToJa) {
+        autoSpeakByLanguage(false, japaneseText);
+      } else {
+        autoSpeakByLanguage(true, englishText);
+      }
     }
   }
 }
@@ -2693,7 +2701,7 @@ async function initReviewPage() {
         renderReviewTagModalList();
       }
       if (tagsChanged || selectionChanged || shuffleChanged) {
-        rebuildSession();
+        rebuildSession({ autoSpeak: false });
       }
     });
   }
