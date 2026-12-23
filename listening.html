@@ -444,12 +444,26 @@
     }
 
     .progress-track {
+      position: relative;
       width: 100%;
       height: 6px;
       border-radius: 999px;
       background: var(--fav-card-bg);
       border: 1px solid var(--fav-border);
-      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .progress-track::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: -9px;
+      bottom: -9px;
+    }
+
+    .progress-track.is-disabled {
+      cursor: default;
     }
 
     .progress-fill {
@@ -474,22 +488,29 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      padding: 10px 12px;
+      gap: 4px;
+      padding: 10px 10px;
       border-radius: 18px;
       background: var(--fav-card-bg);
     }
 
     .transport-btn {
-      width: 44px;
-      height: 44px;
+      width: 40px;
+      height: 40px;
       border-radius: 12px;
-      font-size: 27px;
+      font-size: 24px;
       color: var(--fav-text-secondary);
       display: inline-flex;
       align-items: center;
       justify-content: center;
       position: relative;
+      flex-shrink: 0;
+    }
+
+    .transport-btn.step-btn {
+      font-size: 16px;
+      line-height: 1;
+      padding-bottom: 0;
     }
 
     .transport-btn:hover:not(:disabled) {
@@ -519,8 +540,8 @@
     }
 
     .play-pause-btn {
-      width: 60px;
-      height: 60px;
+      width: 56px;
+      height: 56px;
       border-radius: 50%;
       background: var(--listen-accent);
       color: #ffffff;
@@ -528,6 +549,7 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      flex-shrink: 0;
       transition: transform 0.12s ease, background 0.15s ease;
     }
 
@@ -926,7 +948,7 @@
     <section id="phraseStage" class="phrase-stage" aria-live="polite"></section>
 
     <section class="progress-section" aria-label="再生位置">
-      <div class="progress-track">
+      <div id="progressTrack" class="progress-track" role="slider" aria-label="再生位置を移動" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1">
         <div id="trackProgressFill" class="progress-fill"></div>
       </div>
       <div class="progress-meta">
@@ -945,12 +967,19 @@
         aria-pressed="false"
       >➡️</button>
       <button
-        id="prevBtn"
+        id="firstBtn"
         class="transport-btn"
         type="button"
-        title="前へ"
-        aria-label="前へ"
+        title="最初へ (⌘←)"
+        aria-label="最初へ"
       >⏮</button>
+      <button
+        id="prevBtn"
+        class="transport-btn step-btn"
+        type="button"
+        title="前へ (←)"
+        aria-label="前へ"
+      >◀︎</button>
       <button
         id="playPauseBtn"
         class="play-pause-btn"
@@ -960,10 +989,17 @@
       >▶</button>
       <button
         id="nextBtn"
+        class="transport-btn step-btn"
+        type="button"
+        title="次へ (→)"
+        aria-label="次へ"
+      >▶︎</button>
+      <button
+        id="lastBtn"
         class="transport-btn"
         type="button"
-        title="次へ"
-        aria-label="次へ"
+        title="最後へ (⌘→)"
+        aria-label="最後へ"
       >⏭</button>
       <button
         id="repeatBtn"

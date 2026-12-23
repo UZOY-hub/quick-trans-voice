@@ -84,13 +84,16 @@ const activeScopeLabel = document.getElementById("activeScopeLabel");
 const modeTabButtons = Array.from(document.querySelectorAll(".mode-tab-btn"));
 const phraseStage = document.getElementById("phraseStage");
 const trackProgressFill = document.getElementById("trackProgressFill");
+const progressTrack = document.getElementById("progressTrack");
 const trackPositionText = document.getElementById("trackPositionText");
 const playbackModeBadge = document.getElementById("playbackModeBadge");
 
 const shuffleBtn = document.getElementById("shuffleBtn");
+const firstBtn = document.getElementById("firstBtn");
 const prevBtn = document.getElementById("prevBtn");
 const playPauseBtn = document.getElementById("playPauseBtn");
 const nextBtn = document.getElementById("nextBtn");
+const lastBtn = document.getElementById("lastBtn");
 const repeatBtn = document.getElementById("repeatBtn");
 const repeatModeBadge = document.getElementById("repeatModeBadge");
 
@@ -616,8 +619,15 @@ function syncTransportUI() {
     playPauseBtn.setAttribute("aria-label", isPlaying ? "一時停止" : "再生");
     playPauseBtn.disabled = !hasItems;
   }
+  if (progressTrack) {
+    progressTrack.classList.toggle("is-disabled", !hasItems);
+    progressTrack.setAttribute("aria-valuemax", String(hasItems ? playbackQueue.length : 1));
+    progressTrack.setAttribute("aria-valuenow", String(hasItems ? currentIndex + 1 : 1));
+  }
+  if (firstBtn) firstBtn.disabled = !hasItems;
   if (prevBtn) prevBtn.disabled = !hasItems;
   if (nextBtn) nextBtn.disabled = !hasItems;
+  if (lastBtn) lastBtn.disabled = !hasItems;
 
   if (shuffleBtn) {
     shuffleBtn.classList.toggle("is-active", shuffleEnabled);
@@ -1089,6 +1099,30 @@ function jumpToTrack(nextIndex) {
   }
 }
 
+function handleFirstTrack() {
+  if (playbackQueue.length === 0) return;
+  jumpToTrack(0);
+}
+
+function handleLastTrack() {
+  if (playbackQueue.length === 0) return;
+  jumpToTrack(playbackQueue.length - 1);
+}
+
+function handleProgressTrackClick(event) {
+  if (!progressTrack || playbackQueue.length === 0) return;
+  const rect = progressTrack.getBoundingClientRect();
+  if (!rect.width) return;
+  const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+  const targetIndex = Math.min(
+    playbackQueue.length - 1,
+    Math.floor(ratio * playbackQueue.length)
+  );
+  if (targetIndex !== currentIndex) {
+    jumpToTrack(targetIndex);
+  }
+}
+
 function handlePrevTrack() {
   if (playbackQueue.length === 0) return;
   if (currentIndex > 0) {
@@ -1450,8 +1484,11 @@ function wireEvents() {
       }
     });
   }
+  if (firstBtn) firstBtn.addEventListener("click", handleFirstTrack);
   if (prevBtn) prevBtn.addEventListener("click", handlePrevTrack);
   if (nextBtn) nextBtn.addEventListener("click", handleNextTrack);
+  if (lastBtn) lastBtn.addEventListener("click", handleLastTrack);
+  if (progressTrack) progressTrack.addEventListener("click", handleProgressTrackClick);
   if (shuffleBtn) shuffleBtn.addEventListener("click", toggleShuffle);
   if (repeatBtn) repeatBtn.addEventListener("click", cycleRepeatMode);
 
@@ -1578,10 +1615,12 @@ function wireEvents() {
       else startContinuousPlayback();
     } else if (e.key === "ArrowLeft") {
       e.preventDefault();
-      handlePrevTrack();
+      if (e.metaKey) handleFirstTrack();
+      else handlePrevTrack();
     } else if (e.key === "ArrowRight") {
       e.preventDefault();
-      handleNextTrack();
+      if (e.metaKey) handleLastTrack();
+      else handleNextTrack();
     }
   });
 
