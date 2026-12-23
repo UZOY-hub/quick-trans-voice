@@ -90,7 +90,12 @@ let todayLearnedDateKey = "";
 let dailyGoalTarget = DEFAULT_DAILY_GOAL;
 let dailyResetTimer = null;
 let reviewFormat = "flashcard";
-let reviewShuffleEnabled = false;
+let reviewShuffleMode = "off";
+
+function normalizeReviewShuffleMode(value) {
+  if (value === "weak" || value === "on" || value === "off") return value;
+  return value ? "on" : "off";
+}
 let selectedReviewTags = new Set([ALL_TAGS_TOKEN]);
 let draftSelectedReviewTags = new Set([ALL_TAGS_TOKEN]);
 let expandedReviewParentTags = new Set();
@@ -498,7 +503,7 @@ async function loadReviewShuffleAndVoicePrefs() {
   if (!hasReviewLocalStorage()) return;
   try {
     const prefs = await getReviewStorage({
-      [REVIEW_SHUFFLE_KEY]: false,
+      [REVIEW_SHUFFLE_KEY]: "off",
       customVoiceEn: "",
       customVoiceJa: "",
       speechRate: 0.98,
@@ -508,7 +513,7 @@ async function loadReviewShuffleAndVoicePrefs() {
       qtvReviewJaRate: null,
       [SHARED_VOICE_PREFS_KEY]: null
     });
-    reviewShuffleEnabled = Boolean(prefs[REVIEW_SHUFFLE_KEY]);
+    reviewShuffleMode = normalizeReviewShuffleMode(prefs[REVIEW_SHUFFLE_KEY]);
     const baseRate = clampReviewRate(prefs.speechRate, 0.98);
     const sharedVoicePrefs = prefs[SHARED_VOICE_PREFS_KEY];
     reviewVoicePrefs = {
@@ -555,7 +560,7 @@ async function saveReviewVoicePrefs() {
 async function saveReviewShufflePref() {
   if (!hasReviewLocalStorage()) return;
   try {
-    await setReviewStorage({ [REVIEW_SHUFFLE_KEY]: reviewShuffleEnabled });
+    await setReviewStorage({ [REVIEW_SHUFFLE_KEY]: reviewShuffleMode });
   } catch (error) {
     console.error("Failed to save review shuffle setting.", error);
   }
@@ -593,7 +598,7 @@ function syncReviewVoiceSettingsUI() {
   if (enRateValue) enRateValue.textContent = `${reviewVoicePrefs.enRate.toFixed(2)}x`;
   if (jaRateRange) jaRateRange.value = String(reviewVoicePrefs.jaRate);
   if (jaRateValue) jaRateValue.textContent = `${reviewVoicePrefs.jaRate.toFixed(2)}x`;
-  if (shuffleSelect) shuffleSelect.value = reviewShuffleEnabled ? "on" : "off";
+  if (shuffleSelect) shuffleSelect.value = reviewShuffleMode;
 }
 
 function speakPreviewSample(side) {
@@ -1929,7 +1934,11 @@ function rebuildSession(options = {}) {
   const nowMs = Date.now();
   const dueItems = scoped.filter((item) => isCardDue(item, nowMs));
   const baseItems = mode === "srs" ? [...dueItems] : [...scoped];
-  const sessionItems = reviewShuffleEnabled ? shuffleReviewArray(baseItems) : baseItems;
+  const sessionItems = reviewShuffleMode === "on"
+    ? shuffleReviewArray(baseItems)
+    : reviewShuffleMode === "weak" && typeof compareFavoriteWeakness === "function"
+      ? [...baseItems].sort(compareFavoriteWeakness)
+      : baseItems;
 
   dueSummaryText.textContent = `要復習 ${dueItems.length}件 / 全 ${scoped.length}件`;
 
@@ -2412,7 +2421,7 @@ reviewSettingsBackdrop?.addEventListener("click", (event) => {
 });
 
 shuffleSelect?.addEventListener("change", () => {
-  reviewShuffleEnabled = shuffleSelect.value === "on";
+  reviewShuffleMode = normalizeReviewShuffleMode(shuffleSelect.value);
   void saveReviewShufflePref();
   rebuildSession();
 });
@@ -2603,7 +2612,7 @@ async function initReviewPage() {
     selectedReviewTags = sanitizeReviewTagSelection(selectionPrefs.selectedTags);
   }
   updateSelectedReviewTagsBadge();
-  if (shuffleSelect) shuffleSelect.value = reviewShuffleEnabled ? "on" : "off";
+  if (shuffleSelect) shuffleSelect.value = reviewShuffleMode;
   await loadDailyGoalAndLearned();
   if (todayAddedSummaryText && typeof getTodayAddedCount === "function") {
     const todayCount = await getTodayAddedCount();
@@ -2691,10 +2700,10 @@ async function initReviewPage() {
 
       let shuffleChanged = false;
       if (changes[REVIEW_SHUFFLE_KEY]) {
-        const nextShuffleEnabled = Boolean(changes[REVIEW_SHUFFLE_KEY].newValue);
-        shuffleChanged = nextShuffleEnabled !== reviewShuffleEnabled;
-        reviewShuffleEnabled = nextShuffleEnabled;
-        if (shuffleSelect) shuffleSelect.value = reviewShuffleEnabled ? "on" : "off";
+        const nextShuffleMode = normalizeReviewShuffleMode(changes[REVIEW_SHUFFLE_KEY].newValue);
+        shuffleChanged = nextShuffleMode !== reviewShuffleMode;
+        reviewShuffleMode = nextShuffleMode;
+        if (shuffleSelect) shuffleSelect.value = reviewShuffleMode;
       }
 
       if (reviewTagModalBackdrop?.classList.contains("is-open")) {

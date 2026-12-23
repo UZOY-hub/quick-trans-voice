@@ -1556,7 +1556,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
             return;
           }
           const val = res[FAVORITES_SORT_ORDER_KEY];
-          const valid = ["newest", "oldest", "en_asc", "en_desc"].includes(val) ? val : "newest";
+          const valid = ["newest", "oldest", "en_asc", "en_desc", "weak"].includes(val)
+            ? val
+            : "newest";
           currentSortOrder = valid;
           if (sortSelect) sortSelect.value = valid;
           resolve(valid);
@@ -2196,6 +2198,8 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
           sensitivity: "base"
         })
       );
+    } else if (currentSortOrder === "weak") {
+      sorted.sort(compareFavoriteWeakness);
     } else {
       sorted.sort((a, b) => getItemTimestamp(b) - getItemTimestamp(a));
     }
@@ -3411,12 +3415,14 @@ function computeNextSrsState(prevSrs, rating) {
   let intervalDays = typeof prev.intervalDays === "number" ? prev.intervalDays : 0;
   let easeFactor = typeof prev.easeFactor === "number" ? prev.easeFactor : 2.5;
   let consecutiveEasy = typeof prev.consecutiveEasy === "number" ? prev.consecutiveEasy : 0;
+  let wrongCount = typeof prev.wrongCount === "number" ? prev.wrongCount : 0;
 
   if (rating === "again") {
     repetitions = 0;
     intervalDays = 10 / (24 * 60); // 約10分後
     easeFactor = Math.max(1.3, easeFactor - 0.2);
     consecutiveEasy = 0;
+    wrongCount += 1;
   } else if (rating === "good") {
     if (repetitions === 0) {
       intervalDays = 1;
@@ -3446,9 +3452,36 @@ function computeNextSrsState(prevSrs, rating) {
     intervalDays,
     easeFactor,
     consecutiveEasy,
+    wrongCount,
     lastReviewedAt: new Date(now).toISOString(),
     nextReviewAt
   };
+}
+
+function getItemEaseFactor(item) {
+  return item && item.srs && typeof item.srs.easeFactor === "number"
+    ? item.srs.easeFactor
+    : 2.5;
+}
+
+function getItemWrongCount(item) {
+  return item && item.srs && typeof item.srs.wrongCount === "number"
+    ? item.srs.wrongCount
+    : 0;
+}
+
+function isWeakFavoriteItem(item) {
+  return getItemEaseFactor(item) < 2.5;
+}
+
+function compareFavoriteWeakness(a, b) {
+  const wrongDiff = getItemWrongCount(b) - getItemWrongCount(a);
+  if (wrongDiff !== 0) return wrongDiff;
+  const easeDiff = getItemEaseFactor(a) - getItemEaseFactor(b);
+  if (Math.abs(easeDiff) > 1e-9) return easeDiff;
+  const timeA = Date.parse((a && a.createdAt) || "") || 0;
+  const timeB = Date.parse((b && b.createdAt) || "") || 0;
+  return timeB - timeA;
 }
 
 /**

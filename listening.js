@@ -86,7 +86,13 @@
   let currentIndex = 0;
 
   let playbackMode = "en-ja";
-  let shuffleEnabled = false;
+  const PLAYBACK_ORDER_MODES = ["off", "shuffle", "weak"];
+  let playbackOrderMode = "off";
+
+  function normalizePlaybackOrderMode(mode, legacyShuffleEnabled = false) {
+    if (PLAYBACK_ORDER_MODES.includes(mode)) return mode;
+    return legacyShuffleEnabled ? "shuffle" : "off";
+  }
   let repeatMode = "all"; // "all" | "one" | "off"
   let selectedTagKeys = new Set();
   let draftSelectedTagKeys = new Set();
@@ -206,6 +212,7 @@
   async function loadListeningPrefs(extDefaults) {
     const fallback = {
       playbackMode: "en-ja",
+      playbackOrderMode: "off",
       shuffleEnabled: false,
       repeatMode: "all",
       selectedTags: [],
@@ -221,7 +228,10 @@
 
     return {
       playbackMode: PLAYBACK_MODE_LABELS[saved.playbackMode] ? saved.playbackMode : "en-ja",
-      shuffleEnabled: Boolean(saved.shuffleEnabled),
+      playbackOrderMode: normalizePlaybackOrderMode(
+        saved.playbackOrderMode,
+        Boolean(saved.shuffleEnabled)
+      ),
       repeatMode: REPEAT_MODE_ORDER.includes(saved.repeatMode) ? saved.repeatMode : "all",
       selectedTags: Array.isArray(saved.selectedTags)
         ? saved.selectedTags.map((t) => String(t || "").trim()).filter(Boolean)
@@ -238,7 +248,8 @@
     storageSetLocal({
       [LISTENING_PREFS_KEY]: {
         playbackMode,
-        shuffleEnabled,
+        playbackOrderMode,
+        shuffleEnabled: playbackOrderMode === "shuffle",
         repeatMode,
         selectedTags: Array.from(selectedTagKeys),
         enVoice: voicePrefs.enVoice,
@@ -540,7 +551,23 @@
       return;
     }
 
-    if (shuffleEnabled) {
+    if (playbackOrderMode === "weak") {
+      const weakItems = typeof isWeakFavoriteItem === "function"
+        ? baseQueue.filter((item) => isWeakFavoriteItem(item))
+        : baseQueue.filter((item) => {
+            const ef = item && item.srs && typeof item.srs.easeFactor === "number"
+              ? item.srs.easeFactor
+              : 2.5;
+            return ef < 2.5;
+          });
+      playbackQueue = typeof compareFavoriteWeakness === "function"
+        ? [...weakItems].sort(compareFavoriteWeakness)
+        : weakItems;
+      const foundIndex = !resetToStart && prevItemId
+        ? playbackQueue.findIndex((item) => item.id === prevItemId)
+        : -1;
+      currentIndex = foundIndex >= 0 ? foundIndex : 0;
+    } else if (playbackOrderMode === "shuffle") {
       const currentItem = !resetToStart && prevItemId
         ? baseQueue.find((item) => item.id === prevItemId)
         : null;
@@ -643,11 +670,22 @@
     });
 
     if (dom.shuffleBtn) {
-      dom.shuffleBtn.classList.toggle("is-active", shuffleEnabled);
-      dom.shuffleBtn.textContent = shuffleEnabled ? "🔀" : "➡️";
-      dom.shuffleBtn.setAttribute("aria-pressed", String(shuffleEnabled));
-      dom.shuffleBtn.setAttribute("aria-label", shuffleEnabled ? "シャッフル: ON" : "シャッフル: OFF");
-      dom.shuffleBtn.title = shuffleEnabled ? "シャッフル ON" : "シャッフル OFF";
+      const isActiveMode = playbackOrderMode !== "off";
+      dom.shuffleBtn.classList.toggle("is-active", isActiveMode);
+      if (playbackOrderMode === "shuffle") {
+        dom.shuffleBtn.textContent = "🔀";
+        dom.shuffleBtn.setAttribute("aria-label", "出題順: シャッフル");
+        dom.shuffleBtn.title = "シャッフル ON";
+      } else if (playbackOrderMode === "weak") {
+        dom.shuffleBtn.textContent = "❓";
+        dom.shuffleBtn.setAttribute("aria-label", "出題順: 苦手優先");
+        dom.shuffleBtn.title = "苦手優先";
+      } else {
+        dom.shuffleBtn.textContent = "➡️";
+        dom.shuffleBtn.setAttribute("aria-label", "出題順: 通常");
+        dom.shuffleBtn.title = "シャッフル OFF";
+      }
+      dom.shuffleBtn.setAttribute("aria-pressed", String(isActiveMode));
     }
 
     if (dom.repeatBtn && dom.repeatModeBadge) {
@@ -820,11 +858,24 @@
     }
 
     if (playbackQueue.length === 0) {
-      renderEmptyStage(
-        "選択中のタグに一致するお気に入りがありません。",
-        "タグ選択を変更する",
-        openTagSheet
-      );
+      if (playbackOrderMode === "weak") {
+        renderEmptyStage(
+          "苦手な単語（easeFactor < 2.5）がありません。",
+          "通常順に戻す",
+          () => {
+            playbackOrderMode = "off";
+            saveListeningPrefs();
+            rebuildPlaybackQueue({ keepCurrentItem: false, resetToStart: true });
+            renderCurrentTrackCard();
+          }
+        );
+      } else {
+        renderEmptyStage(
+          "選択中のタグに一致するお気に入りがありません。",
+          "タグ選択を変更する",
+          openTagSheet
+        );
+      }
       return;
     }
 
@@ -982,7 +1033,7 @@
     }
 
     if (repeatMode === "all" && playbackQueue.length > 0) {
-      if (shuffleEnabled && playbackQueue.length > 1) {
+      if (playbackOrderMode === "shuffle" && playbackQueue.length > 1) {
         const lastId = playbackQueue[playbackQueue.length - 1].id;
         const reshuffled = shuffleArray(baseQueue);
         if (reshuffled[0].id === lastId) {
@@ -1125,12 +1176,23 @@
   }
 
   function toggleShuffle() {
-    shuffleEnabled = !shuffleEnabled;
+    const idx = PLAYBACK_ORDER_MODES.indexOf(playbackOrderMode);
+    playbackOrderMode = PLAYBACK_ORDER_MODES[(idx + 1) % PLAYBACK_ORDER_MODES.length];
     saveListeningPrefs();
     const wasPlaying = playerState === "playing";
-    rebuildPlaybackQueue({ keepCurrentItem: true, resetToStart: false });
-    if (!wasPlaying) renderCurrentTrackCard();
-    else syncTransportUI();
+    clearPlaybackTimersAndSpeech();
+    rebuildPlaybackQueue({
+      keepCurrentItem: playbackOrderMode !== "weak",
+      resetToStart: playbackOrderMode === "weak"
+    });
+    if (playbackQueue.length === 0) {
+      playerState = "idle";
+      renderCurrentTrackCard();
+    } else if (wasPlaying) {
+      startContinuousPlayback({ fromStepZero: true });
+    } else {
+      renderCurrentTrackCard();
+    }
   }
 
   function cycleRepeatMode() {
@@ -1583,7 +1645,7 @@
     ]);
 
     playbackMode = savedPrefs.playbackMode;
-    shuffleEnabled = savedPrefs.shuffleEnabled;
+    playbackOrderMode = savedPrefs.playbackOrderMode;
     repeatMode = savedPrefs.repeatMode;
     voicePrefs = {
       enVoice: sharedVoicePrefs && typeof sharedVoicePrefs.enVoice === "string"
