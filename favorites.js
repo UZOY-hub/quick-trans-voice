@@ -1934,7 +1934,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
     const placeholder = document.createElement("option");
     placeholder.value = "";
-    placeholder.textContent = "親タグ追加";
+    placeholder.textContent = "新規親タグ";
     parentTagSelect.appendChild(placeholder);
 
     for (const tag of parentTags) {
@@ -2423,7 +2423,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       if (currentPage <= 1) return;
       currentPage -= 1;
       renderList();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0 });
     });
 
     const info = document.createElement("div");
@@ -2451,7 +2451,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       }
       currentPage = nextPage;
       renderList();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0 });
     });
 
     const totalText = document.createElement("span");
@@ -2469,7 +2469,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       if (currentPage >= totalPages) return;
       currentPage += 1;
       renderList();
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0 });
     });
 
     paginationBar.appendChild(prevBtn);
@@ -2694,22 +2694,12 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         const actionsRow = document.createElement("div");
         actionsRow.className = "edit-actions-row";
 
-        const cancelEditBtn = document.createElement("button");
-        cancelEditBtn.type = "button";
-        cancelEditBtn.className = "trans-cancel-btn";
-        cancelEditBtn.textContent = "キャンセル";
-        cancelEditBtn.addEventListener("click", () => {
-          editingJaCardIds.delete(item.id);
-          renderList();
-        });
-
         const saveEditBtn = document.createElement("button");
         saveEditBtn.type = "button";
         saveEditBtn.className = "trans-save-btn";
         saveEditBtn.textContent = "保存";
         saveEditBtn.addEventListener("click", commitCardEdit);
 
-        actionsRow.appendChild(cancelEditBtn);
         actionsRow.appendChild(saveEditBtn);
 
         transAreaEl.appendChild(transRow);
@@ -2784,6 +2774,16 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
         memoEditorEl.appendChild(textarea);
         memoEditorEl.appendChild(saveMemoBtn);
+
+        const memoEditorRow = document.createElement("div");
+        memoEditorRow.className = "memo-editor-row";
+        const memoWidthSpacer = document.createElement("span");
+        memoWidthSpacer.className = "trans-edit-btn memo-width-spacer";
+        memoWidthSpacer.setAttribute("aria-hidden", "true");
+        memoWidthSpacer.textContent = "✏️ 編集";
+        memoEditorRow.appendChild(memoEditorEl);
+        memoEditorRow.appendChild(memoWidthSpacer);
+        memoEditorEl = memoEditorRow;
       }
 
       // カード内のタグ表示・付け外し行
@@ -3004,9 +3004,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         (el) => el.dataset.itemId === targetId
       );
       if (targetCard) {
-        requestAnimationFrame(() => {
-          targetCard.scrollIntoView({ behavior: "smooth", block: "center" });
-        });
+        targetCard.scrollIntoView({ block: "center" });
       }
     }
   }
@@ -3137,8 +3135,14 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     const isDownload = exportActionMode === "download";
     const actionLabel = isDownload ? "DL" : "コピー";
     const toggleIcon = isDownload ? "⬇️" : "📋";
-    if (exportMdBtn) exportMdBtn.textContent = `MD ${actionLabel}`;
-    if (exportCsvBtn) exportCsvBtn.textContent = `CSV ${actionLabel}`;
+    if (exportMdBtn) {
+      exportMdBtn.textContent = "MD";
+      exportMdBtn.title = `MD ${actionLabel}`;
+    }
+    if (exportCsvBtn) {
+      exportCsvBtn.textContent = "CSV";
+      exportCsvBtn.title = `CSV ${actionLabel}`;
+    }
     if (toggleExportActionBtn) {
       toggleExportActionBtn.textContent = toggleIcon;
       toggleExportActionBtn.setAttribute("aria-pressed", String(isDownload));
@@ -3880,8 +3884,14 @@ function syncHofExportActionUi() {
   const actionLabel = isDownload ? "DL" : "コピー";
   const toggleIcon = isDownload ? "⬇️" : "📋";
 
-  if (mdBtn) mdBtn.textContent = `MD ${actionLabel}`;
-  if (csvBtn) csvBtn.textContent = `CSV ${actionLabel}`;
+  if (mdBtn) {
+    mdBtn.textContent = "MD";
+    mdBtn.title = `MD ${actionLabel}`;
+  }
+  if (csvBtn) {
+    csvBtn.textContent = "CSV";
+    csvBtn.title = `CSV ${actionLabel}`;
+  }
   if (toggleBtn) {
     toggleBtn.textContent = toggleIcon;
     toggleBtn.setAttribute("aria-pressed", String(isDownload));
@@ -4181,8 +4191,8 @@ function buildBulkImportPromptText() {
     "【出力例】",
     " **英文**: world",
     " **日本文**: 世界",
-    " **タグ**: テスト1, テスト2, ビジネス/メール",
-    " **メモ**: メモテスト1",
+    " **タグ**: ビジネス, ビジネス/メール",
+    " **メモ**: Hello World",
     "",
     " **英文**: break a leg",
     " **日本文**: 頑張って",

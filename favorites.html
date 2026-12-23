@@ -383,9 +383,7 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .pagination-select:hover {
-      border-color: #60a5fa;
-    }
+
     .scroll-top-btn {
       position: fixed;
       right: 24px;
@@ -523,6 +521,23 @@
     .memo-toggle-btn.is-active {
       border-color: #f59e0b;
     }
+    .memo-editor-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 8px;
+      margin-bottom: 10px;
+    }
+    .memo-editor-row .memo-editor-box {
+      flex: 1 1 auto;
+      min-width: 0;
+      margin: 0;
+    }
+    .memo-width-spacer {
+      flex: 0 0 auto;
+      visibility: hidden;
+      pointer-events: none;
+    }
     .memo-editor-box {
       margin-top: 8px;
       margin-bottom: 10px;
@@ -545,7 +560,8 @@
       margin-bottom: 8px;
     }
     .memo-save-btn {
-      padding: 5px 12px;
+      flex: 0 0 auto;
+      padding: 5px 10px;
       border-radius: 6px;
       background: #f59e0b;
       color: #0f172a;
@@ -641,9 +657,9 @@
     }
     .edit-actions-row {
       display: flex;
-      justify-content: flex-end;
+      justify-content: flex-start;
       gap: 8px;
-      padding-right: 100px;
+      margin-bottom: 6px;
     }
     .trans-save-btn {
       flex: 0 0 auto;
@@ -651,16 +667,6 @@
       border-radius: 6px;
       background: #3b82f6;
       color: #ffffff;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .trans-cancel-btn {
-      flex: 0 0 auto;
-      padding: 7px 12px;
-      border-radius: 6px;
-      background: var(--fav-border);
-      color: var(--fav-text);
       font-size: 12px;
       font-weight: 700;
       cursor: pointer;
@@ -930,14 +936,9 @@
     body.light-theme .trans-edit-btn.is-active {
       border-color: #2563eb;
     }
-    body.light-theme .pagination-select:hover {
-      border-color: #e5833d;
-    }
+
     body.light-theme .trans-edit-input {
       background: #cac1bd;
-    }
-    body.light-theme .trans-cancel-btn {
-      color: #ffffff;
     }
     body.light-theme .item-tag,
     body.light-theme .tag-assign-select {
@@ -1410,8 +1411,8 @@
       <h1>⭐️ お気に入り</h1>
       <div class="export-group">
         <div class="export-action-group" role="group" aria-label="MD・CSV出力">
-          <button id="exportMdBtn" class="btn-md export-run-btn" type="button">MD コピー</button>
-          <button id="exportCsvBtn" class="btn-csv export-run-btn" type="button">CSV コピー</button>
+          <button id="exportMdBtn" class="btn-md export-run-btn" type="button">MD</button>
+          <button id="exportCsvBtn" class="btn-csv export-run-btn" type="button">CSV</button>
           <button
             id="toggleExportActionBtn"
             class="export-mode-toggle-btn"
@@ -1462,8 +1463,8 @@
       <div class="hof-section-header">
         <strong class="hof-title">🏆 殿堂入り一覧</strong>
         <div class="export-action-group" role="group" aria-label="殿堂入りMD・CSV出力">
-          <button id="hofExportMdBtn" class="btn-md export-run-btn" type="button">MD コピー</button>
-          <button id="hofExportCsvBtn" class="btn-csv export-run-btn" type="button">CSV コピー</button>
+          <button id="hofExportMdBtn" class="btn-md export-run-btn" type="button">MD</button>
+          <button id="hofExportCsvBtn" class="btn-csv export-run-btn" type="button">CSV</button>
           <button
             id="hofToggleExportActionBtn"
             class="export-mode-toggle-btn"
@@ -1502,7 +1503,7 @@
         id="bulkImportTextarea"
         class="bulk-import-textarea"
         rows="10"
-        placeholder=" **英文**: world&#10; **日本文**: 世界&#10; **タグ**: テスト1, テスト2&#10; **メモ**: メモテスト1&#10;&#10; **英文**: break a leg&#10; **日本文**: 頑張って"
+        placeholder=" **英文**: world&#10; **日本文**: 世界&#10; **タグ**: ビジネス, ビジネス/メール&#10; **メモ**: Hello World&#10;&#10; **英文**: break a leg&#10; **日本文**: 頑張って"
       ></textarea>
       <div class="bulk-import-tag-row">
         <label for="bulkImportCommonTagSelect" class="bulk-import-tag-label">
@@ -1538,7 +1539,7 @@
           <option value="">親タグなし（新規親タグ）</option>
         </select>
         <input id="newTagInput" type="text" maxlength="30" placeholder="新しい親タグ名を入力" />
-        <button id="addTagBtn" class="btn-sub" type="button">＋ タグ追加</button>
+        <button id="addTagBtn" class="btn-sub" type="button">＋ 追加</button>
         <button id="toggleTagEditModeBtn" class="btn-sub tag-edit-mode-btn" type="button">✏️ タグ編集</button>
       </div>
       <div id="tagFilterList" class="tag-filter-list"></div>
