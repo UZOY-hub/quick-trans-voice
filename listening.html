@@ -489,7 +489,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 4px;
-      padding: 10px 10px;
+      padding: 10px;
       border-radius: 18px;
       background: var(--fav-card-bg);
     }
@@ -574,13 +574,6 @@
       display: flex;
     }
 
-    @media (min-width: 540px) {
-      .sheet-backdrop {
-        align-items: center;
-        padding: 16px;
-      }
-    }
-
     .settings-sheet {
       width: 100%;
       max-width: 460px;
@@ -601,6 +594,10 @@
     }
 
     @media (min-width: 540px) {
+      .sheet-backdrop {
+        align-items: center;
+        padding: 16px;
+      }
       .settings-sheet {
         border-radius: 18px;
         box-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
@@ -665,14 +662,6 @@
     #tagSheetBackdrop .sheet-section {
       flex: 1;
       min-height: 0;
-    }
-
-    #tagSheetBackdrop .tag-check-item {
-      background: var(--fav-card-bg);
-    }
-
-    body.light-theme #tagSheetBackdrop .tag-check-item {
-      background: rgba(163, 157, 154, 0.45);
     }
 
     .sheet-section-header {
@@ -805,7 +794,12 @@
       cursor: pointer;
     }
 
-    body.light-theme .tag-check-item {
+    #tagSheetBackdrop .tag-check-item {
+      background: var(--fav-card-bg);
+    }
+
+    body.light-theme .tag-check-item,
+    body.light-theme #tagSheetBackdrop .tag-check-item {
       background: rgba(163, 157, 154, 0.45);
     }
 

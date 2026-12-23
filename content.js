@@ -1,619 +1,566 @@
-let popupEl = null;
-let selectionRequestToken = 0;
-let cachedVoices = [];
-let lastSelectedVoiceLabel = "Default";
-let currentThemeMode = "dark";
-const POPUP_FONT_FAMILY = "'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif";
+(() => {
+  "use strict";
 
-function ensurePopupFontLoaded() {
-  if (document.querySelector("link[data-quick-trans-voice-font]")) return;
+  const POPUP_FONT_FAMILY = "'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif";
+  const POPUP_FONT_STYLESHEET_URL =
+    "https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap";
+  const JAPANESE_CHAR_REGEX = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/;
+  const MAX_SELECTION_LENGTH = 300;
+  const DEFAULT_SPEECH_RATE = 0.98;
 
-  const fontLink = document.createElement("link");
-  fontLink.rel = "stylesheet";
-  fontLink.href = "https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap";
-  fontLink.dataset.quickTransVoiceFont = "";
-  (document.head || document.documentElement).appendChild(fontLink);
-}
-
-function extractParentTagsOnly(rawTags) {
-  const tags = Array.isArray(rawTags) ? rawTags : [];
-  const base = typeof getParentTagNames === "function"
-    ? getParentTagNames(tags)
-    : tags;
-
-  return Array.from(
-    new Set(
-      base
-        .map((tag) => String(tag || "").trim().replace(/^#+/, ""))
-        .filter(Boolean)
-        .map((tag) => (tag.includes("/") ? tag.split("/")[0].trim() : tag))
-        .filter(Boolean)
-    )
-  );
-}
-
-function applyContentPopupTheme(theme) {
-  currentThemeMode = theme === "light" ? "light" : "dark";
-  if (!popupEl) return;
-  const isLight = currentThemeMode === "light";
-  popupEl.classList.toggle("qtv-light-theme", isLight);
-  popupEl.style.setProperty("--qtv-popup-alt-bg", isLight ? "#a39d9a" : "#0f172a");
-  popupEl.style.setProperty("--qtv-popup-bg", isLight ? "#c2bdbc" : "#1e293b");
-  popupEl.style.setProperty("--qtv-popup-border", isLight ? "#8f8885" : "#334155");
-  popupEl.style.setProperty("--qtv-popup-text", isLight ? "#453936" : "#ffffff");
-  popupEl.style.setProperty("--qtv-popup-muted", isLight ? "#635551" : "#94a3b8");
-  popupEl.style.setProperty("--qtv-tag-bg", isLight ? "#c2bdbc" : "#1e293b");
-  popupEl.style.setProperty("--qtv-tag-text", isLight ? "#453936" : "#ffffff");
-  popupEl.style.setProperty("--qtv-tag-active-bg", isLight ? "#8f8885" : "#334155");
-  popupEl.style.setProperty("--qtv-tag-active-text", "#ffffff");
-}
-
-if (isExtensionContextValid() && chrome.storage && chrome.storage.local) {
-  chrome.storage.local.get({ themeMode: "dark" }, (prefs) => {
-    if (chrome.runtime.lastError) {
-      console.error("テーマ設定を読み込めませんでした。", chrome.runtime.lastError);
-      return;
+  const THEME_VARIABLES = {
+    dark: {
+      "--qtv-popup-alt-bg": "#0f172a",
+      "--qtv-popup-bg": "#1e293b",
+      "--qtv-popup-border": "#334155",
+      "--qtv-popup-text": "#ffffff",
+      "--qtv-popup-muted": "#94a3b8",
+      "--qtv-tag-bg": "#1e293b",
+      "--qtv-tag-text": "#ffffff",
+      "--qtv-tag-active-bg": "#334155",
+      "--qtv-tag-active-text": "#ffffff"
+    },
+    light: {
+      "--qtv-popup-alt-bg": "#a39d9a",
+      "--qtv-popup-bg": "#c2bdbc",
+      "--qtv-popup-border": "#8f8885",
+      "--qtv-popup-text": "#453936",
+      "--qtv-popup-muted": "#635551",
+      "--qtv-tag-bg": "#c2bdbc",
+      "--qtv-tag-text": "#453936",
+      "--qtv-tag-active-bg": "#8f8885",
+      "--qtv-tag-active-text": "#ffffff"
     }
-    applyContentPopupTheme(prefs.themeMode === "light" ? "light" : "dark");
-  });
-  chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === "local" && changes.themeMode) {
-      applyContentPopupTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
+  };
+
+  let popupEl = null;
+  let selectionRequestToken = 0;
+  let cachedVoices = [];
+  let lastSelectedVoiceLabel = "Default";
+  let currentThemeMode = "dark";
+  let voicePrefs = {
+    popupEnabled: true,
+    customVoiceEn: "",
+    customVoiceJa: "",
+    speechRate: DEFAULT_SPEECH_RATE,
+    autoSpeak: true
+  };
+
+  function isExtensionContextValid() {
+    try {
+      return Boolean(chrome && chrome.runtime && chrome.runtime.id);
+    } catch (_) {
+      return false;
     }
-  });
-}
-
-let voicePrefs = {
-  popupEnabled: true,
-  customVoiceEn: "",
-  customVoiceJa: "",
-  speechRate: 0.98,
-  autoSpeak: true
-};
-
-function isExtensionContextValid() {
-  try {
-    return Boolean(chrome && chrome.runtime && chrome.runtime.id);
-  } catch (_) {
-    return false;
   }
-}
 
-function clampRate(rate) {
-  const num = Number(rate);
-  if (!Number.isFinite(num)) return 0.98;
-  return Math.min(2.0, Math.max(0.5, num));
-}
-
-function loadVoices() {
-  try {
-    const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-    if (voices && voices.length > 0) {
-      cachedVoices = voices;
-    }
-  } catch (_) {
-    // 音声一覧取得時の例外を無視
+  function hasChromeStorageLocal() {
+    return Boolean(isExtensionContextValid() && chrome.storage && chrome.storage.local);
   }
-}
 
-function loadVoicePrefs() {
-  if (!isExtensionContextValid() || !chrome.storage || !chrome.storage.local) return;
+  function clampRate(rate) {
+    const num = Number(rate);
+    if (!Number.isFinite(num)) return DEFAULT_SPEECH_RATE;
+    return Math.min(2.0, Math.max(0.5, num));
+  }
 
-  try {
-    chrome.storage.local.get(voicePrefs, (items) => {
-      if (!isExtensionContextValid() || (chrome.runtime && chrome.runtime.lastError) || !items) {
-        return;
-      }
-      voicePrefs = {
-        popupEnabled: items.popupEnabled !== false,
-        customVoiceEn: items.customVoiceEn || "",
-        customVoiceJa: items.customVoiceJa || "",
-        speechRate: clampRate(items.speechRate),
-        autoSpeak: items.autoSpeak !== false
-      };
-      if (!voicePrefs.popupEnabled) {
-        removePopup();
-      }
+  function ensurePopupFontLoaded() {
+    if (document.querySelector("link[data-quick-trans-voice-font]")) return;
+
+    const fontLink = document.createElement("link");
+    fontLink.rel = "stylesheet";
+    fontLink.href = POPUP_FONT_STYLESHEET_URL;
+    fontLink.dataset.quickTransVoiceFont = "";
+    (document.head || document.documentElement).appendChild(fontLink);
+  }
+
+  function extractParentTagsOnly(rawTags) {
+    const tags = Array.isArray(rawTags) ? rawTags : [];
+    const base = typeof getParentTagNames === "function"
+      ? getParentTagNames(tags)
+      : tags;
+
+    return Array.from(
+      new Set(
+        base
+          .map((tag) => String(tag || "").trim().replace(/^#+/, ""))
+          .filter(Boolean)
+          .map((tag) => (tag.includes("/") ? tag.split("/")[0].trim() : tag))
+          .filter(Boolean)
+      )
+    );
+  }
+
+  function applyContentPopupTheme(theme) {
+    currentThemeMode = theme === "light" ? "light" : "dark";
+    if (!popupEl) return;
+
+    const isLight = currentThemeMode === "light";
+    popupEl.classList.toggle("qtv-light-theme", isLight);
+    const palette = THEME_VARIABLES[currentThemeMode];
+    Object.entries(palette).forEach(([prop, value]) => {
+      popupEl.style.setProperty(prop, value);
     });
-  } catch (_) {
-    // コンテキスト無効化時の例外を無視
   }
-}
 
-if (isExtensionContextValid() && chrome.storage && chrome.storage.onChanged) {
-  try {
-    chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (!isExtensionContextValid() || areaName !== "local" || !changes) return;
-      if (changes.popupEnabled) {
-        voicePrefs.popupEnabled = changes.popupEnabled.newValue !== false;
-        if (!voicePrefs.popupEnabled) {
-          removePopup();
+  function applyVoicePrefs(items) {
+    if (!items) return;
+    voicePrefs = {
+      popupEnabled: items.popupEnabled !== false,
+      customVoiceEn: items.customVoiceEn || "",
+      customVoiceJa: items.customVoiceJa || "",
+      speechRate: clampRate(items.speechRate),
+      autoSpeak: items.autoSpeak !== false
+    };
+    if (!voicePrefs.popupEnabled) {
+      removePopup();
+    }
+  }
+
+  function initSettingsSync() {
+    if (!hasChromeStorageLocal()) return;
+
+    try {
+      chrome.storage.local.get({ themeMode: "dark", ...voicePrefs }, (items) => {
+        if (!isExtensionContextValid() || (chrome.runtime && chrome.runtime.lastError) || !items) {
+          if (chrome.runtime && chrome.runtime.lastError) {
+            console.error("テーマ設定を読み込めませんでした。", chrome.runtime.lastError);
+          }
+          return;
         }
-      }
-      if (changes.customVoiceEn) {
-        voicePrefs.customVoiceEn = changes.customVoiceEn.newValue || "";
-      }
-      if (changes.customVoiceJa) {
-        voicePrefs.customVoiceJa = changes.customVoiceJa.newValue || "";
-      }
-      if (changes.speechRate) {
-        voicePrefs.speechRate = clampRate(changes.speechRate.newValue);
-      }
-      if (changes.autoSpeak) {
-        voicePrefs.autoSpeak = changes.autoSpeak.newValue !== false;
-      }
-    });
-  } catch (_) {
-    // コンテキスト無効化時の例外を無視
+        applyContentPopupTheme(items.themeMode === "light" ? "light" : "dark");
+        applyVoicePrefs(items);
+      });
+    } catch (_) {
+      // コンテキスト無効化時の例外を無視
+    }
+
+    if (!chrome.storage.onChanged) return;
+    try {
+      chrome.storage.onChanged.addListener((changes, areaName) => {
+        if (!isExtensionContextValid() || areaName !== "local" || !changes) return;
+
+        if (changes.themeMode) {
+          applyContentPopupTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
+        }
+        if (changes.popupEnabled) {
+          voicePrefs.popupEnabled = changes.popupEnabled.newValue !== false;
+          if (!voicePrefs.popupEnabled) removePopup();
+        }
+        if (changes.customVoiceEn) {
+          voicePrefs.customVoiceEn = changes.customVoiceEn.newValue || "";
+        }
+        if (changes.customVoiceJa) {
+          voicePrefs.customVoiceJa = changes.customVoiceJa.newValue || "";
+        }
+        if (changes.speechRate) {
+          voicePrefs.speechRate = clampRate(changes.speechRate.newValue);
+        }
+        if (changes.autoSpeak) {
+          voicePrefs.autoSpeak = changes.autoSpeak.newValue !== false;
+        }
+      });
+    } catch (_) {
+      // コンテキスト無効化時の例外を無視
+    }
   }
-}
 
-loadVoicePrefs();
-
-if (window.speechSynthesis) {
-  loadVoices();
-  window.speechSynthesis.onvoiceschanged = loadVoices;
-}
-
-function removePopup() {
-  selectionRequestToken += 1;
-  if (popupEl) {
-    popupEl.remove();
-    popupEl = null;
+  function loadVoices() {
+    try {
+      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+      if (voices && voices.length > 0) {
+        cachedVoices = voices;
+      }
+    } catch (_) {
+      // 音声一覧取得時の例外を無視
+    }
   }
-  if (window.speechSynthesis) {
+
+  function cancelSpeech() {
+    if (!window.speechSynthesis) return;
     try {
       window.speechSynthesis.cancel();
     } catch (_) {
       // 再生停止時の例外を無視
     }
   }
-}
 
-// テキスト中に日本語文字（ひらがな・カタカナ・漢字）が含まれるかで言語を判別
-function detectLanguage(text) {
-  const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(text);
-  return hasJapanese ? "ja-JP" : "en-US";
-}
-
-// 保存済みのカスタム音声を優先し、未設定または見つからない場合は自動スコア選択へフォールバック
-function pickVoice(targetLang) {
-  if (!cachedVoices || cachedVoices.length === 0) {
-    loadVoices();
-  }
-  const voices = cachedVoices;
-  if (!voices || voices.length === 0) return null;
-
-  const isEnglish = targetLang.toLowerCase().startsWith("en");
-  const customVoiceName = isEnglish
-    ? voicePrefs.customVoiceEn
-    : voicePrefs.customVoiceJa;
-
-  if (customVoiceName) {
-    const exactMatch = voices.find((v) => v.name === customVoiceName);
-    if (exactMatch) {
-      return exactMatch;
+  function removePopup() {
+    selectionRequestToken += 1;
+    if (popupEl) {
+      popupEl.remove();
+      popupEl = null;
     }
+    cancelSpeech();
   }
 
-  if (isEnglish) {
-    const enVoices = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith("en"));
-    if (enVoices.length === 0) return null;
+  // テキスト中に日本語文字（ひらがな・カタカナ・漢字）が含まれるかで言語を判別
+  function detectLanguage(text) {
+    return JAPANESE_CHAR_REGEX.test(text) ? "ja-JP" : "en-US";
+  }
 
-    // 優先度スコアを付けて最適な英語音声を選ぶ
-    const scored = enVoices
-      .map((v) => {
-        const name = v.name.toLowerCase();
-        const lang = v.lang.toLowerCase();
-        let score = 0;
+  function scoreVoiceCandidate(voice, targetLang, isEnglish) {
+    const name = voice.name.toLowerCase();
+    const lang = voice.lang.toLowerCase();
+    let score = 0;
 
-        // Google音声・自然系・高品質系を優先
-        if (name.includes("google")) score += 50;
-        if (name.includes("natural") || name.includes("neural") || name.includes("online")) score += 40;
-        if (name.includes("enhanced") || name.includes("premium")) score += 30;
+    if (name.includes("google")) score += isEnglish ? 50 : 40;
+    if (name.includes("natural") || name.includes("neural") || name.includes("online")) {
+      score += isEnglish ? 40 : 35;
+    }
 
-        // 米国英語（en-US）を基本優先
-        if (lang === "en-us") score += 15;
-        else if (lang.startsWith("en-")) score += 5;
+    if (isEnglish) {
+      if (name.includes("enhanced") || name.includes("premium")) score += 30;
+      if (lang === "en-us") score += 15;
+      else if (lang.startsWith("en-")) score += 5;
+      if (name.includes("espeak") || name.includes("festival")) score -= 50;
+    } else if (lang === targetLang.toLowerCase()) {
+      score += 10;
+    }
 
-        // 癖が強い・古い固定音声になりやすい名前をやや下げる
-        if (name.includes("espeak") || name.includes("festival")) score -= 50;
+    return score;
+  }
 
-        return { voice: v, score };
-      })
+  // 保存済みのカスタム音声を優先し、未設定または見つからない場合は自動スコア選択へフォールバック
+  function pickVoice(targetLang) {
+    if (!cachedVoices || cachedVoices.length === 0) {
+      loadVoices();
+    }
+    if (!cachedVoices || cachedVoices.length === 0) return null;
+
+    const isEnglish = targetLang.toLowerCase().startsWith("en");
+    const customVoiceName = isEnglish ? voicePrefs.customVoiceEn : voicePrefs.customVoiceJa;
+    if (customVoiceName) {
+      const exactMatch = cachedVoices.find((v) => v.name === customVoiceName);
+      if (exactMatch) return exactMatch;
+    }
+
+    const langPrefix = isEnglish ? "en" : targetLang.split("-")[0].toLowerCase();
+    const candidates = cachedVoices.filter(
+      (v) => v.lang && v.lang.toLowerCase().startsWith(langPrefix)
+    );
+    if (candidates.length === 0) return null;
+
+    const ranked = candidates
+      .map((voice) => ({
+        voice,
+        score: scoreVoiceCandidate(voice, targetLang, isEnglish)
+      }))
       .sort((a, b) => b.score - a.score);
 
-    return scored[0].voice;
+    return ranked[0].voice;
   }
 
-  // 日本語などの場合は該当言語の音声を優先
-  const langPrefix = targetLang.split("-")[0].toLowerCase();
-  const matched = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith(langPrefix));
-  if (matched.length > 0) {
-    const jaScored = matched
-      .map((v) => {
-        const name = v.name.toLowerCase();
-        let score = 0;
-        if (name.includes("google")) score += 40;
-        if (name.includes("natural") || name.includes("neural") || name.includes("online")) score += 35;
-        if (v.lang.toLowerCase() === targetLang.toLowerCase()) score += 10;
-        return { voice: v, score };
-      })
-      .sort((a, b) => b.score - a.score);
-    return jaScored[0].voice;
-  }
+  function logSelectedVoice(voice, resolvedLang) {
+    lastSelectedVoiceLabel = voice
+      ? `${voice.name} (${voice.lang})`
+      : `Browser Default (${resolvedLang})`;
 
-  return null;
-}
-
-function updateVoiceInfoDisplay(voice, resolvedLang) {
-  const label = voice ? `${voice.name} (${voice.lang})` : `Browser Default (${resolvedLang})`;
-  lastSelectedVoiceLabel = label;
-
-  console.log("[Quick翻訳] Selected voice:", {
-    name: voice ? voice.name : null,
-    lang: voice ? voice.lang : resolvedLang,
-    localService: voice ? voice.localService : null,
-    rate: clampRate(voicePrefs.speechRate),
-    autoSpeak: voicePrefs.autoSpeak,
-    popupEnabled: voicePrefs.popupEnabled
-  });
-}
-
-function speakText(text, lang) {
-  if (!window.speechSynthesis) return;
-  try {
-    window.speechSynthesis.cancel();
-  } catch (_) {
-    // 再生停止時の例外を無視
-  }
-
-  const resolvedLang = lang || detectLanguage(text);
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = resolvedLang;
-
-  const selectedVoice = pickVoice(resolvedLang);
-  if (selectedVoice) {
-    utter.voice = selectedVoice;
-  }
-
-  updateVoiceInfoDisplay(selectedVoice, resolvedLang);
-
-  utter.rate = clampRate(voicePrefs.speechRate);
-  window.speechSynthesis.speak(utter);
-}
-
-function createButton(label, bgColor, onClick) {
-  const btn = document.createElement("button");
-  btn.textContent = label;
-  btn.style.cssText = `
-    background: ${bgColor};
-    color: white;
-    border: none;
-    border-radius: 7px;
-    padding: 6px 11px;
-    font-size: 14px;
-    font-weight: bold;
-    cursor: pointer;
-    line-height: 1.2;
-    white-space: nowrap;
-    flex-shrink: 0;
-  `;
-  btn.onclick = onClick;
-  return btn;
-}
-
-async function persistEditedTranslation(itemId, basePayload, nextTranslatedText) {
-  if (!itemId || !nextTranslatedText) return false;
-  if (typeof updateFavoriteTranslation === "function") {
-    const res = await updateFavoriteTranslation(itemId, nextTranslatedText);
-    return Boolean(res && (res === true || res.ok));
-  }
-  if (typeof addFavoriteItem === "function") {
-    const res = await addFavoriteItem({
-      ...basePayload,
-      id: itemId,
-      translatedText: nextTranslatedText
+    console.log("[Quick翻訳] Selected voice:", {
+      name: voice ? voice.name : null,
+      lang: voice ? voice.lang : resolvedLang,
+      localService: voice ? voice.localService : null,
+      rate: clampRate(voicePrefs.speechRate),
+      autoSpeak: voicePrefs.autoSpeak,
+      popupEnabled: voicePrefs.popupEnabled
     });
-    return Boolean(res && res.ok);
-  }
-  return false;
-}
-
-function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = true) {
-  if (!voicePrefs.popupEnabled) {
-    removePopup();
-    return;
-  }
-  ensurePopupFontLoaded();
-  removePopup();
-
-  const estimatedWidth = 470;
-  const safeLeft = Math.max(8, Math.min(x, window.innerWidth - estimatedWidth - 12));
-  const safeTop = Math.max(8, Math.min(y + 12, window.innerHeight - 175));
-
-  popupEl = document.createElement("div");
-  popupEl.classList.add("quick-trans-popup");
-  popupEl.style.cssText = `
-    position: fixed;
-    left: ${safeLeft}px;
-    top: ${safeTop}px;
-    z-index: 2147483647;
-    background: var(--qtv-popup-bg);
-    color: var(--qtv-popup-text);
-    padding: 14px 15px;
-    border-radius: 10px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-    font-size: 14px;
-    box-sizing: border-box;
-    width: fit-content;
-    min-width: 260px;
-    max-width: min(470px, calc(100vw - 24px));
-    line-height: 1.5;
-    border: 1px solid var(--qtv-popup-border);
-  `;
-  applyContentPopupTheme(currentThemeMode);
-
-  // フラッシュカード等のクリック反転イベントに干渉しないよう伝播を止める
-  ["mousedown", "mouseup", "click"].forEach((ev) => {
-    popupEl.addEventListener(ev, (e) => e.stopPropagation());
-  });
-
-  const header = document.createElement("div");
-  header.style.cssText = "display:flex; align-items:center; justify-content:space-between; flex-wrap:nowrap; gap:8px; margin-bottom:8px;";
-
-  const btnGroup = document.createElement("div");
-  btnGroup.style.cssText = "display:flex; align-items:center; gap:6px; flex-wrap:nowrap; min-width:0;";
-
-  if (sourceIsJa) {
-    // 日本語選択時：選択した日本語（ja-JP）と英語訳（en-US）の両方を選べる
-    const jaBtn = createButton("🔊 原文 (JA)", "#3b82f6", () => speakText(originalText, "ja-JP"));
-    const enBtn = createButton("🔊 訳文 (EN)", "#0ea5e9", () => speakText(currentTranslatedText, "en-US"));
-    btnGroup.appendChild(jaBtn);
-    btnGroup.appendChild(enBtn);
-  } else {
-    // 英語など選択時：原文（en-US）を発音
-    const enBtn = createButton("🔊 発音 (EN)", "#3b82f6", () => speakText(originalText, "en-US"));
-    btnGroup.appendChild(enBtn);
   }
 
-  let savedTargetId = null;
-  let savedTags = [];
-  let currentTranslatedText = String(translatedText || "");
+  function speakText(text, lang) {
+    if (!window.speechSynthesis) return;
+    cancelSpeech();
+
+    const resolvedLang = lang || detectLanguage(text);
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = resolvedLang;
+
+    const selectedVoice = pickVoice(resolvedLang);
+    if (selectedVoice) {
+      utter.voice = selectedVoice;
+    }
+    logSelectedVoice(selectedVoice, resolvedLang);
+
+    utter.rate = clampRate(voicePrefs.speechRate);
+    window.speechSynthesis.speak(utter);
+  }
+
+  function createButton(label, bgColor, onClick) {
+    const btn = document.createElement("button");
+    btn.textContent = label;
+    btn.style.cssText = `
+      background: ${bgColor};
+      color: white;
+      border: none;
+      border-radius: 7px;
+      padding: 6px 11px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+      line-height: 1.2;
+      white-space: nowrap;
+      flex-shrink: 0;
+    `;
+    btn.onclick = onClick;
+    return btn;
+  }
 
   function autoResizeTextarea(el) {
     el.style.height = "auto";
     el.style.height = `${el.scrollHeight}px`;
   }
 
-  function syncSavedTranslation(item) {
-    if (!item || typeof getItemEnJa !== "function") return;
-    const { enText, jaText } = getItemEnJa(item);
-    currentTranslatedText = sourceIsJa ? enText : jaText;
-    resultDiv.textContent = currentTranslatedText;
-    editTransInput.value = currentTranslatedText;
-    if (editTransBox.style.display !== "none") {
-      autoResizeTextarea(editTransInput);
-    }
+  function isPlainEnterKey(event) {
+    return !event.isComposing && event.keyCode !== 229 && event.key === "Enter" && !event.shiftKey;
   }
 
-  const resultDiv = document.createElement("div");
-  resultDiv.textContent = currentTranslatedText;
-  resultDiv.style.cssText = `
-    flex: 1 1 auto;
-    min-width: 0;
-    font-size: 18px;
-    max-width: 100%;
-    line-height: 1.6;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    word-break: break-word;
-    font-weight: 500;
-  `;
-
-  const editTransBox = document.createElement("div");
-  editTransBox.style.cssText = "display:none; margin-top:8px; padding:8px 10px; border-radius:7px; background:var(--qtv-popup-alt-bg); border:1px solid #3b82f6;";
-
-  const editTransInput = document.createElement("textarea");
-  editTransInput.rows = 1;
-  editTransInput.value = currentTranslatedText;
-  editTransInput.setAttribute("aria-label", "翻訳文を上書き編集");
-  editTransInput.style.cssText = "width:100%; min-height:32px; max-height:180px; box-sizing:border-box; padding:6px 8px; border-radius:6px; border:1px solid var(--qtv-popup-border); background:var(--qtv-popup-bg); color:var(--qtv-popup-text); font-size:13.5px; line-height:1.45; margin-bottom:6px; resize:none; overflow-y:auto; white-space:pre-wrap;";
-  editTransInput.addEventListener("input", () => autoResizeTextarea(editTransInput));
-
-  const editTransSaveBtn = createButton("保存", "#3b82f6", () => handleEditedTranslationSave());
-  editTransSaveBtn.style.cssText += " padding:4px 11px; font-size:12px;";
-
-  const editTransStatus = document.createElement("span");
-  editTransStatus.style.cssText = "margin-left:8px; font-size:11px; color:#93c5fd;";
-
-  async function handleEditedTranslationSave() {
-    const nextTranslated = String(editTransInput.value || "").trim();
-    if (!nextTranslated) {
-      editTransInput.focus();
-      return;
-    }
-
-    const basePayload = {
-      originalText,
-      translatedText: currentTranslatedText,
-      sourceIsJa,
-      pageUrl: window.location.href,
-      pageTitle: document.title || "",
-      tags: savedTags
-    };
-    const ok = await persistEditedTranslation(savedTargetId, basePayload, nextTranslated);
-    if (!ok) {
-      editTransStatus.textContent = "訳文の保存に失敗しました";
-      return;
-    }
-
-    currentTranslatedText = nextTranslated;
-    editTransInput.value = nextTranslated;
-    autoResizeTextarea(editTransInput);
-    resultDiv.textContent = nextTranslated;
-    editTransStatus.textContent = "訳文を上書き保存しました";
+  function flashStatusText(statusEl, message, durationMs = 2000) {
+    statusEl.textContent = message;
     setTimeout(() => {
-      editTransStatus.textContent = "";
-    }, 2000);
+      statusEl.textContent = "";
+    }, durationMs);
   }
 
-  editTransInput.addEventListener("keydown", (event) => {
-    if (event.isComposing || event.keyCode === 229) return;
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      handleEditedTranslationSave();
+  async function persistEditedTranslation(itemId, basePayload, nextTranslatedText) {
+    if (!itemId || !nextTranslatedText) return false;
+    if (typeof updateFavoriteTranslation === "function") {
+      const res = await updateFavoriteTranslation(itemId, nextTranslatedText);
+      return Boolean(res && (res === true || res.ok));
     }
-  });
-
-  const editTransActionRow = document.createElement("div");
-  editTransActionRow.style.cssText = "display:flex; align-items:center;";
-  editTransActionRow.appendChild(editTransSaveBtn);
-  editTransActionRow.appendChild(editTransStatus);
-  editTransBox.appendChild(editTransInput);
-  editTransBox.appendChild(editTransActionRow);
-
-  const postSaveMemoBox = document.createElement("div");
-  postSaveMemoBox.style.cssText = `
-    display: none;
-    margin-top: 8px;
-    padding: 8px 10px;
-    border-radius: 7px;
-    background: var(--qtv-popup-alt-bg);
-    border: 1px solid #f59e0b;
-  `;
-
-  const postSaveMemoLabel = document.createElement("div");
-  postSaveMemoLabel.textContent = "📝 メモ";
-  postSaveMemoLabel.style.cssText = `
-    font-size: 11px;
-    color: ${currentThemeMode === "light" ? "#6e2c00" : "#fde68a"};
-    margin-bottom: 5px;
-    font-weight: 600;
-  `;
-
-  const postSaveMemoTextarea = document.createElement("textarea");
-  postSaveMemoTextarea.rows = 2;
-  postSaveMemoTextarea.placeholder = "メモを入力...";
-  postSaveMemoTextarea.style.cssText = `
-    width: 100%;
-    box-sizing: border-box;
-    padding: 6px 8px;
-    border-radius: 6px;
-    border: 1px solid var(--qtv-popup-border);
-    background: var(--qtv-popup-bg);
-    color: var(--qtv-popup-text);
-    font-size: 12.5px;
-    line-height: 1.4;
-    resize: vertical;
-    margin-bottom: 6px;
-  `;
-
-  const postSaveMemoSaveBtn = document.createElement("button");
-  postSaveMemoSaveBtn.type = "button";
-  postSaveMemoSaveBtn.textContent = "保存";
-  postSaveMemoSaveBtn.style.cssText = `
-    padding: 4px 11px;
-    border-radius: 6px;
-    border: none;
-    background: #f59e0b;
-    color: #0f172a;
-    font-size: 12px;
-    font-weight: 700;
-    cursor: pointer;
-  `;
-
-  const postSaveMemoStatus = document.createElement("span");
-  postSaveMemoStatus.style.cssText = `
-    margin-left: 8px;
-    font-size: 11px;
-    color: #fcd34d;
-  `;
-
-  async function handlePostSaveMemoSubmit() {
-    if (!savedTargetId || typeof saveItemMemo !== "function") return;
-    const rawVal = postSaveMemoTextarea.value;
-    const trimmed = String(rawVal || "").trim();
-    const ok = await saveItemMemo(savedTargetId, rawVal);
-    if (ok) {
-      postSaveMemoTextarea.value = trimmed;
-      postSaveMemoStatus.textContent = trimmed ? "メモを保存しました" : "メモを削除しました";
-      setTimeout(() => {
-        postSaveMemoStatus.textContent = "";
-      }, 2000);
-    } else {
-      postSaveMemoStatus.textContent = "メモの保存に失敗しました";
+    if (typeof addFavoriteItem === "function") {
+      const res = await addFavoriteItem({
+        ...basePayload,
+        id: itemId,
+        translatedText: nextTranslatedText
+      });
+      return Boolean(res && res.ok);
     }
+    return false;
   }
 
-  postSaveMemoTextarea.addEventListener("keydown", (event) => {
-    if (event.isComposing || event.keyCode === 229) return;
-    if (event.key === "Enter" && !event.shiftKey) {
-      event.preventDefault();
-      handlePostSaveMemoSubmit();
-    }
-  });
+  function createPopupContainer(x, y) {
+    const estimatedWidth = 470;
+    const safeLeft = Math.max(8, Math.min(x, window.innerWidth - estimatedWidth - 12));
+    const safeTop = Math.max(8, Math.min(y + 12, window.innerHeight - 175));
 
-  postSaveMemoSaveBtn.addEventListener("click", handlePostSaveMemoSubmit);
+    const container = document.createElement("div");
+    container.classList.add("quick-trans-popup");
+    container.style.cssText = `
+      position: fixed;
+      left: ${safeLeft}px;
+      top: ${safeTop}px;
+      z-index: 2147483647;
+      background: var(--qtv-popup-bg);
+      color: var(--qtv-popup-text);
+      padding: 14px 15px;
+      border-radius: 10px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      font-size: 14px;
+      box-sizing: border-box;
+      width: fit-content;
+      min-width: 260px;
+      max-width: min(470px, calc(100vw - 24px));
+      line-height: 1.5;
+      border: 1px solid var(--qtv-popup-border);
+    `;
 
-  const memoActionRow = document.createElement("div");
-  memoActionRow.style.cssText = "display:flex; align-items:center;";
-  memoActionRow.appendChild(postSaveMemoSaveBtn);
-  memoActionRow.appendChild(postSaveMemoStatus);
-
-  postSaveMemoBox.appendChild(postSaveMemoLabel);
-  postSaveMemoBox.appendChild(postSaveMemoTextarea);
-  postSaveMemoBox.appendChild(memoActionRow);
-
-  function openPostSaveMemoForItem(itemId, existingMemo = "", itemTags = []) {
-    if (!itemId) return;
-    savedTargetId = itemId;
-    savedTags = Array.isArray(itemTags) ? itemTags : [];
-    editTransInput.value = currentTranslatedText;
-    editTransStatus.textContent = "";
-    editTransBox.style.display = "block";
-    autoResizeTextarea(editTransInput);
-    postSaveMemoTextarea.value = String(existingMemo || "");
-    postSaveMemoStatus.textContent = "";
-    postSaveMemoBox.style.display = "block";
-    requestAnimationFrame(() => {
-      postSaveMemoTextarea.focus();
-      const len = postSaveMemoTextarea.value.length;
-      try {
-        postSaveMemoTextarea.setSelectionRange(len, len);
-      } catch (_) {}
+    // フラッシュカード等のクリック反転イベントに干渉しないよう伝播を止める
+    ["mousedown", "mouseup", "click"].forEach((ev) => {
+      container.addEventListener(ev, (e) => e.stopPropagation());
     });
+
+    return container;
   }
 
-  const favBtn = createButton("⭐️ 保存", "#16a34a", async () => {
-    if (typeof addFavoriteItem !== "function") return;
-    const res = await addFavoriteItem({
-      originalText,
-      translatedText: currentTranslatedText,
-      sourceIsJa,
-      pageUrl: window.location.href,
-      pageTitle: document.title || "",
-      tags: []
-    });
-    if (res.ok) {
-      favBtn.textContent = res.status === "updated" ? "⭐️ 更新済" : "⭐️ 保存済";
-      favBtn.style.background = "#15803d";
-      if (res.item && res.item.id) {
-        syncSavedTranslation(res.item);
-        openPostSaveMemoForItem(res.item.id, res.item.memo || "", res.item.tags || []);
+  function createTranslationResultEl(initialText) {
+    const el = document.createElement("div");
+    el.textContent = initialText;
+    el.style.cssText = `
+      flex: 1 1 auto;
+      min-width: 0;
+      font-size: 18px;
+      max-width: 100%;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      font-weight: 500;
+    `;
+    return el;
+  }
+
+  function buildTranslationEditor(state, resultDiv) {
+    const box = document.createElement("div");
+    box.style.cssText =
+      "display:none; margin-top:8px; padding:8px 10px; border-radius:7px; background:var(--qtv-popup-alt-bg); border:1px solid #3b82f6;";
+
+    const input = document.createElement("textarea");
+    input.rows = 1;
+    input.value = state.currentTranslatedText;
+    input.setAttribute("aria-label", "翻訳文を上書き編集");
+    input.style.cssText =
+      "width:100%; min-height:32px; max-height:180px; box-sizing:border-box; padding:6px 8px; border-radius:6px; border:1px solid var(--qtv-popup-border); background:var(--qtv-popup-bg); color:var(--qtv-popup-text); font-size:13.5px; line-height:1.45; margin-bottom:6px; resize:none; overflow-y:auto; white-space:pre-wrap;";
+    input.addEventListener("input", () => autoResizeTextarea(input));
+
+    const status = document.createElement("span");
+    status.style.cssText = "margin-left:8px; font-size:11px; color:#93c5fd;";
+
+    async function handleSave() {
+      const nextTranslated = String(input.value || "").trim();
+      if (!nextTranslated) {
+        input.focus();
+        return;
       }
-    }
-  });
-  btnGroup.appendChild(favBtn);
 
-  const tagToggleBtn = createButton("🏷", "var(--qtv-popup-border)", async () => {
-    if (!tagBarEl) return;
-    const willOpen = tagBarEl.style.display === "none";
-    if (!willOpen) {
-      tagBarEl.style.display = "none";
-      return;
+      const basePayload = {
+        originalText: state.originalText,
+        translatedText: state.currentTranslatedText,
+        sourceIsJa: state.sourceIsJa,
+        pageUrl: window.location.href,
+        pageTitle: document.title || "",
+        tags: state.savedTags
+      };
+      const ok = await persistEditedTranslation(state.savedTargetId, basePayload, nextTranslated);
+      if (!ok) {
+        status.textContent = "訳文の保存に失敗しました";
+        return;
+      }
+
+      state.currentTranslatedText = nextTranslated;
+      input.value = nextTranslated;
+      autoResizeTextarea(input);
+      resultDiv.textContent = nextTranslated;
+      flashStatusText(status, "訳文を上書き保存しました");
     }
 
+    input.addEventListener("keydown", (event) => {
+      if (!isPlainEnterKey(event)) return;
+      event.preventDefault();
+      handleSave();
+    });
+
+    const saveBtn = createButton("保存", "#3b82f6", handleSave);
+    saveBtn.style.cssText += " padding:4px 11px; font-size:12px;";
+
+    const actionRow = document.createElement("div");
+    actionRow.style.cssText = "display:flex; align-items:center;";
+    actionRow.appendChild(saveBtn);
+    actionRow.appendChild(status);
+    box.appendChild(input);
+    box.appendChild(actionRow);
+
+    return { box, input, status };
+  }
+
+  function buildPostSaveMemoBox(state) {
+    const box = document.createElement("div");
+    box.style.cssText = `
+      display: none;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: var(--qtv-popup-alt-bg);
+      border: 1px solid #f59e0b;
+    `;
+
+    const label = document.createElement("div");
+    label.textContent = "📝 メモ";
+    label.style.cssText = `
+      font-size: 11px;
+      color: ${currentThemeMode === "light" ? "#6e2c00" : "#fde68a"};
+      margin-bottom: 5px;
+      font-weight: 600;
+    `;
+
+    const textarea = document.createElement("textarea");
+    textarea.rows = 2;
+    textarea.placeholder = "メモを入力...";
+    textarea.style.cssText = `
+      width: 100%;
+      box-sizing: border-box;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--qtv-popup-border);
+      background: var(--qtv-popup-bg);
+      color: var(--qtv-popup-text);
+      font-size: 12.5px;
+      line-height: 1.4;
+      resize: vertical;
+      margin-bottom: 6px;
+    `;
+
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.textContent = "保存";
+    saveBtn.style.cssText = `
+      padding: 4px 11px;
+      border-radius: 6px;
+      border: none;
+      background: #f59e0b;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    `;
+
+    const status = document.createElement("span");
+    status.style.cssText = `
+      margin-left: 8px;
+      font-size: 11px;
+      color: #fcd34d;
+    `;
+
+    async function handleSubmit() {
+      if (!state.savedTargetId || typeof saveItemMemo !== "function") return;
+      const rawVal = textarea.value;
+      const trimmed = String(rawVal || "").trim();
+      const ok = await saveItemMemo(state.savedTargetId, rawVal);
+      if (!ok) {
+        status.textContent = "メモの保存に失敗しました";
+        return;
+      }
+      textarea.value = trimmed;
+      flashStatusText(status, trimmed ? "メモを保存しました" : "メモを削除しました");
+    }
+
+    textarea.addEventListener("keydown", (event) => {
+      if (!isPlainEnterKey(event)) return;
+      event.preventDefault();
+      handleSubmit();
+    });
+    saveBtn.addEventListener("click", handleSubmit);
+
+    const actionRow = document.createElement("div");
+    actionRow.style.cssText = "display:flex; align-items:center;";
+    actionRow.appendChild(saveBtn);
+    actionRow.appendChild(status);
+
+    box.appendChild(label);
+    box.appendChild(textarea);
+    box.appendChild(actionRow);
+
+    return { box, textarea, status };
+  }
+
+  function buildTagBarEl() {
+    const tagBarEl = document.createElement("div");
+    tagBarEl.style.cssText = `
+      display: none;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
+      box-sizing: border-box;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 8px;
+      padding: 6px 8px;
+      background: var(--qtv-popup-alt-bg);
+      border: 1px solid var(--qtv-popup-border);
+      border-radius: 7px;
+    `;
+    return tagBarEl;
+  }
+
+  async function renderTagBarChips(tagBarEl, state, onFavoriteSaved) {
     tagBarEl.innerHTML = "";
     tagBarEl.style.display = "flex";
 
@@ -648,132 +595,235 @@ function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = t
       chipBtn.addEventListener("click", async () => {
         if (typeof addFavoriteItem !== "function") return;
         const res = await addFavoriteItem({
-          originalText,
-          translatedText: currentTranslatedText,
-          sourceIsJa,
+          originalText: state.originalText,
+          translatedText: state.currentTranslatedText,
+          sourceIsJa: state.sourceIsJa,
           pageUrl: window.location.href,
           pageTitle: document.title || "",
           tags: [tagName]
         });
-        if (res.ok) {
-          chipBtn.style.background = "var(--qtv-tag-active-bg)";
-          chipBtn.style.color = "var(--qtv-tag-active-text)";
-          chipBtn.textContent = `✓ #${tagName}`;
-          favBtn.textContent = "⭐️ 保存済";
-          favBtn.style.background = "#15803d";
-          if (res.item && res.item.id) {
-            syncSavedTranslation(res.item);
-            openPostSaveMemoForItem(res.item.id, res.item.memo || "", res.item.tags || [tagName]);
-          }
-        }
+        if (!res.ok) return;
+
+        chipBtn.style.background = "var(--qtv-tag-active-bg)";
+        chipBtn.style.color = "var(--qtv-tag-active-text)";
+        chipBtn.textContent = `✓ #${tagName}`;
+        onFavoriteSaved(res.item, [tagName]);
       });
       tagBarEl.appendChild(chipBtn);
     });
-  });
-  btnGroup.appendChild(tagToggleBtn);
+  }
 
-  const closeBtn = document.createElement("button");
-  closeBtn.textContent = "✕";
-  closeBtn.style.cssText = `
-    background: transparent;
-    color: var(--qtv-popup-muted);
-    border: none;
-    font-size: 16px;
-    cursor: pointer;
-    padding: 2px 6px;
-    line-height: 1;
-    white-space: nowrap;
-    flex-shrink: 0;
-  `;
-  closeBtn.onclick = removePopup;
+  function applyPopupFont(rootEl) {
+    rootEl.style.setProperty("font-family", POPUP_FONT_FAMILY, "important");
+    rootEl.querySelectorAll("*").forEach((element) => {
+      element.style.setProperty("font-family", POPUP_FONT_FAMILY, "important");
+    });
+  }
 
-  header.appendChild(btnGroup);
-  header.appendChild(closeBtn);
+  function showPopup(x, y, originalText, translatedText, sourceIsJa, autoSpeak = true) {
+    if (!voicePrefs.popupEnabled) {
+      removePopup();
+      return;
+    }
 
-  const tagBarEl = document.createElement("div");
-  tagBarEl.style.cssText = `
-    display: none;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    flex-wrap: wrap;
-    gap: 5px;
-    margin-bottom: 8px;
-    padding: 6px 8px;
-    background: var(--qtv-popup-alt-bg);
-    border: 1px solid var(--qtv-popup-border);
-    border-radius: 7px;
-  `;
+    ensurePopupFontLoaded();
+    removePopup();
 
-  popupEl.appendChild(header);
-  popupEl.appendChild(tagBarEl);
-  popupEl.appendChild(resultDiv);
-  popupEl.appendChild(editTransBox);
-  popupEl.appendChild(postSaveMemoBox);
-  popupEl.style.setProperty("font-family", POPUP_FONT_FAMILY, "important");
-  popupEl.querySelectorAll("*").forEach((element) => {
-    element.style.setProperty("font-family", POPUP_FONT_FAMILY, "important");
-  });
-  document.body.appendChild(popupEl);
+    const state = {
+      originalText,
+      sourceIsJa,
+      currentTranslatedText: String(translatedText || ""),
+      savedTargetId: null,
+      savedTags: []
+    };
 
-  // ポップアップ表示時に自動で1回発音（autoSpeakが有効な場合のみ）
-  if (autoSpeak && voicePrefs.autoSpeak) {
+    popupEl = createPopupContainer(x, y);
+    applyContentPopupTheme(currentThemeMode);
+
+    const header = document.createElement("div");
+    header.style.cssText =
+      "display:flex; align-items:center; justify-content:space-between; flex-wrap:nowrap; gap:8px; margin-bottom:8px;";
+
+    const btnGroup = document.createElement("div");
+    btnGroup.style.cssText =
+      "display:flex; align-items:center; gap:6px; flex-wrap:nowrap; min-width:0;";
+
     if (sourceIsJa) {
-      speakText(translatedText, "en-US");
+      // 日本語選択時：選択した日本語（ja-JP）と英語訳（en-US）の両方を選べる
+      btnGroup.appendChild(
+        createButton("🔊 原文 (JA)", "#3b82f6", () => speakText(originalText, "ja-JP"))
+      );
+      btnGroup.appendChild(
+        createButton("🔊 訳文 (EN)", "#0ea5e9", () => speakText(state.currentTranslatedText, "en-US"))
+      );
     } else {
-      speakText(originalText, "en-US");
+      // 英語など選択時：原文（en-US）を発音
+      btnGroup.appendChild(
+        createButton("🔊 発音 (EN)", "#3b82f6", () => speakText(originalText, "en-US"))
+      );
     }
-  }
-}
 
-// テキスト選択完了時（mouseup）に動作
-document.addEventListener("mouseup", (e) => {
-  if (!voicePrefs.popupEnabled) {
-    removePopup();
-    return;
-  }
-  if (popupEl && popupEl.contains(e.target)) return;
+    const resultDiv = createTranslationResultEl(state.currentTranslatedText);
+    const editTrans = buildTranslationEditor(state, resultDiv);
+    const memoBox = buildPostSaveMemoBox(state);
+    const tagBarEl = buildTagBarEl();
 
-  const mouseupToken = ++selectionRequestToken;
-  setTimeout(() => {
-    if (mouseupToken !== selectionRequestToken) return;
-    if (!isExtensionContextValid() || !voicePrefs.popupEnabled) return;
+    function syncSavedTranslation(item) {
+      if (!item || typeof getItemEnJa !== "function") return;
+      const { enText, jaText } = getItemEnJa(item);
+      state.currentTranslatedText = sourceIsJa ? enText : jaText;
+      resultDiv.textContent = state.currentTranslatedText;
+      editTrans.input.value = state.currentTranslatedText;
+      if (editTrans.box.style.display !== "none") {
+        autoResizeTextarea(editTrans.input);
+      }
+    }
 
-    const selection = window.getSelection();
-    const text = selection ? selection.toString().trim() : "";
-
-    if (!text) return;
-    removePopup();
-    if (text.length > 300) return;
-
-    const translationToken = ++selectionRequestToken;
-    const range = selection.getRangeAt(0);
-    const rect = range.getBoundingClientRect();
-
-    try {
-      chrome.runtime.sendMessage({ type: "TRANSLATE", text }, (response) => {
-        if (translationToken !== selectionRequestToken) return;
-        if (!isExtensionContextValid() || !voicePrefs.popupEnabled) return;
-        if (chrome.runtime.lastError || !response || !response.success) return;
-        showPopup(
-          rect.left,
-          rect.bottom,
-          text,
-          response.translated,
-          Boolean(response.sourceIsJa),
-          true
-        );
+    function openPostSaveMemoForItem(itemId, existingMemo = "", itemTags = []) {
+      if (!itemId) return;
+      state.savedTargetId = itemId;
+      state.savedTags = Array.isArray(itemTags) ? itemTags : [];
+      editTrans.input.value = state.currentTranslatedText;
+      editTrans.status.textContent = "";
+      editTrans.box.style.display = "block";
+      autoResizeTextarea(editTrans.input);
+      memoBox.textarea.value = String(existingMemo || "");
+      memoBox.status.textContent = "";
+      memoBox.box.style.display = "block";
+      requestAnimationFrame(() => {
+        memoBox.textarea.focus();
+        const len = memoBox.textarea.value.length;
+        try {
+          memoBox.textarea.setSelectionRange(len, len);
+        } catch (_) {}
       });
-    } catch (_) {
-      // 拡張機能更新直後の古いコンテキストでの呼び出し例外を無視
     }
-  }, 50);
-});
 
-// ポップアップ外をクリックしたら閉じる
-document.addEventListener("mousedown", (e) => {
-  if (popupEl && !popupEl.contains(e.target)) {
-    removePopup();
+    const favBtn = createButton("⭐️ 保存", "#16a34a", async () => {
+      if (typeof addFavoriteItem !== "function") return;
+      const res = await addFavoriteItem({
+        originalText,
+        translatedText: state.currentTranslatedText,
+        sourceIsJa,
+        pageUrl: window.location.href,
+        pageTitle: document.title || "",
+        tags: []
+      });
+      if (!res.ok) return;
+
+      favBtn.textContent = res.status === "updated" ? "⭐️ 更新済" : "⭐️ 保存済";
+      favBtn.style.background = "#15803d";
+      if (res.item && res.item.id) {
+        syncSavedTranslation(res.item);
+        openPostSaveMemoForItem(res.item.id, res.item.memo || "", res.item.tags || []);
+      }
+    });
+    btnGroup.appendChild(favBtn);
+
+    const tagToggleBtn = createButton("🏷", "var(--qtv-popup-border)", async () => {
+      if (!tagBarEl) return;
+      if (tagBarEl.style.display !== "none") {
+        tagBarEl.style.display = "none";
+        return;
+      }
+      await renderTagBarChips(tagBarEl, state, (savedItem, fallbackTags) => {
+        favBtn.textContent = "⭐️ 保存済";
+        favBtn.style.background = "#15803d";
+        if (savedItem && savedItem.id) {
+          syncSavedTranslation(savedItem);
+          openPostSaveMemoForItem(savedItem.id, savedItem.memo || "", savedItem.tags || fallbackTags);
+        }
+      });
+    });
+    btnGroup.appendChild(tagToggleBtn);
+
+    const closeBtn = document.createElement("button");
+    closeBtn.textContent = "✕";
+    closeBtn.style.cssText = `
+      background: transparent;
+      color: var(--qtv-popup-muted);
+      border: none;
+      font-size: 16px;
+      cursor: pointer;
+      padding: 2px 6px;
+      line-height: 1;
+      white-space: nowrap;
+      flex-shrink: 0;
+    `;
+    closeBtn.onclick = removePopup;
+
+    header.appendChild(btnGroup);
+    header.appendChild(closeBtn);
+
+    popupEl.appendChild(header);
+    popupEl.appendChild(tagBarEl);
+    popupEl.appendChild(resultDiv);
+    popupEl.appendChild(editTrans.box);
+    popupEl.appendChild(memoBox.box);
+    applyPopupFont(popupEl);
+    document.body.appendChild(popupEl);
+
+    // ポップアップ表示時に自動で1回発音（autoSpeakが有効な場合のみ）
+    if (autoSpeak && voicePrefs.autoSpeak) {
+      speakText(sourceIsJa ? translatedText : originalText, "en-US");
+    }
   }
-});
+
+  function handleMouseUpSelection(e) {
+    if (!voicePrefs.popupEnabled) {
+      removePopup();
+      return;
+    }
+    if (popupEl && popupEl.contains(e.target)) return;
+
+    const mouseupToken = ++selectionRequestToken;
+    setTimeout(() => {
+      if (mouseupToken !== selectionRequestToken) return;
+      if (!isExtensionContextValid() || !voicePrefs.popupEnabled) return;
+
+      const selection = window.getSelection();
+      const text = selection ? selection.toString().trim() : "";
+      if (!text) return;
+
+      removePopup();
+      if (text.length > MAX_SELECTION_LENGTH) return;
+
+      const translationToken = ++selectionRequestToken;
+      const rect = selection.getRangeAt(0).getBoundingClientRect();
+
+      try {
+        chrome.runtime.sendMessage({ type: "TRANSLATE", text }, (response) => {
+          if (translationToken !== selectionRequestToken) return;
+          if (!isExtensionContextValid() || !voicePrefs.popupEnabled) return;
+          if (chrome.runtime.lastError || !response || !response.success) return;
+          showPopup(
+            rect.left,
+            rect.bottom,
+            text,
+            response.translated,
+            Boolean(response.sourceIsJa),
+            true
+          );
+        });
+      } catch (_) {
+        // 拡張機能更新直後の古いコンテキストでの呼び出し例外を無視
+      }
+    }, 50);
+  }
+
+  initSettingsSync();
+  if (window.speechSynthesis) {
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+  }
+
+  // テキスト選択完了時（mouseup）に動作
+  document.addEventListener("mouseup", handleMouseUpSelection);
+
+  // ポップアップ外をクリックしたら閉じる
+  document.addEventListener("mousedown", (e) => {
+    if (popupEl && !popupEl.contains(e.target)) {
+      removePopup();
+    }
+  });
+})();

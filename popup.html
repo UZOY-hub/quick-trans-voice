@@ -45,7 +45,7 @@
       width: 320px;
       max-height: 580px;
       margin: 0;
-      padding:5px 16px;
+      padding: 5px 16px;
       background: var(--bg-body);
       color: var(--text-main);
       overflow-y: auto;
@@ -70,7 +70,6 @@
       cursor: pointer;
       transition: background-color 0.15s ease;
     }
-
     .voice-collapse-badge {
       flex: 0 0 auto;
       width: 22px;
@@ -132,6 +131,9 @@
       font-size: 12px;
       color: var(--text-secondary);
       margin-bottom: 4px;
+    }
+    .rate-label {
+      margin-bottom: 0;
     }
     select,
     textarea {
@@ -239,7 +241,6 @@
       background: var(--border-color);
       color: var(--text-main);
     }
-    
     .btn-accent {
       background: #0ea5e9;
       color: #fff;
@@ -256,6 +257,15 @@
       gap: 6px;
       margin-top: 8px;
       flex-wrap: wrap;
+    }
+    .manual-tag-bar {
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: var(--bg-surface-alt);
+      border: 1px solid var(--border-color);
     }
     #manualTranslationBox {
       margin-top: 8px;
@@ -279,6 +289,74 @@
       white-space: pre-wrap;
       overflow-wrap: anywhere;
       word-break: break-word;
+    }
+    .manual-editor-card {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--bg-surface-alt);
+    }
+    .manual-editor-card--trans {
+      border: 1px solid #3b82f6;
+    }
+    .manual-editor-card--memo {
+      border: 1px solid #f59e0b;
+    }
+    .manual-trans-input {
+      width: 100%;
+      min-height: 32px;
+      max-height: 160px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      color: var(--text-main);
+      font-size: 12.5px;
+      line-height: 1.45;
+      margin-bottom: 6px;
+      resize: none;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .manual-memo-title {
+      font-size: 11px;
+      color: #fde68a;
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+    .manual-memo-textarea {
+      min-height: 44px;
+      max-height: 100px;
+      margin-bottom: 6px;
+      background: var(--bg-surface);
+      border-color: var(--border-color);
+    }
+    .manual-editor-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .manual-editor-save-btn {
+      padding: 4px 11px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .manual-editor-save-btn--trans {
+      background: #3b82f6;
+      color: #ffffff;
+    }
+    .manual-editor-save-btn--memo {
+      background: #f59e0b;
+      color: #0f172a;
+    }
+    .manual-editor-feedback {
+      font-size: 11px;
+    }
+    .manual-editor-feedback--trans {
+      color: #93c5fd;
+    }
+    .manual-editor-feedback--memo {
+      color: #fcd34d;
     }
     #status {
       margin-top: 8px;
@@ -386,55 +464,42 @@
       <button id="openFavoritesBtn" class="btn-secondary" type="button" title="お気に入り" aria-label="お気に入り一覧を開く">⭐️</button>
     </div>
   </div>
+
   <label for="manualTextInput">英文または日本文を貼り付け</label>
   <textarea id="manualTextInput" placeholder="貼り付けると自動で翻訳・発音されます"></textarea>
 
   <div id="manualActionBtns"></div>
-  <div id="manualTagBar" style="display:none; flex-wrap:wrap; gap:5px; margin-top:6px; padding:6px 8px; border-radius:6px; background:var(--bg-surface-alt); border:1px solid var(--border-color);"></div>
+  <div id="manualTagBar" class="manual-tag-bar" style="display:none;"></div>
 
   <div id="manualTranslationBox">
     <div id="manualTranslationLabel"></div>
     <div id="manualTranslationText"></div>
   </div>
 
-  <div id="manualTransEditorBox" style="display:none; margin-top:8px; padding:8px 10px; border-radius:6px; background:var(--bg-surface-alt); border:1px solid #3b82f6;">
+  <div id="manualTransEditorBox" class="manual-editor-card manual-editor-card--trans" style="display:none;">
     <textarea
       id="manualTransInput"
+      class="manual-trans-input"
       rows="1"
       aria-label="翻訳文を上書き編集"
-      style="width:100%; min-height:32px; max-height:160px; padding:6px 8px; border-radius:6px; border:1px solid var(--border-color); background:var(--bg-surface); color:var(--text-main); font-size:12.5px; line-height:1.45; margin-bottom:6px; resize:none; overflow-y:auto; white-space:pre-wrap;"
     ></textarea>
-    <div style="display:flex; align-items:center; gap:8px;">
-      <button
-        id="manualTransSaveBtn"
-        type="button"
-        style="background:#3b82f6; color:#ffffff; padding:4px 11px; font-size:12px; font-weight:700;"
-      >
-        保存
-      </button>
-      <span id="manualTransFeedback" style="font-size:11px; color:#93c5fd;"></span>
+    <div class="manual-editor-actions">
+      <button id="manualTransSaveBtn" class="manual-editor-save-btn manual-editor-save-btn--trans" type="button">保存</button>
+      <span id="manualTransFeedback" class="manual-editor-feedback manual-editor-feedback--trans"></span>
     </div>
   </div>
 
-  <div id="manualMemoEditorBox" style="display:none; margin-top:8px; padding:8px 10px; border-radius:6px; background:var(--bg-surface-alt); border:1px solid #f59e0b;">
-    <div style="font-size:11px; color:#fde68a; margin-bottom:5px; font-weight:600;">
-      📝 メモ
-    </div>
+  <div id="manualMemoEditorBox" class="manual-editor-card manual-editor-card--memo" style="display:none;">
+    <div class="manual-memo-title">📝 メモ</div>
     <textarea
       id="manualMemoTextarea"
+      class="manual-memo-textarea"
       rows="2"
       placeholder="メモを入力..."
-      style="min-height:44px; max-height:100px; margin-bottom:6px; background:var(--bg-surface); border-color:var(--border-color);"
     ></textarea>
-    <div style="display:flex; align-items:center; gap:8px;">
-      <button
-        id="manualMemoSaveBtn"
-        type="button"
-        style="background:#f59e0b; color:#0f172a; padding:4px 11px; font-size:12px; font-weight:700;"
-      >
-        保存
-      </button>
-      <span id="manualMemoFeedback" style="font-size:11px; color:#fcd34d;"></span>
+    <div class="manual-editor-actions">
+      <button id="manualMemoSaveBtn" class="manual-editor-save-btn manual-editor-save-btn--memo" type="button">保存</button>
+      <span id="manualMemoFeedback" class="manual-editor-feedback manual-editor-feedback--memo"></span>
     </div>
   </div>
 
@@ -471,13 +536,13 @@
     <select id="jaVoiceSelect"></select>
 
     <div class="rate-row">
-      <label for="enRateRange" style="margin-bottom:0;">英語スピード</label>
+      <label class="rate-label" for="enRateRange">英語スピード</label>
       <span id="enRateValue" class="rate-val">0.98x</span>
     </div>
     <input id="enRateRange" type="range" min="0.5" max="1.5" step="0.02" value="0.98" />
 
     <div class="rate-row">
-      <label for="jaRateRange" style="margin-bottom:0;">日本語スピード</label>
+      <label class="rate-label" for="jaRateRange">日本語スピード</label>
       <span id="jaRateValue" class="rate-val">1.00x</span>
     </div>
     <input id="jaRateRange" type="range" min="0.5" max="1.5" step="0.02" value="1.00" />
