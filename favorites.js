@@ -983,10 +983,34 @@ async function addFavoriteItem({
   let existingJaText = "";
 
   if (!id) {
-    const languagePairs = currentList.map((item, index) => ({
-      index,
-      ...getItemEnJa(item)
-    }));
+    const extractParentTagSet = (tagList) => {
+      const set = new Set();
+      (Array.isArray(tagList) ? tagList : []).forEach((tag) => {
+        const normalized = normalizeTagName(tag);
+        if (!normalized) return;
+        const slashIdx = normalized.indexOf("/");
+        const parent = slashIdx >= 0 ? normalized.slice(0, slashIdx).trim() : normalized;
+        if (parent) set.add(parent);
+      });
+      return set;
+    };
+    const incomingParentTags = extractParentTagSet(normalizedIncomingTags);
+    const hasIncomingTags = incomingParentTags.size > 0;
+
+    const languagePairs = currentList
+      .map((item, index) => ({
+        index,
+        tags: Array.isArray(item.tags) ? item.tags : [],
+        ...getItemEnJa(item)
+      }))
+      .filter(({ tags: itemTags }) => {
+        if (!hasIncomingTags) return true;
+        const existingParents = extractParentTagSet(itemTags);
+        for (const parent of incomingParentTags) {
+          if (existingParents.has(parent)) return true;
+        }
+        return false;
+      });
     const exactMatch = languagePairs.find(
       ({ enText, jaText }) =>
         normalizeText(enText) === normalizeText(incomingEnText) &&
@@ -1028,7 +1052,7 @@ async function addFavoriteItem({
         } else if (japaneseMatch) {
           existingEnText = japaneseMatch.enText;
           existingJaText = japaneseMatch.jaText;
-          const message = `${incomingEnText}（${incomingJaText}）を ${existingEnText}（${existingJaText}）に統合しますか？`;
+          const message = `${incomingEnText}（${incomingJaText}）を ${existingEnText}（${existingJaText}）に統合しますか？\n\nOK：統合して上書き保存\nキャンセル：別単語として新規保存`;
           const shouldMerge =
             conflictResolution === "append" ||
             conflictResolution === "overwrite" ||
