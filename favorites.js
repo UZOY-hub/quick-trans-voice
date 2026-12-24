@@ -26,48 +26,12 @@ function isFavoritesContextValid() {
   }
 }
 
-function saveBulkImportTagPrefs(parentTag, subTag) {
-  if (!isFavoritesContextValid()) return;
-  try {
-    chrome.storage.local.set({
-      [BULK_IMPORT_COMMON_TAG_KEY]: String(parentTag || ""),
-      [BULK_IMPORT_COMMON_SUB_TAG_KEY]: String(subTag || "")
-    });
-  } catch (_) {}
+function saveBulkImportTagPrefs() {
+  // ページ更新時にデフォルト状態へ戻すため記憶しない
 }
 
 function loadBulkImportTagPrefs() {
-  return new Promise((resolve) => {
-    const fallback = { parentTag: "", subTag: "" };
-    if (!isFavoritesContextValid()) {
-      resolve(fallback);
-      return;
-    }
-    try {
-      chrome.storage.local.get(
-        {
-          [BULK_IMPORT_COMMON_TAG_KEY]: "",
-          [BULK_IMPORT_COMMON_SUB_TAG_KEY]: ""
-        },
-        (prefs) => {
-          if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-            resolve(fallback);
-            return;
-          }
-          resolve({
-            parentTag: typeof prefs[BULK_IMPORT_COMMON_TAG_KEY] === "string"
-              ? prefs[BULK_IMPORT_COMMON_TAG_KEY]
-              : "",
-            subTag: typeof prefs[BULK_IMPORT_COMMON_SUB_TAG_KEY] === "string"
-              ? prefs[BULK_IMPORT_COMMON_SUB_TAG_KEY]
-              : ""
-          });
-        }
-      );
-    } catch (_) {
-      resolve(fallback);
-    }
-  });
+  return Promise.resolve({ parentTag: "", subTag: "" });
 }
 
 let favoriteCachedVoices = [];
@@ -791,18 +755,27 @@ async function toggleItemTag(itemId, tagName, shouldAttach) {
       };
     }
 
-    const hasAnyParent = prevTags.some((tag) => !normalizeTagName(tag).includes("/"));
-    const hasAnyChild = prevTags.some((tag) => normalizeTagName(tag).includes("/"));
+    const existingParentTag = prevTags
+      .map((tag) => normalizeTagName(tag))
+      .find((tag) => !tag.includes("/")) || "";
+    const existingChildTags = prevTags
+      .map((tag) => normalizeTagName(tag))
+      .filter((tag) => tag.includes("/"));
 
-    if (!isChildTag && hasAnyParent) {
+    if (!isChildTag && existingParentTag) {
       return item;
     }
-    if (isChildTag && hasAnyChild) {
-      return item;
+    if (isChildTag) {
+      if (existingParentTag && targetParentTag !== existingParentTag) {
+        return item;
+      }
+      if (existingChildTags.length >= 3) {
+        return item;
+      }
     }
 
     const nextTags = [...prevTags];
-    if (isChildTag && !hasAnyParent && targetParentTag && !nextTags.includes(targetParentTag)) {
+    if (isChildTag && !existingParentTag && targetParentTag && !nextTags.includes(targetParentTag)) {
       nextTags.push(targetParentTag);
     }
     if (!nextTags.includes(normalizedTagName)) {
@@ -1487,6 +1460,10 @@ let currentTodayCount = 0;
 
 if (window.location.protocol === "chrome-extension:" && document.getElementById("favoritesList")) {
   const searchBtn = document.getElementById("searchBtn");
+  const toggleTagPanelBtn = document.getElementById("toggleTagPanelBtn");
+  const selectedFavTagsBadge = document.getElementById("selectedFavTagsBadge");
+  const tagPanel = document.getElementById("tagPanel");
+  let isTagPanelOpen = false;
   const searchInput = document.getElementById("searchInput");
   const sortSelect = document.getElementById("sortSelect");
   const countLabel = document.getElementById("countLabel");
@@ -1517,7 +1494,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   const mergeEnInput = document.getElementById("mergeEnInput");
   const mergeJaInput = document.getElementById("mergeJaInput");
   const mergeTagsList = document.getElementById("mergeTagsList");
-  const mergeTagSelect = document.getElementById("mergeTagSelect");
+  const mergeParentTagSelect = document.getElementById("mergeParentTagSelect");
+  const mergeSubTagSelect = document.getElementById("mergeSubTagSelect");
+  const mergeSubTagLabel = document.querySelector('label[for="mergeSubTagSelect"]');
   const mergeMemoInput = document.getElementById("mergeMemoInput");
   const mergeModalError = document.getElementById("mergeModalError");
   const mergeCancelBtn = document.getElementById("mergeCancelBtn");
@@ -1623,10 +1602,30 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     tagRenameTrigger = null;
   }
 
+  const MAX_CHILD_TAGS_PER_ITEM = 3;
+
+  function enforceTagLimits(rawTags) {
+    const normalized = normalizeItemTagList(rawTags);
+    const parentTag = normalized.find((t) => !t.includes("/")) || "";
+    if (!parentTag) {
+      return [];
+    }
+    const prefix = `${parentTag}/`;
+    const childTags = normalized
+      .filter((t) => t.startsWith(prefix))
+      .slice(0, MAX_CHILD_TAGS_PER_ITEM);
+    return [parentTag, ...childTags];
+  }
+
   function renderMergeDraftTags() {
     if (!mergeTagsList) return;
     mergeTagsList.innerHTML = "";
-    draftMergeTags = normalizeItemTagList(draftMergeTags);
+    draftMergeTags = enforceTagLimits(draftMergeTags);
+
+    const currentParentTag = draftMergeTags.find((t) => !t.includes("/")) || "";
+    const currentChildTags = currentParentTag
+      ? draftMergeTags.filter((t) => t.startsWith(`${currentParentTag}/`))
+      : [];
 
     if (draftMergeTags.length === 0) {
       const emptyTagSpan = document.createElement("span");
@@ -1635,15 +1634,20 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       mergeTagsList.appendChild(emptyTagSpan);
     } else {
       draftMergeTags.forEach((tag) => {
+        const isSubTag = tag.includes("/");
         const badge = document.createElement("span");
-        badge.className = "item-tag";
-        badge.textContent = `#${tag}`;
+        badge.className = isSubTag ? "item-tag sub-item-tag" : "item-tag";
+        badge.textContent = isSubTag ? `#${tag.slice(currentParentTag.length + 1)}` : `#${tag}`;
         const removeBtn = document.createElement("button");
         removeBtn.type = "button";
         removeBtn.textContent = "✕";
         removeBtn.title = "このタグを外す";
         removeBtn.addEventListener("click", () => {
-          draftMergeTags = draftMergeTags.filter((t) => t !== tag);
+          if (!isSubTag) {
+            draftMergeTags = [];
+          } else {
+            draftMergeTags = draftMergeTags.filter((t) => t !== tag);
+          }
           renderMergeDraftTags();
         });
         badge.appendChild(removeBtn);
@@ -1651,16 +1655,44 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       });
     }
 
-    if (mergeTagSelect) {
-      mergeTagSelect.innerHTML = '<option value="">＋ 既存タグから追加</option>';
-      const options = getHierarchicalTagOptions(getAllAvailableTags(), true);
-      options.forEach(({ value, label }) => {
-        if (draftMergeTags.includes(value)) return;
+    const availableTags = getAllAvailableTags();
+    if (mergeParentTagSelect) {
+      const parentTags = getParentTagNames(availableTags);
+      mergeParentTagSelect.innerHTML = '<option value="">選択しない</option>';
+      parentTags.forEach((parent) => {
         const opt = document.createElement("option");
-        opt.value = value;
-        opt.textContent = label;
-        mergeTagSelect.appendChild(opt);
+        opt.value = parent;
+        opt.textContent = `#${parent}`;
+        mergeParentTagSelect.appendChild(opt);
       });
+      mergeParentTagSelect.value = parentTags.includes(currentParentTag) ? currentParentTag : "";
+    }
+
+    if (mergeSubTagSelect && mergeSubTagLabel) {
+      const childCandidates =
+        currentParentTag && currentChildTags.length < MAX_CHILD_TAGS_PER_ITEM
+          ? getChildTagNames(currentParentTag, availableTags).filter(
+              (child) => !currentChildTags.includes(child)
+            )
+          : [];
+
+      if (childCandidates.length > 0) {
+        mergeSubTagSelect.innerHTML = '<option value="">選択しない</option>';
+        childCandidates.forEach((child) => {
+          const opt = document.createElement("option");
+          opt.value = child;
+          opt.textContent = `#${child.slice(currentParentTag.length + 1)}`;
+          mergeSubTagSelect.appendChild(opt);
+        });
+        mergeSubTagSelect.value = "";
+        mergeSubTagLabel.style.display = "";
+        mergeSubTagSelect.style.display = "";
+      } else {
+        mergeSubTagSelect.innerHTML = '<option value="">選択しない</option>';
+        mergeSubTagSelect.value = "";
+        mergeSubTagLabel.style.display = "none";
+        mergeSubTagSelect.style.display = "none";
+      }
     }
   }
 
@@ -1792,15 +1824,38 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     }
   }
 
-  if (mergeTagSelect) {
-    mergeTagSelect.addEventListener("change", () => {
-      const chosen = normalizeTagName(mergeTagSelect.value);
-      if (!chosen) return;
-      if (!draftMergeTags.includes(chosen)) {
-        draftMergeTags.push(chosen);
+  if (mergeParentTagSelect) {
+    mergeParentTagSelect.addEventListener("change", () => {
+      const chosenParent = normalizeTagName(mergeParentTagSelect.value);
+      if (!chosenParent) {
+        draftMergeTags = [];
+      } else {
+        const currentParent = draftMergeTags.find((t) => !t.includes("/")) || "";
+        if (chosenParent !== currentParent) {
+          draftMergeTags = [chosenParent];
+        }
+      }
+      renderMergeDraftTags();
+    });
+  }
+  if (mergeSubTagSelect) {
+    mergeSubTagSelect.addEventListener("change", () => {
+      const chosenSub = normalizeTagName(mergeSubTagSelect.value);
+      if (!chosenSub) return;
+      const currentParent = draftMergeTags.find((t) => !t.includes("/")) || "";
+      const currentChildren = currentParent
+        ? draftMergeTags.filter((t) => t.startsWith(`${currentParent}/`))
+        : [];
+      if (
+        currentParent &&
+        chosenSub.startsWith(`${currentParent}/`) &&
+        currentChildren.length < MAX_CHILD_TAGS_PER_ITEM &&
+        !draftMergeTags.includes(chosenSub)
+      ) {
+        draftMergeTags.push(chosenSub);
         renderMergeDraftTags();
       }
-      mergeTagSelect.value = "";
+      mergeSubTagSelect.value = "";
     });
   }
   if (mergeCancelBtn) mergeCancelBtn.addEventListener("click", closeMergeModal);
@@ -2276,7 +2331,40 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     return getFilteredItems();
   }
 
+  function syncTagPanelBadge() {
+    if (!selectedFavTagsBadge) return;
+    selectedFavTagsBadge.style.display = "inline-flex";
+    if (selectedTagFilter === "__ALL__") {
+      selectedFavTagsBadge.textContent = "すべて";
+    } else if (selectedTagFilter === "__UNTAGGED__") {
+      selectedFavTagsBadge.textContent = "未設定";
+    } else if (selectedSubTagFilter && selectedSubTagFilter !== "__ALL__") {
+      selectedFavTagsBadge.textContent = `#${selectedSubTagFilter}`;
+    } else {
+      selectedFavTagsBadge.textContent = `#${selectedTagFilter}`;
+    }
+  }
+
+  function syncTagPanelVisibility() {
+    if (tagPanel) {
+      tagPanel.style.display = isTagPanelOpen ? "" : "none";
+    }
+    if (toggleTagPanelBtn) {
+      toggleTagPanelBtn.setAttribute("aria-expanded", String(isTagPanelOpen));
+    }
+    syncTagPanelBadge();
+  }
+
+  if (toggleTagPanelBtn) {
+    toggleTagPanelBtn.addEventListener("click", () => {
+      isTagPanelOpen = !isTagPanelOpen;
+      syncTagPanelVisibility();
+    });
+  }
+  syncTagPanelVisibility();
+
   function renderTagFilters() {
+    syncTagPanelBadge();
     if (!tagFilterList) return;
     tagFilterList.innerHTML = "";
     if (subTagFilterList) {
@@ -2821,7 +2909,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       const itemTags = Array.isArray(item.tags) ? item.tags : [];
       const normalizedItemTags = new Set(itemTags.map((tag) => normalizeTagName(tag)));
       const hasParentTag = itemTags.some((tag) => !normalizeTagName(tag).includes("/"));
-      const hasChildTag = itemTags.some((tag) => normalizeTagName(tag).includes("/"));
+      const childTagCount = itemTags.filter((tag) => normalizeTagName(tag).includes("/")).length;
 
       itemTags.forEach((tag) => {
         const normalizedTag = normalizeTagName(tag);
@@ -2860,6 +2948,15 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
         removeBtn.addEventListener("click", async (event) => {
           event.stopPropagation();
           await toggleItemTag(item.id, tag, false);
+          if (!isSubTag) {
+            const prefix = `${normalizedTag}/`;
+            const childTagsToRemove = itemTags.filter((t) =>
+              normalizeTagName(t).startsWith(prefix)
+            );
+            for (const childTag of childTagsToRemove) {
+              await toggleItemTag(item.id, childTag, false);
+            }
+          }
           await refreshAndRender();
         });
 
@@ -2895,7 +2992,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
           tagsRow.appendChild(select);
         }
-      } else if (!hasChildTag) {
+      } else if (childTagCount < MAX_CHILD_TAGS_PER_ITEM) {
         const currentParentTag = itemTags
           .map((tag) => normalizeTagName(tag))
           .find((tag) => !tag.includes("/"));

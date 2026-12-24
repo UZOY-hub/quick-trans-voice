@@ -63,7 +63,7 @@
       padding: 5px;
       border-radius: 8px;
       background: var(--fav-card-bg);
-      border: 1px solid var(--fav-border);
+      border: 0px solid var(--fav-border);
     }
     .export-run-btn {
       padding: 9px 10px;
@@ -1255,6 +1255,43 @@
     body.light-theme .menu-trigger-btn {
       background: #9e9891;
     }
+    .tag-filter-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 12px;
+      border: none;
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    body.light-theme .tag-filter-btn {
+      background: #9e9891;
+      color: #ffffff;
+    }
+    .tag-filter-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    body.light-theme .tag-filter-badge {
+      background: #e5833d;
+    }
     .sheet-backdrop {
       position: fixed;
       inset: 0;
@@ -1436,6 +1473,18 @@
           >📋</button>
         </div>
         <button
+          id="toggleTagPanelBtn"
+          class="tag-filter-btn"
+          type="button"
+          title="タグパネルを開閉"
+          aria-label="タグパネルを開閉"
+          aria-expanded="false"
+          aria-controls="tagPanel"
+        >
+          <span>🏷️</span>
+          <span id="selectedFavTagsBadge" class="tag-filter-badge">すべて</span>
+        </button>
+        <button
           id="openReviewMenuBtn"
           class="menu-trigger-btn"
           type="button"
@@ -1532,7 +1581,7 @@
       </div>
     </div>
 
-    <div class="tag-panel">
+    <div id="tagPanel" class="tag-panel" style="display: none;">
       <div class="tag-create-row">
         <select id="parentTagSelect" aria-label="親タグ選択">
           <option value="">親タグなし（新規親タグ）</option>
@@ -1624,11 +1673,16 @@
       <label for="mergeJaInput" class="tag-modal-label">統合後の日本文</label>
       <textarea id="mergeJaInput" class="merge-modal-textarea"></textarea>
 
-      <div class="tag-modal-label">タグ（クリックで削除 / 追加可能）</div>
+      <div class="tag-modal-label">タグ</div>
       <div id="mergeTagsList" class="merge-tags-wrap"></div>
-      <div style="display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
-        <select id="mergeTagSelect" class="tag-assign-select">
-          <option value="">＋ 既存タグから追加</option>
+      <div class="bulk-import-tag-row" style="margin-bottom:10px;">
+        <label for="mergeParentTagSelect" class="bulk-import-tag-label">親タグ</label>
+        <select id="mergeParentTagSelect" class="tag-assign-select">
+          <option value="">選択しない</option>
+        </select>
+        <label for="mergeSubTagSelect" class="bulk-import-tag-label" style="display:none;">子タグ</label>
+        <select id="mergeSubTagSelect" class="tag-assign-select" style="display:none;">
+          <option value="">選択しない</option>
         </select>
       </div>
 
