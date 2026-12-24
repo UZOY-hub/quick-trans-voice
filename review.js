@@ -56,6 +56,26 @@ const dailyGoalInput = document.getElementById("dailyGoalInput");
 const dailyGoalProgress = document.getElementById("dailyGoalProgress");
 const dailyGoalProgressFill = document.getElementById("dailyGoalProgressFill");
 
+function appendHighlightedMemo(container, prefix, rawText) {
+  const text = `${prefix}${String(rawText || "").trim()}`;
+  const pattern = /==([^\r\n]+?)==/g;
+  let lastIndex = 0;
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+    }
+    const mark = document.createElement("mark");
+    mark.className = "memo-highlight";
+    mark.textContent = match[1];
+    container.appendChild(mark);
+    lastIndex = pattern.lastIndex;
+  }
+  if (lastIndex < text.length) {
+    container.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+}
+
 function applyReviewTheme(theme) {
   document.body.classList.toggle("light-theme", theme === "light");
 }
@@ -1880,7 +1900,7 @@ function renderQuizQuestionCard(options = {}) {
     if (memo) {
       const memoBox = document.createElement("div");
       memoBox.className = "memo-back-box";
-      memoBox.textContent = `📝 メモ: ${memo}`;
+      appendHighlightedMemo(memoBox, "📝 メモ: ", memo);
       feedback.appendChild(memoBox);
     }
     if (currentQuizOutcome.updateFailed) {
@@ -2181,7 +2201,7 @@ function renderCurrentCard(options = {}) {
     if (memoText) {
       const memoBox = document.createElement("div");
       memoBox.className = "memo-back-box";
-      memoBox.textContent = `📝 メモ: ${memoText}`;
+      appendHighlightedMemo(memoBox, "📝 メモ: ", memoText);
       backSection.appendChild(memoBox);
     }
     bodyWrap.appendChild(backSection);

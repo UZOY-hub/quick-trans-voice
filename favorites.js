@@ -135,6 +135,26 @@ async function speakFavoriteEnglish(enText) {
   window.speechSynthesis.speak(utterance);
 }
 
+function appendHighlightedMemo(container, prefix, rawText) {
+  const text = `${prefix}${String(rawText || "").trim()}`;
+  const pattern = /==([^\r\n]+?)==/g;
+  let lastIndex = 0;
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+    }
+    const mark = document.createElement("mark");
+    mark.className = "memo-highlight";
+    mark.textContent = match[1];
+    container.appendChild(mark);
+    lastIndex = pattern.lastIndex;
+  }
+  if (lastIndex < text.length) {
+    container.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+}
+
 function createFavoriteId() {
   return `fav_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -2902,7 +2922,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       if (hasMemo) {
         memoDisplayEl = document.createElement("div");
         memoDisplayEl.className = "memo-display-text memo-preview-badge";
-        memoDisplayEl.textContent = `📝 ${String(item.memo).trim()}`;
+        appendHighlightedMemo(memoDisplayEl, "📝 ", item.memo);
       }
 
       let memoEditorEl = null;

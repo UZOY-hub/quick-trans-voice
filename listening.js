@@ -1,3 +1,23 @@
+function appendHighlightedMemo(container, prefix, rawText) {
+  const text = `${prefix}${String(rawText || "").trim()}`;
+  const pattern = /==([^\r\n]+?)==/g;
+  let lastIndex = 0;
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+    }
+    const mark = document.createElement("mark");
+    mark.className = "memo-highlight";
+    mark.textContent = match[1];
+    container.appendChild(mark);
+    lastIndex = pattern.lastIndex;
+  }
+  if (lastIndex < text.length) {
+    container.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+}
+
 (() => {
   "use strict";
 
@@ -819,7 +839,7 @@
     if (memoText) {
       const memoEl = document.createElement("div");
       memoEl.className = "card-memo";
-      memoEl.textContent = `📝 ${memoText}`;
+      appendHighlightedMemo(memoEl, "📝 ", memoText);
       extra.appendChild(memoEl);
     }
 
