@@ -2015,7 +2015,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
     const placeholder = document.createElement("option");
     placeholder.value = "";
-    placeholder.textContent = "新規親タグ";
+    placeholder.textContent = "親タグ追加";
     parentTagSelect.appendChild(placeholder);
 
     for (const tag of parentTags) {
@@ -3982,7 +3982,7 @@ async function updateListDailyCountBadge() {
     dailyBadge.type = "button";
     dailyBadge.title = "クリックで本日追加分のみ絞り込み";
     dailyBadge.style.cssText =
-      "margin-left:8px; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:600; background:var(--fav-card-bg); color:var(--fav-text-secondary); cursor:pointer;";
+      "padding:6px 10px; border-radius:999px; font-size:12px; font-weight:600; background:var(--fav-card-bg); color:var(--fav-text-secondary); cursor:pointer;";
     dailyBadge.addEventListener("mouseenter", () => {
       syncDailyBadgeStyle(dailyBadge, currentTodayCount);
     });
@@ -4001,7 +4001,7 @@ async function updateListDailyCountBadge() {
     });
     countAnchor.insertAdjacentElement("afterend", dailyBadge);
   }
-  dailyBadge.textContent = `本日の追加 ${todayCount} / ${DAILY_ADD_LIMIT}件`;
+  dailyBadge.textContent = `本日追加 ${todayCount} / ${DAILY_ADD_LIMIT}件`;
   syncDailyBadgeStyle(dailyBadge, todayCount);
 }
 
@@ -4186,6 +4186,10 @@ async function renderHallOfFameSection() {
     typeof HALL_OF_FAME_NOTIFY_THRESHOLD === "number" ? HALL_OF_FAME_NOTIFY_THRESHOLD : 30;
 
   toggleBtn.textContent = count > 0 ? `🏆（${count}件）` : "🏆";
+  const modalTitleEl = document.getElementById("hallOfFameModalTitle");
+  if (modalTitleEl) {
+    modalTitleEl.textContent = count > 0 ? `🏆 殿堂入り一覧（${count}件）` : "🏆 殿堂入り一覧";
+  }
 
   if (notifyBanner) {
     if (count >= threshold) {
@@ -4290,22 +4294,50 @@ function initHallOfFameUI() {
   hofExportActionReady = loadHofExportActionMode();
 
   const toggleBtn = document.getElementById("toggleHallOfFameBtn");
+  const backdropEl = document.getElementById("hallOfFameBackdrop");
   const sectionEl = document.getElementById("hallOfFameSection");
+  const closeBtn = document.getElementById("closeHallOfFameBtn");
   const mdBtn = document.getElementById("hofExportMdBtn");
   const csvBtn = document.getElementById("hofExportCsvBtn");
   const hofToggleBtn = document.getElementById("hofToggleExportActionBtn");
 
-  if (!toggleBtn || !sectionEl) return;
+  if (!toggleBtn || !sectionEl || !backdropEl) return;
+
+  const closeHallOfFameModal = () => {
+    backdropEl.classList.remove("is-open");
+    document.body.style.overflow = "";
+  };
+
+  const openHallOfFameModal = () => {
+    const bulkImportSection = document.getElementById("bulkImportSection");
+    if (bulkImportSection) {
+      bulkImportSection.style.display = "none";
+    }
+    sectionEl.style.display = "";
+    backdropEl.classList.add("is-open");
+    document.body.style.overflow = "hidden";
+    renderHallOfFameSection();
+  };
 
   toggleBtn.addEventListener("click", () => {
-    const isHidden = sectionEl.style.display === "none" || !sectionEl.style.display;
-    sectionEl.style.display = isHidden ? "block" : "none";
-    if (isHidden) {
-      const bulkImportSection = document.getElementById("bulkImportSection");
-      if (bulkImportSection) {
-        bulkImportSection.style.display = "none";
-      }
-      renderHallOfFameSection();
+    if (backdropEl.classList.contains("is-open")) {
+      closeHallOfFameModal();
+    } else {
+      openHallOfFameModal();
+    }
+  });
+
+  if (closeBtn) {
+    closeBtn.addEventListener("click", closeHallOfFameModal);
+  }
+  backdropEl.addEventListener("click", (event) => {
+    if (event.target === backdropEl) {
+      closeHallOfFameModal();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && backdropEl.classList.contains("is-open")) {
+      closeHallOfFameModal();
     }
   });
 
@@ -4648,9 +4680,10 @@ function initBulkImportUI() {
     sectionEl.style.display = isHidden ? "block" : "none";
     if (isHidden) {
       await syncBulkImportCommonTagOptions(await getCustomTags());
-      const hofSection = document.getElementById("hallOfFameSection");
-      if (hofSection) {
-        hofSection.style.display = "none";
+      const hofBackdrop = document.getElementById("hallOfFameBackdrop");
+      if (hofBackdrop) {
+        hofBackdrop.classList.remove("is-open");
+        document.body.style.overflow = "";
       }
       textarea.focus();
     }

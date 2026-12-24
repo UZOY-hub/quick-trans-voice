@@ -54,7 +54,7 @@
       display: inline-flex;
       align-items: center;
       flex-wrap: wrap;
-      gap: 13px;
+      gap: 10px;
     }
     .export-action-group {
       display: inline-flex;
@@ -62,18 +62,21 @@
       gap: 6px;
       padding: 5px;
       border-radius: 8px;
-      background: var(--fav-card-bg);
+      background: #344560;
       border: 0px solid var(--fav-border);
     }
+    body.light-theme .export-action-group {
+      background: #c2bcb9;
+    }
     .export-run-btn {
-      padding: 9px 10px;
+      padding: 7px 9px;
       border-radius: 6px;
       font-size: 14px;
       font-weight: 700;
       line-height: 1.2;
     }
     .export-mode-toggle-btn {
-      padding: 9px 10px;
+      padding: 8px 10px;
       border-radius: 6px;
       background: var(--fav-card-alt);
       color: #e5e5e5;
@@ -115,7 +118,7 @@
       flex-wrap: wrap;
       gap: 10px;
       border-radius: 10px;
-      padding: 0px 14px;
+      padding:10px 10px 0px;
       margin-bottom: 12px;
     }
     .bulk-left {
@@ -393,7 +396,7 @@
       padding: 0;
       border-radius: 50%;
       border: none;
-      background: #1c50c0;
+      background: #2563eb;
       color: #ffffff;
       font-size: 23px;
       font-weight: 700;
@@ -413,7 +416,7 @@
       transform: translateY(0);
     }
     body.light-theme .scroll-top-btn {
-      background: #ce7638;
+      background: #e5833d;
       color: #ffffff;
     }
     .card {
@@ -810,7 +813,10 @@
       color: #241f10;
     }
     .bulk-import-toggle-btn {
-      background: var(--fav-card-bg);
+      background: #d7d0ce;
+      color: #241f10;
+    }
+    body.light-theme .bulk-import-toggle-btn {
       color: var(--fav-text);
     }
     .hof-notify-banner {
@@ -852,6 +858,73 @@
     .hof-title {
       color: #fde047;
     }
+    .hof-modal-backdrop.sheet-backdrop {
+      z-index: 1200;
+    }
+    .hof-modal-sheet {
+      max-width: 680px;
+      max-height: 82dvh;
+      background: #666054;
+      border: 1.5px solid rgba(234, 179, 8, 0.55);
+    }
+    .hof-modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #666054;
+      border-bottom-color: #8d741e;
+    }
+    .hof-modal-header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .hof-modal-sheet .sheet-close-btn {
+      background: rgba(234, 179, 8, 0.16);
+      color: #fef08a;
+    }
+    .hof-modal-sheet .sheet-close-btn:hover {
+      background: rgba(234, 179, 8, 0.28);
+    }
+    .hof-modal-body {
+      padding: 14px 16px 18px;
+      overflow-y: auto;
+      background: #666054;
+    }
+    .hof-modal-sheet .hof-item-card,
+    .hof-modal-sheet .export-action-group {
+      background: rgba(15, 13, 8, 0.6);
+      border: 1px solid rgba(234, 179, 8, 0.22);
+    }
+    body.light-theme .hof-modal-sheet {
+      background: #ffe5ae;
+      border: 1.5px solid rgba(202, 138, 4, 0.48);
+      color: #453936;
+    }
+    body.light-theme .hof-modal-header {
+      background: #ffe5ae;
+      border-bottom-color: rgba(202, 138, 4, 0.25);
+    }
+    body.light-theme .hof-modal-body {
+      background: #ffe5ae;
+    }
+    body.light-theme .hof-modal-sheet .hof-title {
+      color: #854d0e;
+    }
+    body.light-theme .hof-modal-sheet .hof-item-card,
+    body.light-theme .hof-modal-sheet .export-action-group {
+      background: #fff9eb;
+      border: 1px solid rgba(202, 138, 4, 0.24);
+    }
+    body.light-theme .hof-modal-sheet .sheet-close-btn {
+      background: rgba(202, 138, 4, 0.16);
+      color: #713f12;
+    }
+    body.light-theme .hof-modal-sheet .sheet-close-btn:hover {
+      background: rgba(202, 138, 4, 0.26);
+    }
     .bulk-import-heading-group,
     .bulk-import-tag-row {
       display: flex;
@@ -862,9 +935,11 @@
     .bulk-import-title {
       color: #a3a3a3;
     }
+    #copyBulkPromptBtn,
     .bulk-import-prompt-btn {
-      padding: 10px;
+      padding: 9px 10px;
       font-size: 12px;
+      background: #a39d9a;
     }
     .bulk-import-textarea {
       width: 100%;
@@ -1459,7 +1534,7 @@
           type="button"
           title="テキスト登録"
           aria-label="テキスト登録"
-        >📋</button>
+        >📋 登録</button>
         <div class="export-action-group" role="group" aria-label="MD・CSV出力">
           <button id="exportMdBtn" class="btn-md export-run-btn" type="button">MD</button>
           <button id="exportCsvBtn" class="btn-csv export-run-btn" type="button">CSV</button>
@@ -1504,30 +1579,47 @@
     </div>
 
     <div
-      id="hallOfFameSection"
-      class="hof-section"
-      style="display: none;"
+      id="hallOfFameBackdrop"
+      class="sheet-backdrop hof-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="hallOfFameModalTitle"
     >
-      <div class="hof-section-header">
-        <strong class="hof-title">🏆 殿堂入り一覧</strong>
-        <div class="export-action-group" role="group" aria-label="殿堂入りMD・CSV出力">
-          <button id="hofExportMdBtn" class="btn-md export-run-btn" type="button">MD</button>
-          <button id="hofExportCsvBtn" class="btn-csv export-run-btn" type="button">CSV</button>
-          <button
-            id="hofToggleExportActionBtn"
-            class="export-mode-toggle-btn"
-            type="button"
-            title="クリックで「コピー」と「DL」を切り替え"
-            aria-label="殿堂入りの出力モード切り替え（現在: コピー）"
-            aria-pressed="false"
-          >📋</button>
+      <div
+        id="hallOfFameSection"
+        class="settings-sheet hof-modal-sheet"
+      >
+        <div class="sheet-header hof-modal-header">
+          <strong id="hallOfFameModalTitle" class="hof-title">🏆 殿堂入り一覧</strong>
+          <div class="hof-modal-header-actions">
+            <div class="export-action-group" role="group" aria-label="殿堂入りMD・CSV出力">
+              <button id="hofExportMdBtn" class="btn-md export-run-btn" type="button">MD</button>
+              <button id="hofExportCsvBtn" class="btn-csv export-run-btn" type="button">CSV</button>
+              <button
+                id="hofToggleExportActionBtn"
+                class="export-mode-toggle-btn"
+                type="button"
+                title="クリックで「コピー」と「DL」を切り替え"
+                aria-label="殿堂入りの出力モード切り替え（現在: コピー）"
+                aria-pressed="false"
+              >📋</button>
+            </div>
+            <button
+              id="closeHallOfFameBtn"
+              class="sheet-close-btn"
+              type="button"
+              aria-label="閉じる"
+            >✕</button>
+          </div>
+        </div>
+
+        <div class="sheet-body hof-modal-body">
+          <p id="hallOfFameEmptyMsg" class="hof-empty-message" style="display: none;">
+            まだ殿堂入りしたカードはありません
+          </p>
+          <div id="hallOfFameList"></div>
         </div>
       </div>
-
-      <p id="hallOfFameEmptyMsg" class="hof-empty-message" style="display: none;">
-        まだ殿堂入りしたカードはありません
-      </p>
-      <div id="hallOfFameList"></div>
     </div>
 
     <div
@@ -1544,7 +1636,7 @@
           class="btn-sub bulk-import-prompt-btn"
           type="button"
         >
-          プロンプト
+          コピー用プロンプト
         </button>
       </div>
       <textarea
