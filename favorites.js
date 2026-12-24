@@ -1341,16 +1341,77 @@ function getItemTagsArray(item) {
  * - タグが1つ以上ある場合のみ ` **タグ**: ...` 行を出力し、未設定時は行自体を省略
  * - オプション未指定時は殿堂入り側の既存形式を維持
  */
+function formatSummaryTagsLine(items) {
+  const parentOrder = [];
+  const standaloneParents = new Set();
+  const childrenByParent = new Map();
+
+  items.forEach((item) => {
+    const tags = getItemTagsArray(item);
+    tags.forEach((rawTag) => {
+      const normalized = rawTag.trim();
+      if (!normalized) return;
+      const slashIdx = normalized.indexOf("/");
+      if (slashIdx === -1) {
+        if (!standaloneParents.has(normalized) && !childrenByParent.has(normalized)) {
+          parentOrder.push(normalized);
+        }
+        standaloneParents.add(normalized);
+      } else {
+        const parent = normalized.slice(0, slashIdx).trim();
+        const child = normalized.slice(slashIdx + 1).trim();
+        if (!parent || !child) {
+          const fallback = parent || child;
+          if (fallback && !standaloneParents.has(fallback) && !childrenByParent.has(fallback)) {
+            parentOrder.push(fallback);
+          }
+          if (fallback) standaloneParents.add(fallback);
+          return;
+        }
+        if (!standaloneParents.has(parent) && !childrenByParent.has(parent)) {
+          parentOrder.push(parent);
+        }
+        if (!childrenByParent.has(parent)) {
+          childrenByParent.set(parent, []);
+        }
+        const children = childrenByParent.get(parent);
+        if (!children.includes(child)) {
+          children.push(child);
+        }
+      }
+    });
+  });
+
+  if (parentOrder.length === 0) {
+    return "なし";
+  }
+
+  const parts = [];
+  parentOrder.forEach((parent) => {
+    if (standaloneParents.has(parent)) {
+      parts.push(`#${parent}`);
+    }
+    const children = childrenByParent.get(parent);
+    if (children && children.length > 0) {
+      parts.push(`#${parent}/${children.join(" ")}`);
+    }
+  });
+  return parts.join(", ");
+}
+
 function buildPhraseMarkdown(items, options = {}) {
   const title = options.title || "殿堂入りフレーズ一覧";
   const exportedAt = options.exportedAt || new Date();
   const includeHeader = options.includeHeader !== false;
+  const includeSummaryLine = options.includeSummaryLine === true;
   const includeCreatedAt = options.includeCreatedAt !== false;
   const preserveMemoNewlines = options.preserveMemoNewlines === true;
   const lines = [];
   if (includeHeader) {
     const exportedAtStr = formatDateTimeJp(exportedAt);
     lines.push(`# ${title}`, "", `- 出力日時: ${exportedAtStr}`, "");
+  } else if (includeSummaryLine) {
+    lines.push(`単語数: ${items.length}件 | タグ: ${formatSummaryTagsLine(items)}`, "");
   }
 
   items.forEach((item) => {
@@ -1413,6 +1474,7 @@ function buildPhraseCsv(items) {
 function buildFavoritesMarkdown(items) {
   return buildPhraseMarkdown(items, {
     includeHeader: false,
+    includeSummaryLine: true,
     includeCreatedAt: false,
     preserveMemoNewlines: true
   });
@@ -2262,7 +2324,11 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       );
     });
 
-    const sorted = [...filtered];
+    return sortItemsByCurrentOrder(filtered);
+  }
+
+  function sortItemsByCurrentOrder(items) {
+    const sorted = [...items];
     if (currentSortOrder === "oldest") {
       sorted.sort((a, b) => getItemTimestamp(a) - getItemTimestamp(b));
     } else if (currentSortOrder === "en_asc") {
@@ -2326,7 +2392,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
 
   function getExportTargetItems() {
     if (selectedItemIds.size > 0) {
-      return allItems.filter((item) => selectedItemIds.has(item.id));
+      return sortItemsByCurrentOrder(allItems.filter((item) => selectedItemIds.has(item.id)));
     }
     return getFilteredItems();
   }
