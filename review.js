@@ -1862,10 +1862,10 @@ function renderQuizQuestionCard(options = {}) {
 
     const answerRow = document.createElement("div");
     answerRow.style.cssText =
-      "display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:6px;";
+      "display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:12px;";
     const pair = document.createElement("div");
     pair.className = "sub-text";
-    pair.textContent = `EN: ${englishText} / JA: ${japaneseText}`;
+    pair.textContent = `答え: ${isEnToJa ? japaneseText : englishText}`;
     const answerSpeakButton = document.createElement("button");
     answerSpeakButton.type = "button";
     answerSpeakButton.className = "btn-accent speak-mini-btn";
