@@ -37,7 +37,7 @@
   let selectionRequestToken = 0;
   let cachedVoices = [];
   let lastSelectedVoiceLabel = "Default";
-  let currentThemeMode = "dark";
+  let currentThemeMode = "light";
   let voicePrefs = {
     popupEnabled: true,
     customVoiceEn: "",
@@ -121,14 +121,14 @@
     if (!hasChromeStorageLocal()) return;
 
     try {
-      chrome.storage.local.get({ themeMode: "dark", ...voicePrefs }, (items) => {
+      chrome.storage.local.get({ themeMode: "light", ...voicePrefs }, (items) => {
         if (!isExtensionContextValid() || (chrome.runtime && chrome.runtime.lastError) || !items) {
           if (chrome.runtime && chrome.runtime.lastError) {
             console.error("テーマ設定を読み込めませんでした。", chrome.runtime.lastError);
           }
           return;
         }
-        applyContentPopupTheme(items.themeMode === "light" ? "light" : "dark");
+        applyContentPopupTheme(items.themeMode === "dark" ? "dark" : "light");
         applyVoicePrefs(items);
       });
     } catch (_) {

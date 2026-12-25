@@ -4737,8 +4737,8 @@ function applyFavoritesTheme(theme) {
 }
 
 if (document.getElementById("favoritesList")) {
-  readFavStorageKey("themeMode", "dark").then((mode) => {
-    applyFavoritesTheme(mode === "light" ? "light" : "dark");
+  readFavStorageKey("themeMode", "light").then((mode) => {
+    applyFavoritesTheme(mode === "dark" ? "dark" : "light");
   });
   if (favThemeToggleBtn) {
     favThemeToggleBtn.addEventListener("click", () => {

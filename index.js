@@ -396,8 +396,8 @@ function registerServiceWorker() {
   }
 }
 
-readStorageKey("themeMode", "dark").then((mode) => {
-  applyTheme(mode === "light" ? "light" : "dark");
+readStorageKey("themeMode", "light").then((mode) => {
+  applyTheme(mode === "dark" ? "dark" : "light");
 });
 
 if (themeToggleBtn) {

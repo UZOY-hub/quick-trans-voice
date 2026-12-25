@@ -226,9 +226,9 @@
   }
 
   function initThemeSync() {
-    storageGetLocal({ themeMode: "dark" }).then((res) => {
+    storageGetLocal({ themeMode: "light" }).then((res) => {
       if (!res) return;
-      applyListeningTheme(res.themeMode === "light" ? "light" : "dark");
+      applyListeningTheme(res.themeMode === "dark" ? "dark" : "light");
     });
     if (hasChromeStorageLocal() && chrome.storage.onChanged) {
       chrome.storage.onChanged.addListener((changes, areaName) => {

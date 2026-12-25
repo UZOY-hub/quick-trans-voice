@@ -85,12 +85,12 @@
   }
 
   function initThemeSetting() {
-    chrome.storage.local.get({ [THEME_STORAGE_KEY]: "dark" }, (data) => {
+    chrome.storage.local.get({ [THEME_STORAGE_KEY]: "light" }, (data) => {
       if (chrome.runtime.lastError) {
         if (dom.statusEl) dom.statusEl.textContent = "テーマ設定を読み込めませんでした。";
         return;
       }
-      applyThemeToDocument(data[THEME_STORAGE_KEY] === "light" ? "light" : "dark");
+      applyThemeToDocument(data[THEME_STORAGE_KEY] === "dark" ? "dark" : "light");
     });
 
     const handleSelectTheme = (theme) => {

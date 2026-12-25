@@ -78,9 +78,9 @@ if (reviewThemeToggleBtn) {
   });
 }
 
-getReviewStorage({ themeMode: "dark" })
+getReviewStorage({ themeMode: "light" })
   .then((res) => {
-    applyReviewTheme(res.themeMode === "light" ? "light" : "dark");
+    applyReviewTheme(res.themeMode === "dark" ? "dark" : "light");
   })
   .catch((error) => {
     console.error("テーマ設定を読み込めませんでした。", error);
