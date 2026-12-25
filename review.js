@@ -21,7 +21,7 @@ const DEFAULT_QUIZ_TIME_LIMIT = 10;
 
 const studyModeSelect = document.getElementById("studyModeSelect");
 const openReviewTagModalBtn = document.getElementById("openReviewTagModalBtn");
-const selectedReviewTagsBadge = document.getElementById("selectedReviewTagsBadge");
+const activeReviewScopeLabel = document.getElementById("activeReviewScopeLabel");
 const reviewTagModalBackdrop = document.getElementById("reviewTagModalBackdrop");
 const closeReviewTagModalBtn = document.getElementById("closeReviewTagModalBtn");
 const applyReviewTagModalBtn = document.getElementById("applyReviewTagModalBtn");
@@ -325,6 +325,23 @@ function renderDailyGoalBox() {
   if (dailyGoalProgressFill) {
     const progress = Math.min(100, (todayLearnedCount / dailyGoalTarget) * 100);
     dailyGoalProgressFill.style.width = `${progress}%`;
+  }
+  updateDailyGoalBoxCompactLayout();
+}
+
+function updateDailyGoalBoxCompactLayout() {
+  const box = document.querySelector(".daily-goal-box");
+  const mainEl = box?.querySelector(".daily-goal-main");
+  const targetEl = box?.querySelector(".daily-goal-target-wrap");
+  if (!box || !mainEl || !targetEl) return;
+
+  box.classList.remove("is-compact");
+  const style = window.getComputedStyle(box);
+  const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+  const availableWidth = box.clientWidth - padX;
+  const neededWidth = mainEl.offsetWidth + targetEl.offsetWidth + 16;
+  if (neededWidth > availableWidth) {
+    box.classList.add("is-compact");
   }
 }
 
@@ -934,28 +951,70 @@ function isAllReviewTagsSelected(tagSet) {
   return allKeys.size > 0 && Array.from(allKeys).every((key) => tagSet.has(key));
 }
 
+function formatReviewTagTokenForSummary(token) {
+  if (token === UNTAGGED_TOKEN) return "タグ未設定";
+  const noChildParent = getReviewNoChildParentName(token);
+  if (noChildParent) return `#${noChildParent}（子タグ未設定）`;
+  return `#${token}`;
+}
+
+let reviewHeaderWrapRafId = null;
+
+function updateReviewHeaderWrapLayout() {
+  const header = document.querySelector(".page-header-row");
+  const modeGroup = header?.querySelector(".mode-switch-group");
+  const centerBlock = header?.querySelector(".top-bar-center");
+  const titleEl = centerBlock?.querySelector(".top-bar-title");
+  const tagBtn = openReviewTagModalBtn;
+  const menuBtn = openReviewMenuBtn;
+  if (!header || !modeGroup || !centerBlock || !tagBtn || !menuBtn) return;
+
+  header.classList.remove("is-wrapped");
+  const headerWidth = header.clientWidth;
+  const leftWidth = modeGroup.offsetWidth;
+  const rightWidth = tagBtn.offsetWidth + menuBtn.offsetWidth + 10;
+  const centerWidth = Math.max(
+    titleEl ? titleEl.scrollWidth : 0,
+    activeReviewScopeLabel ? activeReviewScopeLabel.scrollWidth : 0
+  );
+  const minHeaderForCenter = centerWidth + Math.max(leftWidth, rightWidth) * 2 + 32;
+  if (minHeaderForCenter > headerWidth) {
+    header.classList.add("is-wrapped");
+  }
+}
+
+function scheduleReviewHeaderWrapLayout() {
+  if (reviewHeaderWrapRafId !== null) {
+    window.cancelAnimationFrame(reviewHeaderWrapRafId);
+  }
+  reviewHeaderWrapRafId = window.requestAnimationFrame(() => {
+    reviewHeaderWrapRafId = null;
+    updateReviewHeaderWrapLayout();
+    updateDailyGoalBoxCompactLayout();
+  });
+}
+
+window.addEventListener("resize", scheduleReviewHeaderWrapLayout);
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(scheduleReviewHeaderWrapLayout).catch(() => {});
+}
+
 function updateSelectedReviewTagsBadge() {
-  if (!selectedReviewTagsBadge) return;
-  if (isAllReviewTagsSelected(selectedReviewTags)) {
-    selectedReviewTagsBadge.textContent = "全件";
-    return;
+  if (!activeReviewScopeLabel) return;
+  const matchedCount = getTagFilteredItems().length;
+  if (selectedReviewTags.size === 0 || isAllReviewTagsSelected(selectedReviewTags)) {
+    activeReviewScopeLabel.textContent = `すべてのお気に入り（${matchedCount}件）`;
+  } else {
+    const singleParent = getSelectedSingleParentTagName(selectedReviewTags);
+    if (singleParent) {
+      activeReviewScopeLabel.textContent = `#${singleParent}（${matchedCount}件）`;
+    } else {
+      const names = Array.from(selectedReviewTags).map(formatReviewTagTokenForSummary);
+      const preview = names.length <= 2 ? names.join("・") : `${names[0]} ほか${names.length - 1}件`;
+      activeReviewScopeLabel.textContent = `${preview}（${matchedCount}件）`;
+    }
   }
-  const count = selectedReviewTags.size;
-  if (count === 0) {
-    selectedReviewTagsBadge.textContent = "0件";
-    return;
-  }
-  const singleParent = getSelectedSingleParentTagName(selectedReviewTags);
-  if (singleParent) {
-    selectedReviewTagsBadge.textContent = `#${singleParent}`;
-    return;
-  }
-  if (count === 1) {
-    const only = Array.from(selectedReviewTags)[0];
-    selectedReviewTagsBadge.textContent = only === UNTAGGED_TOKEN ? "未設定" : `#${only}`;
-    return;
-  }
-  selectedReviewTagsBadge.textContent = `${count}件`;
+  updateReviewHeaderWrapLayout();
 }
 
 function getChildTokensForParent(parentName) {

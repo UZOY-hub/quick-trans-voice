@@ -80,7 +80,7 @@
       border-radius: 8px;
       background: #54678f;
       color: #ffffff;
-      font-size: 17px;
+      font-size: 15px;
       font-weight: 700;
       cursor: pointer;
       transition: opacity 0.15s ease, background-color 0.15s ease;
@@ -171,6 +171,43 @@
       border-radius: inherit;
       background: linear-gradient(90deg, #e5833d);
       transition: width 0.25s ease;
+    }
+    .daily-goal-box.is-compact {
+      padding: 8px 12px 10px;
+      gap: 6px 8px;
+    }
+    .daily-goal-box.is-compact .daily-goal-main {
+      gap: 5px;
+      flex-wrap: nowrap;
+      min-width: 0;
+      white-space: nowrap;
+    }
+    .daily-goal-box.is-compact .daily-goal-title-text,
+    .daily-goal-box.is-compact .daily-goal-target-prefix,
+    .daily-goal-box.is-compact .daily-goal-target-unit {
+      display: none;
+    }
+    .daily-goal-box.is-compact .daily-goal-target-wrap {
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .daily-goal-box.is-compact .daily-goal-target-wrap::before {
+      content: "🎯";
+      font-size: 13px;
+    }
+    .daily-goal-box.is-compact .daily-goal-count {
+      font-size: 17px;
+    }
+    .daily-goal-box.is-compact #todayGoalStatusText {
+      font-size: 12px !important;
+    }
+    .daily-goal-box.is-compact .daily-goal-target-input {
+      width: 48px;
+      padding: 3px 6px;
+      font-size: 12.5px;
+    }
+    .daily-goal-box.is-compact .daily-goal-progress {
+      height: 6px;
     }
     .quiz-cushion-box {
       background: var(--rev-card-bg);
@@ -498,44 +535,95 @@
     body.light-theme .menu-trigger-btn {
       background: #9e9891;
     }
-    .header-actions-group {
-      display: inline-flex;
+    .page-header-row {
+      position: relative;
+      display: flex;
       align-items: center;
+      justify-content: space-between;
+      gap: 10px 12px;
+      margin-bottom: 16px;
+      min-height: 40px;
+    }
+    .page-header-row .mode-switch-group {
+      flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
+    .page-header-row .top-bar-center {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      max-width: 100%;
+      text-align: center;
+      pointer-events: none;
+    }
+    .page-header-row #openReviewTagModalBtn {
+      margin-left: auto;
+    }
+    .page-header-row #openReviewMenuBtn {
+      flex-shrink: 0;
+    }
+    .page-header-row.is-wrapped {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
       gap: 10px;
-      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .page-header-row.is-wrapped #openReviewTagModalBtn {
+      grid-column: 1;
+      grid-row: 1;
+      margin-left: 0;
+    }
+    .page-header-row.is-wrapped .top-bar-center {
+      position: static;
+      transform: none;
+      grid-column: 2;
+      grid-row: 1;
+      min-width: 0;
+      pointer-events: auto;
+    }
+    .page-header-row.is-wrapped #openReviewMenuBtn {
+      grid-column: 3;
+      grid-row: 1;
+    }
+    .page-header-row.is-wrapped .mode-switch-group {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      justify-self: start;
+    }
+    .top-bar-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+      line-height: 1.2;
+    }
+    .top-bar-subtitle {
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: var(--rev-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .tag-filter-btn {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 8px 12px;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      padding: 0;
       border-radius: 12px;
       border: none;
       background: var(--rev-card-bg);
       color: var(--rev-text);
-      font-size: 14px;
+      font-size: 16px;
       font-weight: 700;
       cursor: pointer;
+      flex-shrink: 0;
     }
     body.light-theme .tag-filter-btn {
       background: #9e9891;
       color: #ffffff;
-    }
-    .tag-filter-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 20px;
-      height: 20px;
-      padding: 0 6px;
-      border-radius: 999px;
-      background: #2563eb;
-      color: #ffffff;
-      font-size: 11px;
-      font-weight: 700;
-    }
-    body.light-theme .tag-filter-badge {
-      background: #e5833d;
     }
     #reviewTagModalBackdrop.sheet-backdrop {
       z-index: 1100;
@@ -580,6 +668,8 @@
       display: flex;
       gap: 6px;
       flex-wrap: wrap;
+      margin-left: auto;
+      justify-content: flex-end;
     }
     .mini-btn {
       padding: 8px 13px;
@@ -973,9 +1063,12 @@
       .flashcard {
         padding: 18px 14px;
         border-radius: 14px;
+        min-height: 0;
+        justify-content: flex-start;
+        gap: 1px;
       }
       .main-text {
-        font-size: clamp(22px, 6.2vw, 28px);
+        font-size: clamp(26px, 7.2vw, 32px);
       }
       .sub-text {
         font-size: clamp(19px, 5.2vw, 24px);
@@ -1006,33 +1099,32 @@
 </head>
 <body>
   <div class="container">
-    <div class="top-bar">
+    <header class="page-header-row">
       <div class="mode-switch-group" role="group" aria-label="復習モード切り替え">
         <button id="modeFlashcardBtn" class="mode-switch-btn" type="button">🃏カード</button>
         <button id="modeQuizBtn" class="mode-switch-btn is-inactive" type="button">💡クイズ</button>
       </div>
-      <div class="header-actions-group">
-        <button
-          id="openReviewTagModalBtn"
-          class="tag-filter-btn"
-          type="button"
-          aria-label="出題するタグを選択"
-          aria-haspopup="dialog"
-          aria-controls="reviewTagModalBackdrop"
-        >
-          <span>🏷️</span>
-          <span id="selectedReviewTagsBadge" class="tag-filter-badge">全件</span>
-        </button>
-        <button
-          id="openReviewMenuBtn"
-          class="menu-trigger-btn"
-          type="button"
-          aria-label="復習設定を開く"
-          aria-haspopup="dialog"
-          aria-controls="reviewSettingsBackdrop"
-        >⋮</button>
+      <div class="top-bar-center">
+        <h1 class="top-bar-title">🧠 復習モード</h1>
+        <div id="activeReviewScopeLabel" class="top-bar-subtitle">すべてのお気に入り</div>
       </div>
-    </div>
+      <button
+        id="openReviewTagModalBtn"
+        class="tag-filter-btn"
+        type="button"
+        aria-label="出題するタグを選択"
+        aria-haspopup="dialog"
+        aria-controls="reviewTagModalBackdrop"
+      >🏷️</button>
+      <button
+        id="openReviewMenuBtn"
+        class="menu-trigger-btn"
+        type="button"
+        aria-label="復習設定を開く"
+        aria-haspopup="dialog"
+        aria-controls="reviewSettingsBackdrop"
+      >⋮</button>
+    </header>
 
     <div
       id="reviewHallOfFameNotifyBanner"
@@ -1041,14 +1133,14 @@
 
     <div class="daily-goal-box">
       <div class="daily-goal-main">
-        <span class="daily-goal-title">🔥 今日の学習</span>
+        <span class="daily-goal-title">🔥 <span class="daily-goal-title-text">今日の学習</span></span>
         <span id="todayLearnedCountText" class="daily-goal-count">0</span>
         <span id="todayGoalStatusText" style="font-size: 13px; color: #fed7aa;">/ 目標 15 語</span>
       </div>
       <label class="daily-goal-target-wrap" for="dailyGoalInput">
-        <span>目標</span>
+        <span class="daily-goal-target-prefix">目標</span>
         <input id="dailyGoalInput" class="daily-goal-target-input" type="number" min="1" max="500" value="15" />
-        <span>語</span>
+        <span class="daily-goal-target-unit">語</span>
       </label>
       <div
         id="dailyGoalProgress"

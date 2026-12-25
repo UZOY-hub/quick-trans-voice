@@ -562,10 +562,52 @@
     return `#${key}`;
   }
 
+  function isAllTagKeysSelected(tagSet) {
+    if (!tagSet || tagSet.size === 0) return true;
+    const allKeys = [...getAllAvailableTagKeys(), UNTAGGED_KEY];
+    return allKeys.length > 0 && allKeys.every((key) => tagSet.has(key));
+  }
+
+  function getSelectedSingleParentTagName(tagSet) {
+    if (!tagSet || tagSet.size === 0 || tagSet.has(UNTAGGED_KEY)) return null;
+    const tokens = Array.from(tagSet);
+    if (tokens.length === 1 && !tokens[0].includes("/") && !parseNoChildTagKey(tokens[0])) {
+      return tokens[0];
+    }
+    const parentNames = new Set();
+    for (const token of tokens) {
+      const parentName =
+        !token.includes("/") && !parseNoChildTagKey(token)
+          ? token
+          : getParentNameFromTagKey(token);
+      if (!parentName) return null;
+      parentNames.add(parentName);
+      if (parentNames.size > 1) return null;
+    }
+    const [onlyParent] = Array.from(parentNames);
+    if (!onlyParent) return null;
+    const { childrenByParent } = buildTagTreeData();
+    const childKeys = [...(childrenByParent.get(onlyParent) || [])];
+    const noChildKey = makeNoChildTagKey(onlyParent);
+    if (getFilteredItemsByTagSet(new Set([noChildKey])).length > 0) {
+      childKeys.push(noChildKey);
+    }
+    const expectedSet = new Set([onlyParent, ...childKeys]);
+    if (tokens.includes(onlyParent) && tokens.every((token) => expectedSet.has(token))) {
+      return onlyParent;
+    }
+    return null;
+  }
+
   function updateScopeSummaryLabel() {
     if (!dom.activeScopeLabel) return;
-    if (selectedTagKeys.size === 0) {
+    if (selectedTagKeys.size === 0 || isAllTagKeysSelected(selectedTagKeys)) {
       dom.activeScopeLabel.textContent = `すべてのお気に入り（${baseQueue.length}件）`;
+      return;
+    }
+    const singleParent = getSelectedSingleParentTagName(selectedTagKeys);
+    if (singleParent) {
+      dom.activeScopeLabel.textContent = `#${singleParent}（${baseQueue.length}件）`;
       return;
     }
     const names = Array.from(selectedTagKeys).map(formatTagKeyForSummary);
