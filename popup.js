@@ -358,11 +358,11 @@
           speakWithCurrentSettings(originalText, "ja-JP");
         })
       );
-      dom.manualActionBtns.appendChild(
-        createActionButton("🔊 訳文 (EN)", "btn-accent speak-mini-btn", () => {
-          speakWithCurrentSettings(currentManualTranslatedText, "en-US");
-        })
-      );
+      const enTransBtn = createActionButton("🔊 訳文 (EN)", "btn-accent speak-mini-btn", () => {
+        speakWithCurrentSettings(currentManualTranslatedText, "en-US");
+      });
+      enTransBtn.classList.add("speak-en-action");
+      dom.manualActionBtns.appendChild(enTransBtn);
       return;
     }
 

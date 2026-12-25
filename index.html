@@ -7,7 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <title>Quick翻訳</title>
-  <link rel="manifest" href="manifest.webmanifest" />
+  <script src="manifest-loader.js"></script>
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -75,6 +75,17 @@
       line-height: 1.2;
       white-space: nowrap;
       pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .app-brand-icon {
+      width: 1.35em;
+      height: 1.35em;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+      display: block;
     }
     .menu-trigger-btn {
       width: 40px;
@@ -334,7 +345,7 @@
 <body>
   <div class="container">
     <header class="top-bar">
-      <h1 class="top-bar-title">Quick翻訳</h1>
+      <h1 class="top-bar-title"><img class="app-brand-icon" src="icon.svg" alt="" aria-hidden="true" /><span>Quick翻訳</span></h1>
       <button
         id="openReviewMenuBtn"
         class="menu-trigger-btn"

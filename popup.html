@@ -54,6 +54,17 @@
       font-weight: 700;
       margin: 0;
       line-height: 1.2;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .app-brand-icon {
+      width: 1.35em;
+      height: 1.35em;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+      display: block;
     }
     button {
       padding: 7px 11px;
@@ -271,6 +282,13 @@
     .btn-accent:hover {
       background: #0284c7;
     }
+    .speak-en-action {
+      background: #3b82f6;
+      color: #ffffff;
+    }
+    .speak-en-action:hover {
+      background: #2563eb;
+    }
     .speak-mini-btn {
       padding: 6px 12px;
       font-size: 12px;
@@ -338,7 +356,7 @@
       background: var(--input-bg);
     }
     .manual-editor-card--trans {
-      border: 1px solid var(--accent);
+      border: 1px solid #3b82f6;
     }
     .manual-editor-card--memo {
       border: 1px solid #f59e0b;
@@ -389,8 +407,11 @@
       font-weight: 700;
     }
     .manual-editor-save-btn--trans {
-      background: var(--accent);
+      background: #3b82f6;
       color: #ffffff;
+    }
+    .manual-editor-save-btn--trans:hover {
+      background: #2563eb;
     }
     .manual-editor-save-btn--memo {
       background: #f59e0b;
@@ -444,7 +465,7 @@
 </head>
 <body>
   <div class="header-row">
-    <h1>Quick翻訳</h1>
+    <h1><img class="app-brand-icon" src="icon.svg" alt="" aria-hidden="true" /><span>Quick翻訳</span></h1>
     <div class="header-actions">
       <button id="openReviewBtn" type="button" title="復習モード" aria-label="復習モードを開く">🧠</button>
       <button id="openListeningBtn" type="button" title="リスニング" aria-label="リスニングを開く">🎧</button>
