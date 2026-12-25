@@ -128,7 +128,17 @@ function clampFavoriteRate(rate, fallback = 0.98) {
 function getFavoriteVoiceSettings() {
   return new Promise((resolve, reject) => {
     if (!isFavoritesContextValid()) {
-      reject(new Error("Favorites extension context is unavailable."));
+      const baseRate = clampFavoriteRate(readFavLocalStorageKey("speechRate", 0.98), 0.98);
+      const shared = readFavLocalStorageKey(FAVORITES_SHARED_VOICE_PREFS_KEY, null);
+      const legacyEnVoice = readFavLocalStorageKey("customVoiceEn", "");
+      resolve({
+        customVoiceEn: shared && typeof shared.enVoice === "string"
+          ? shared.enVoice
+          : String(legacyEnVoice || ""),
+        speechRate: shared
+          ? clampFavoriteRate(shared.enRate, baseRate)
+          : baseRate
+      });
       return;
     }
     chrome.storage.local.get(
@@ -757,25 +767,9 @@ async function getTodayAddedCount() {
   const now = new Date();
   const currentList = await getFavorites();
   let count = currentList.filter((item) => isSameLocalDate(item.createdAt, now)).length;
-
-  if (isFavoritesContextValid()) {
-    const hofCount = await new Promise((resolve) => {
-      try {
-        chrome.storage.local.get({ qtvHallOfFame: [] }, (res) => {
-          if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-            resolve(0);
-            return;
-          }
-          const hofList = Array.isArray(res && res.qtvHallOfFame) ? res.qtvHallOfFame : [];
-          resolve(hofList.filter((item) => isSameLocalDate(item.createdAt, now)).length);
-        });
-      } catch (_) {
-        resolve(0);
-      }
-    });
-    count += hofCount;
-  }
-
+  const hofRaw = await readFavStorageKey("qtvHallOfFame", []);
+  const hofList = Array.isArray(hofRaw) ? hofRaw : [];
+  count += hofList.filter((item) => isSameLocalDate(item.createdAt, now)).length;
   return count;
 }
 
@@ -1437,8 +1431,13 @@ function downloadTextFile(content, filename, mimeType) {
 let filterTodayOnly = false;
 let currentTodayCount = 0;
 
-if (window.location.protocol === "chrome-extension:" && document.getElementById("favoritesList")) {
+if (document.getElementById("favoritesList")) {
   const searchBtn = document.getElementById("searchBtn");
+  const topBarEl = document.querySelector(".top-bar");
+  const topBarLeftGroup = topBarEl ? topBarEl.querySelector(".top-bar-left-group") : null;
+  const topBarRightGroup = topBarEl ? topBarEl.querySelector(".top-bar-right-group") : null;
+  const topBarCenter = topBarEl ? topBarEl.querySelector(".top-bar-center") : null;
+  const activeFavScopeLabel = document.getElementById("activeFavScopeLabel");
   const toggleTagPanelBtn = document.getElementById("toggleTagPanelBtn");
   const selectedFavTagsBadge = document.getElementById("selectedFavTagsBadge");
   const tagPanel = document.getElementById("tagPanel");
@@ -1525,44 +1524,30 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   }
   window.__qtvShowToast = showToast;
 
-  function loadSortOrder() {
-    return new Promise((resolve) => {
-      if (!isFavoritesContextValid()) {
-        resolve("newest");
-        return;
-      }
-      try {
-        chrome.storage.local.get({ [FAVORITES_SORT_ORDER_KEY]: "newest" }, (res) => {
-          if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-            resolve("newest");
-            return;
-          }
-          const val = res[FAVORITES_SORT_ORDER_KEY];
-          const valid = ["newest", "oldest", "en_asc", "en_desc", "weak"].includes(val)
-            ? val
-            : "newest";
-          currentSortOrder = valid;
-          if (sortSelect) sortSelect.value = valid;
-          resolve(valid);
-        });
-      } catch (_) {
-        resolve("newest");
-      }
-    });
+  async function loadSortOrder() {
+    const val = await readFavStorageKey(FAVORITES_SORT_ORDER_KEY, "newest");
+    const valid = ["newest", "oldest", "en_asc", "en_desc", "weak"].includes(val)
+      ? val
+      : "newest";
+    currentSortOrder = valid;
+    if (sortSelect) sortSelect.value = valid;
+    return valid;
   }
 
   function saveSortOrder(order) {
-    if (!isFavoritesContextValid()) return;
-    try {
-      chrome.storage.local.set({ [FAVORITES_SORT_ORDER_KEY]: order });
-    } catch (_) {}
+    void writeFavStorageKey(FAVORITES_SORT_ORDER_KEY, order);
   }
 
   function syncTagEditModeButton() {
     if (!toggleTagEditModeBtn) return;
     toggleTagEditModeBtn.classList.toggle("is-active", isTagEditMode);
     toggleTagEditModeBtn.setAttribute("aria-pressed", String(isTagEditMode));
-    toggleTagEditModeBtn.textContent = isTagEditMode ? "✓ 編集完了" : "✏️ タグ編集";
+    toggleTagEditModeBtn.innerHTML = isTagEditMode
+      ? '✓<span class="tag-btn-label"> 編集完了</span>'
+      : '✏️<span class="tag-btn-label"> タグ編集</span>';
+    const label = isTagEditMode ? "編集完了" : "タグ編集";
+    toggleTagEditModeBtn.title = label;
+    toggleTagEditModeBtn.setAttribute("aria-label", label);
   }
 
   function closeTagRenameModal() {
@@ -2314,18 +2299,77 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     return getFilteredItems();
   }
 
-  function syncTagPanelBadge() {
-    if (!selectedFavTagsBadge) return;
-    selectedFavTagsBadge.style.display = "inline-flex";
+  function formatFavScopeLabel(count) {
+    const safeCount = Number.isFinite(count) ? count : getFilteredItems().length;
     if (selectedTagFilter === "__ALL__") {
-      selectedFavTagsBadge.textContent = "すべて";
-    } else if (selectedTagFilter === "__UNTAGGED__") {
-      selectedFavTagsBadge.textContent = "未設定";
-    } else if (selectedSubTagFilter && selectedSubTagFilter !== "__ALL__") {
-      selectedFavTagsBadge.textContent = `#${selectedSubTagFilter}`;
-    } else {
-      selectedFavTagsBadge.textContent = `#${selectedTagFilter}`;
+      return `すべてのお気に入り（${safeCount}件）`;
     }
+    if (selectedTagFilter === "__UNTAGGED__") {
+      return `タグ未設定（${safeCount}件）`;
+    }
+    if (selectedSubTagFilter === "__UNASSIGNED__") {
+      return `#${selectedTagFilter}（未設定・${safeCount}件）`;
+    }
+    if (selectedSubTagFilter && selectedSubTagFilter !== "__ALL__") {
+      return `#${selectedSubTagFilter}（${safeCount}件）`;
+    }
+    return `#${selectedTagFilter}（${safeCount}件）`;
+  }
+
+  function syncActiveFavScopeLabel(count) {
+    if (!activeFavScopeLabel) return;
+    activeFavScopeLabel.textContent = formatFavScopeLabel(count);
+  }
+
+  let favHeaderLayoutRafId = 0;
+  function updateFavHeaderCompactLayout() {
+    if (!topBarEl || !topBarCenter || !topBarRightGroup) return;
+    topBarEl.classList.remove("is-compact-header", "is-left-wrapped");
+
+    const centerRect = topBarCenter.getBoundingClientRect();
+    const rightRect = topBarRightGroup.getBoundingClientRect();
+    const collisionGap = 8;
+
+    if (rightRect.width > 0 && centerRect.width > 0 && rightRect.left < centerRect.right + collisionGap) {
+      topBarEl.classList.add("is-compact-header");
+      return;
+    }
+
+    if (topBarLeftGroup) {
+      const leftRect = topBarLeftGroup.getBoundingClientRect();
+      const leftHitsCenter = leftRect.width > 0 && centerRect.width > 0 && leftRect.right > centerRect.left - collisionGap;
+      const leftWrappedRow = leftRect.top - rightRect.top > 4;
+      if (leftHitsCenter || leftWrappedRow) {
+        topBarEl.classList.add("is-left-wrapped");
+      }
+    }
+  }
+
+  function scheduleFavHeaderCompactLayout() {
+    if (favHeaderLayoutRafId) cancelAnimationFrame(favHeaderLayoutRafId);
+    favHeaderLayoutRafId = requestAnimationFrame(() => {
+      favHeaderLayoutRafId = 0;
+      updateFavHeaderCompactLayout();
+    });
+  }
+
+  function syncTagPanelBadge() {
+    if (selectedFavTagsBadge) {
+      selectedFavTagsBadge.style.display = "inline-flex";
+      if (selectedTagFilter === "__ALL__") {
+        selectedFavTagsBadge.textContent = "すべて";
+      } else if (selectedTagFilter === "__UNTAGGED__") {
+        selectedFavTagsBadge.textContent = "未設定";
+      } else if (selectedSubTagFilter === "__UNASSIGNED__") {
+        selectedFavTagsBadge.textContent = `#${selectedTagFilter}/未設定`;
+      } else if (selectedSubTagFilter && selectedSubTagFilter !== "__ALL__") {
+        selectedFavTagsBadge.textContent = `#${selectedSubTagFilter}`;
+      } else {
+        selectedFavTagsBadge.textContent = `#${selectedTagFilter}`;
+      }
+    }
+    syncActiveFavScopeLabel();
+    scheduleFavHeaderCompactLayout();
   }
 
   function syncTagPanelVisibility() {
@@ -2581,6 +2625,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     const availableTags = getAllAvailableTags();
 
     countLabel.textContent = `${filtered.length}件`;
+    syncActiveFavScopeLabel(filtered.length);
     listContainer.innerHTML = "";
 
     if (filtered.length === 0) {
@@ -2696,7 +2741,10 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       memoToggleBtn.className = "memo-toggle-btn"
         + (hasMemo ? " has-memo" : "")
         + (isMemoOpen ? " is-active" : "");
-      memoToggleBtn.textContent = hasMemo ? "📝 メモ編集" : "📝 メモ";
+      const memoLabelText = hasMemo ? "メモ編集" : "メモ";
+      memoToggleBtn.innerHTML = `<span class="fav-btn-emoji" aria-hidden="true">📝</span><span class="fav-btn-label"> ${memoLabelText}</span>`;
+      memoToggleBtn.title = memoLabelText;
+      memoToggleBtn.setAttribute("aria-label", memoLabelText);
       memoToggleBtn.setAttribute("aria-pressed", String(isMemoOpen));
       memoToggleBtn.addEventListener("click", () => {
         if (openMemoCardIds.has(item.id)) {
@@ -2713,7 +2761,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
       const editJaBtn = document.createElement("button");
       editJaBtn.type = "button";
       editJaBtn.className = "trans-edit-btn" + (isEditingJa ? " is-active" : "");
-      editJaBtn.textContent = "✏️ 編集";
+      editJaBtn.innerHTML = '<span class="fav-btn-emoji" aria-hidden="true">✏️</span><span class="fav-btn-label"> 編集</span>';
+      editJaBtn.title = "編集";
+      editJaBtn.setAttribute("aria-label", "編集");
       editJaBtn.setAttribute("aria-pressed", String(isEditingJa));
       editJaBtn.addEventListener("click", () => {
         if (editingJaCardIds.has(item.id)) {
@@ -3266,27 +3316,8 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   }
 
   async function loadExportActionMode() {
-    exportActionMode = "copy";
-    if (isFavoritesContextValid()) {
-      try {
-        await new Promise((resolve, reject) => {
-          chrome.storage.local.get({ [FAVORITES_EXPORT_ACTION_KEY]: "copy" }, (prefs) => {
-            const lastError = chrome.runtime && chrome.runtime.lastError;
-            if (lastError) {
-              reject(new Error(lastError.message));
-              return;
-            }
-            if (isFavoritesContextValid()) {
-              const saved = prefs && prefs[FAVORITES_EXPORT_ACTION_KEY];
-              exportActionMode = saved === "download" ? "download" : "copy";
-            }
-            resolve();
-          });
-        });
-      } catch (error) {
-        showToast(`出力設定の読み込みに失敗しました: ${error.message}`);
-      }
-    }
+    const saved = await readFavStorageKey(FAVORITES_EXPORT_ACTION_KEY, "copy");
+    exportActionMode = saved === "download" ? "download" : "copy";
     syncExportActionUi();
   }
 
@@ -3296,24 +3327,9 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     await exportActionModeReady;
     exportActionMode = exportActionMode === "copy" ? "download" : "copy";
     syncExportActionUi();
-    if (isFavoritesContextValid()) {
-      try {
-        await new Promise((resolve, reject) => {
-          chrome.storage.local.set(
-            { [FAVORITES_EXPORT_ACTION_KEY]: exportActionMode },
-            () => {
-              const lastError = chrome.runtime && chrome.runtime.lastError;
-              if (lastError) {
-                reject(new Error(lastError.message));
-                return;
-              }
-              resolve();
-            }
-          );
-        });
-      } catch (error) {
-        showToast(`出力設定の保存に失敗しました: ${error.message}`);
-      }
+    const saved = await writeFavStorageKey(FAVORITES_EXPORT_ACTION_KEY, exportActionMode);
+    if (!saved) {
+      showToast("出力設定の保存に失敗しました。");
     }
   }
 
@@ -3405,52 +3421,26 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     });
   }
 
+  window.addEventListener("resize", scheduleFavHeaderCompactLayout, { passive: true });
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => scheduleFavHeaderCompactLayout());
+  }
   loadSortOrder().then(() => {
     refreshAndRender();
+    scheduleFavHeaderCompactLayout();
   });
 }
 
 const HALL_OF_FAME_KEY = "qtvHallOfFame";
 const HALL_OF_FAME_NOTIFY_THRESHOLD = 30;
 
-function getHallOfFameList() {
-  return new Promise((resolve) => {
-    if (!isFavoritesContextValid()) {
-      resolve([]);
-      return;
-    }
-    try {
-      chrome.storage.local.get({ [HALL_OF_FAME_KEY]: [] }, (res) => {
-        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-          resolve([]);
-          return;
-        }
-        resolve(Array.isArray(res && res[HALL_OF_FAME_KEY]) ? res[HALL_OF_FAME_KEY] : []);
-      });
-    } catch (_) {
-      resolve([]);
-    }
-  });
+async function getHallOfFameList() {
+  const raw = await readFavStorageKey(HALL_OF_FAME_KEY, []);
+  return Array.isArray(raw) ? raw : [];
 }
 
 function saveHallOfFameList(list) {
-  return new Promise((resolve) => {
-    if (!isFavoritesContextValid()) {
-      resolve(false);
-      return;
-    }
-    try {
-      chrome.storage.local.set({ [HALL_OF_FAME_KEY]: list }, () => {
-        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-          resolve(false);
-          return;
-        }
-        resolve(true);
-      });
-    } catch (_) {
-      resolve(false);
-    }
-  });
+  return writeFavStorageKey(HALL_OF_FAME_KEY, list);
 }
 
 async function unmarkHallOfFameItem(itemId) {
@@ -3703,20 +3693,26 @@ async function updateFavoriteQuizSrs(itemId, isCorrect, isWithinTimeLimit) {
 }
 
 // favorites.html 上の「🧠 復習を始める」「🎧 リスニング」ボタン連携
-if (window.location.protocol === "chrome-extension:") {
+{
   const openReviewFromListBtn = document.getElementById("openReviewFromListBtn");
   if (openReviewFromListBtn) {
     openReviewFromListBtn.addEventListener("click", () => {
-      const url = chrome.runtime.getURL("review.html");
-      window.open(url, "_blank");
+      if (isFavoritesContextValid() && chrome.runtime.getURL) {
+        window.open(chrome.runtime.getURL("review.html"), "_blank");
+      } else {
+        window.location.href = "review.html";
+      }
     });
   }
 
   const openListeningFromListBtn = document.getElementById("openListeningFromListBtn");
   if (openListeningFromListBtn) {
     openListeningFromListBtn.addEventListener("click", () => {
-      const url = chrome.runtime.getURL("listening.html");
-      window.open(url, "_blank");
+      if (isFavoritesContextValid() && chrome.runtime.getURL) {
+        window.open(chrome.runtime.getURL("listening.html"), "_blank");
+      } else {
+        window.location.href = "listening.html";
+      }
     });
   }
 }
@@ -3807,7 +3803,43 @@ function initFavoritesSettingsMenu() {
   }
 
   function loadPrefs() {
-    if (!isFavoritesContextValid()) return;
+    const applyLoadedPrefs = (prefs) => {
+      const baseRate = clampFavoriteRate(prefs.speechRate, 0.98);
+      const shared = prefs[FAVORITES_SHARED_VOICE_PREFS_KEY];
+      favVoicePrefs = {
+        enVoice: shared && typeof shared.enVoice === "string"
+          ? shared.enVoice
+          : typeof prefs.qtvReviewEnVoice === "string" && prefs.qtvReviewEnVoice
+            ? prefs.qtvReviewEnVoice
+            : String(prefs.customVoiceEn || ""),
+        jaVoice: shared && typeof shared.jaVoice === "string"
+          ? shared.jaVoice
+          : typeof prefs.qtvReviewJaVoice === "string" && prefs.qtvReviewJaVoice
+            ? prefs.qtvReviewJaVoice
+            : String(prefs.customVoiceJa || ""),
+        enRate: shared
+          ? clampFavoriteRate(shared.enRate, baseRate)
+          : clampFavoriteRate(prefs.qtvReviewEnRate, baseRate),
+        jaRate: shared
+          ? clampFavoriteRate(shared.jaRate, baseRate)
+          : clampFavoriteRate(prefs.qtvReviewJaRate, baseRate)
+      };
+      syncUI();
+    };
+
+    if (!isFavoritesContextValid()) {
+      applyLoadedPrefs({
+        customVoiceEn: readFavLocalStorageKey("customVoiceEn", ""),
+        customVoiceJa: readFavLocalStorageKey("customVoiceJa", ""),
+        speechRate: readFavLocalStorageKey("speechRate", 0.98),
+        qtvReviewEnVoice: readFavLocalStorageKey("qtvReviewEnVoice", ""),
+        qtvReviewJaVoice: readFavLocalStorageKey("qtvReviewJaVoice", ""),
+        qtvReviewEnRate: readFavLocalStorageKey("qtvReviewEnRate", null),
+        qtvReviewJaRate: readFavLocalStorageKey("qtvReviewJaRate", null),
+        [FAVORITES_SHARED_VOICE_PREFS_KEY]: readFavLocalStorageKey(FAVORITES_SHARED_VOICE_PREFS_KEY, null)
+      });
+      return;
+    }
     chrome.storage.local.get(
       {
         customVoiceEn: "",
@@ -3821,33 +3853,30 @@ function initFavoritesSettingsMenu() {
       },
       (prefs) => {
         if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) return;
-        const baseRate = clampFavoriteRate(prefs.speechRate, 0.98);
-        const shared = prefs[FAVORITES_SHARED_VOICE_PREFS_KEY];
-        favVoicePrefs = {
-          enVoice: shared && typeof shared.enVoice === "string"
-            ? shared.enVoice
-            : typeof prefs.qtvReviewEnVoice === "string" && prefs.qtvReviewEnVoice
-              ? prefs.qtvReviewEnVoice
-              : String(prefs.customVoiceEn || ""),
-          jaVoice: shared && typeof shared.jaVoice === "string"
-            ? shared.jaVoice
-            : typeof prefs.qtvReviewJaVoice === "string" && prefs.qtvReviewJaVoice
-              ? prefs.qtvReviewJaVoice
-              : String(prefs.customVoiceJa || ""),
-          enRate: shared
-            ? clampFavoriteRate(shared.enRate, baseRate)
-            : clampFavoriteRate(prefs.qtvReviewEnRate, baseRate),
-          jaRate: shared
-            ? clampFavoriteRate(shared.jaRate, baseRate)
-            : clampFavoriteRate(prefs.qtvReviewJaRate, baseRate)
-        };
-        syncUI();
+        applyLoadedPrefs(prefs);
       }
     );
   }
 
   function savePrefs() {
-    if (!isFavoritesContextValid()) return;
+    const sharedPayload = {
+      enVoice: favVoicePrefs.enVoice,
+      jaVoice: favVoicePrefs.jaVoice,
+      enRate: favVoicePrefs.enRate,
+      jaRate: favVoicePrefs.jaRate,
+      updatedAt: Date.now()
+    };
+    if (!isFavoritesContextValid()) {
+      writeFavLocalStorageKey("customVoiceEn", favVoicePrefs.enVoice);
+      writeFavLocalStorageKey("customVoiceJa", favVoicePrefs.jaVoice);
+      writeFavLocalStorageKey("speechRate", favVoicePrefs.enRate);
+      writeFavLocalStorageKey("qtvReviewEnVoice", favVoicePrefs.enVoice);
+      writeFavLocalStorageKey("qtvReviewJaVoice", favVoicePrefs.jaVoice);
+      writeFavLocalStorageKey("qtvReviewEnRate", favVoicePrefs.enRate);
+      writeFavLocalStorageKey("qtvReviewJaRate", favVoicePrefs.jaRate);
+      writeFavLocalStorageKey(FAVORITES_SHARED_VOICE_PREFS_KEY, sharedPayload);
+      return;
+    }
     saveCounter += 1;
     isSavingShared = true;
     chrome.storage.local.set(
@@ -3859,13 +3888,7 @@ function initFavoritesSettingsMenu() {
         qtvReviewJaVoice: favVoicePrefs.jaVoice,
         qtvReviewEnRate: favVoicePrefs.enRate,
         qtvReviewJaRate: favVoicePrefs.jaRate,
-        [FAVORITES_SHARED_VOICE_PREFS_KEY]: {
-          enVoice: favVoicePrefs.enVoice,
-          jaVoice: favVoicePrefs.jaVoice,
-          enRate: favVoicePrefs.enRate,
-          jaRate: favVoicePrefs.jaRate,
-          updatedAt: Date.now()
-        }
+        [FAVORITES_SHARED_VOICE_PREFS_KEY]: sharedPayload
       },
       () => {
         saveCounter -= 1;
@@ -4045,31 +4068,8 @@ function syncHofExportActionUi() {
 syncHofExportActionUiFn = syncHofExportActionUi;
 
 async function loadHofExportActionMode() {
-  hofExportActionMode = "copy";
-  if (isFavoritesContextValid()) {
-    try {
-      await new Promise((resolve, reject) => {
-        chrome.storage.local.get({ [HALL_OF_FAME_EXPORT_ACTION_KEY]: "copy" }, (prefs) => {
-          const lastError = chrome.runtime && chrome.runtime.lastError;
-          if (lastError) {
-            reject(new Error(lastError.message));
-            return;
-          }
-          if (isFavoritesContextValid()) {
-            const saved = prefs && prefs[HALL_OF_FAME_EXPORT_ACTION_KEY];
-            hofExportActionMode = saved === "download" ? "download" : "copy";
-          }
-          resolve();
-        });
-      });
-    } catch (error) {
-      hofExportActionMode = "copy";
-      console.error("Failed to load Hall of Fame export action mode.", error);
-      if (typeof window.__qtvShowToast === "function") {
-        window.__qtvShowToast(`殿堂入りの出力設定の読み込みに失敗しました: ${error.message}`);
-      }
-    }
-  }
+  const saved = await readFavStorageKey(HALL_OF_FAME_EXPORT_ACTION_KEY, "copy");
+  hofExportActionMode = saved === "download" ? "download" : "copy";
   syncHofExportActionUi();
 }
 
@@ -4077,27 +4077,9 @@ async function toggleHofExportActionMode() {
   await hofExportActionReady;
   hofExportActionMode = hofExportActionMode === "copy" ? "download" : "copy";
   syncHofExportActionUi();
-  if (isFavoritesContextValid()) {
-    try {
-      await new Promise((resolve, reject) => {
-        chrome.storage.local.set(
-          { [HALL_OF_FAME_EXPORT_ACTION_KEY]: hofExportActionMode },
-          () => {
-            const lastError = chrome.runtime && chrome.runtime.lastError;
-            if (lastError) {
-              reject(new Error(lastError.message));
-              return;
-            }
-            resolve();
-          }
-        );
-      });
-    } catch (error) {
-      console.error("Failed to save Hall of Fame export action mode.", error);
-      if (typeof window.__qtvShowToast === "function") {
-        window.__qtvShowToast(`殿堂入りの出力設定の保存に失敗しました: ${error.message}`);
-      }
-    }
+  const saved = await writeFavStorageKey(HALL_OF_FAME_EXPORT_ACTION_KEY, hofExportActionMode);
+  if (!saved && typeof window.__qtvShowToast === "function") {
+    window.__qtvShowToast("殿堂入りの出力設定の保存に失敗しました。");
   }
 }
 
@@ -4168,7 +4150,10 @@ async function renderHallOfFameSection() {
   const threshold =
     typeof HALL_OF_FAME_NOTIFY_THRESHOLD === "number" ? HALL_OF_FAME_NOTIFY_THRESHOLD : 30;
 
-  toggleBtn.textContent = count > 0 ? `🏆（${count}件）` : "🏆";
+  toggleBtn.textContent = "🏆";
+  toggleBtn.classList.toggle("has-items", count > 0);
+  toggleBtn.title = count > 0 ? `殿堂入り（${count}件）` : "殿堂入り";
+  toggleBtn.setAttribute("aria-label", count > 0 ? `殿堂入り（${count}件）` : "殿堂入り");
   const modalTitleEl = document.getElementById("hallOfFameModalTitle");
   if (modalTitleEl) {
     modalTitleEl.textContent = count > 0 ? `🏆 殿堂入り一覧（${count}件）` : "🏆 殿堂入り一覧";
@@ -4735,35 +4720,47 @@ function initBulkImportUI() {
   });
 }
 
+const favThemeToggleBtn = document.getElementById("themeToggleBtn");
+
 function applyFavoritesTheme(theme) {
-  document.body.classList.toggle("light-theme", theme === "light");
+  const isLight = theme === "light";
+  document.body.classList.toggle("light-theme", isLight);
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute("content", isLight ? "#b3adaa" : "#0f172a");
+  }
+  if (favThemeToggleBtn) {
+    favThemeToggleBtn.textContent = isLight ? "ダークに切替" : "ライトに切替";
+  }
+  const dailyBadge = document.getElementById("dailyAddedBadge");
+  if (dailyBadge) syncDailyBadgeStyle(dailyBadge, currentTodayCount);
 }
 
-if (window.location.protocol === "chrome-extension:" && document.getElementById("favoritesList")) {
-  chrome.storage.local.get({ themeMode: "dark" }, (res) => {
-    if (chrome.runtime.lastError) {
-      console.error("テーマ設定を読み込めませんでした。", chrome.runtime.lastError);
-      return;
-    }
-    applyFavoritesTheme(res.themeMode === "light" ? "light" : "dark");
+if (document.getElementById("favoritesList")) {
+  readFavStorageKey("themeMode", "dark").then((mode) => {
+    applyFavoritesTheme(mode === "light" ? "light" : "dark");
   });
-  chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === "local" && changes.themeMode) {
-      applyFavoritesTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
-      const dailyBadge = document.getElementById("dailyAddedBadge");
-      if (dailyBadge) syncDailyBadgeStyle(dailyBadge, currentTodayCount);
-    }
-  });
+  if (favThemeToggleBtn) {
+    favThemeToggleBtn.addEventListener("click", () => {
+      const nextTheme = document.body.classList.contains("light-theme") ? "dark" : "light";
+      applyFavoritesTheme(nextTheme);
+      void writeFavStorageKey("themeMode", nextTheme);
+    });
+  }
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
+    chrome.storage.onChanged.addListener((changes, areaName) => {
+      if (areaName !== "local") return;
+      if (changes.themeMode) {
+        applyFavoritesTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
+      }
+      if (changes.qtvFavorites || changes.qtvHallOfFame) {
+        updateListDailyCountBadge();
+      }
+    });
+  }
 
   updateListDailyCountBadge();
   initHallOfFameUI();
   initBulkImportUI();
   initFavoritesSettingsMenu();
-  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
-    chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName === "local" && (changes.qtvFavorites || changes.qtvHallOfFame)) {
-        updateListDailyCountBadge();
-      }
-    });
-  }
 }

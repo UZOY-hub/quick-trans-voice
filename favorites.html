@@ -2,7 +2,13 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>お気に入り - Quick翻訳</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap" rel="stylesheet" />
@@ -40,15 +46,132 @@
       margin: 0 auto;
     }
     .top-bar {
+      position: relative;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px 12px;
+      min-height: 40px;
     }
-    h1 {
+    .top-bar-left-group {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      order: 1;
+    }
+    .top-bar-right-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      flex-shrink: 0;
+      order: 2;
+    }
+    .top-bar-center {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      height: 40px;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      text-align: center;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .top-bar.is-left-wrapped {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+    }
+    .top-bar.is-left-wrapped .top-bar-right-group {
+      display: contents;
+    }
+    .top-bar.is-left-wrapped #toggleTagPanelBtn {
+      grid-column: 1;
+      grid-row: 1;
+      justify-self: start;
+    }
+    .top-bar.is-left-wrapped #openReviewMenuBtn {
+      grid-column: 3;
+      grid-row: 1;
+      justify-self: end;
+    }
+    .top-bar.is-left-wrapped .top-bar-left-group {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      width: auto;
+      justify-self: end;
+      justify-content: flex-end;
+    }
+    h1,
+    .top-bar-title {
       font-size: 20px;
+      font-weight: 700;
       margin: 0;
+      line-height: 1.2;
+    }
+    .top-bar-subtitle {
+      display: none;
+      margin-top: 2px;
+      font-size: 11.5px;
+      color: var(--fav-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+    .top-bar.is-compact-header {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: center;
+      gap: 10px;
+    }
+    .top-bar.is-compact-header .top-bar-right-group {
+      display: contents;
+    }
+    .top-bar.is-compact-header #toggleTagPanelBtn {
+      grid-column: 1;
+      grid-row: 1;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      justify-content: center;
+    }
+    .top-bar.is-compact-header #selectedFavTagsBadge {
+      display: none !important;
+    }
+    .top-bar.is-compact-header .top-bar-center {
+      position: static;
+      transform: none;
+      height: auto;
+      grid-column: 2;
+      grid-row: 1;
+      min-width: 0;
+      pointer-events: auto;
+    }
+    .top-bar.is-compact-header .top-bar-title {
+      font-size: 15px;
+    }
+    .top-bar.is-compact-header .top-bar-subtitle {
+      display: block;
+    }
+    .top-bar.is-compact-header #openReviewMenuBtn {
+      grid-column: 3;
+      grid-row: 1;
+    }
+    .top-bar.is-compact-header .top-bar-left-group {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      width: auto;
+      justify-self: end;
+      justify-content: flex-end;
     }
     .export-group {
       display: inline-flex;
@@ -172,13 +295,14 @@
     }
     .tag-create-row {
       display: flex;
+      align-items: center;
       gap: 8px;
       margin-bottom: 10px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
     }
     #newTagInput {
-      flex: 1;
-      min-width: 180px;
+      flex: 1 1 0;
+      min-width: 0;
       padding: 7px 10px;
       border-radius: 6px;
       border: 0px;
@@ -187,12 +311,20 @@
       font-size: 13px;
     }
     #parentTagSelect {
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 140px;
       padding: 7px 10px;
       border-radius: 6px;
       border: 0;
       background: var(--fav-card-alt);
       color: var(--fav-text);
       font-size: 13px;
+    }
+    #addTagBtn,
+    #toggleTagEditModeBtn {
+      flex: 0 0 auto;
+      white-space: nowrap;
     }
     .tag-filter-list {
       display: flex;
@@ -252,16 +384,16 @@
     .toolbar {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+      justify-content: flex-start;
+      gap: 10px;
       margin: 30px 0 0 0;
       flex-wrap: wrap;
     }
     .search-group {
       display: flex;
       align-items: center;
-      flex: 1;
-      min-width: 220px;
+      flex: 1 1 120px;
+      min-width: 72px;
       background: var(--fav-card-bg);
       border-radius: 6px;
       overflow: hidden;
@@ -303,10 +435,19 @@
       font-size: 12px;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     #countLabel {
       font-size: 12.5px;
       color: var(--fav-muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    #dailyAddedBadge {
+      margin-left: auto;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     #toast {
       position: fixed;
@@ -443,7 +584,7 @@
       font-weight: bold;
     }
     .orig {
-      font-size: 30px;
+      font-size: 26px;
       font-weight: 700;
       line-height: 1.5;
       margin-bottom: 6px;
@@ -623,8 +764,8 @@
       display: flex;
       flex-direction: column;
       align-items: stretch;
-      gap: 0px;
-      margin: 0 0 5px;
+      gap: 8px;
+      margin: 6px 0 8px;
     }
     .edit-field-group {
       display: flex;
@@ -661,10 +802,12 @@
       display: flex;
       justify-content: flex-start;
       gap: 8px;
+      margin-top: 4px;
       margin-bottom: 6px;
     }
     .trans-save-btn {
       flex: 0 0 auto;
+      margin-top: 4px;
       padding: 7px 12px;
       border-radius: 6px;
       background: #3b82f6;
@@ -806,6 +949,36 @@
     .hof-toggle-btn {
       background: #eab308;
       color: #241f10;
+      border: 1.5px solid transparent;
+    }
+    .hof-toggle-btn.has-items {
+      border-color: #fde047;
+      box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.25), 0 0 10px rgba(250, 204, 21, 0.5);
+    }
+    body.light-theme .hof-toggle-btn.has-items {
+      border-color: #fff1d5;
+      box-shadow: 0 0 0 1px rgba(180, 83, 9, 0.2), 0 0 10px rgba(255, 238, 210, 0.478);
+    }
+    .sheet-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .theme-toggle-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1px solid var(--fav-border);
+      cursor: pointer;
+    }
+    body.light-theme .theme-toggle-btn {
+      background: #bab2af;
+      border-color: transparent;
     }
     .bulk-import-toggle-btn {
       background: #d7d0ce;
@@ -1358,19 +1531,13 @@
       inset: 0;
       z-index: 1000;
       display: none;
-      align-items: flex-end;
+      align-items: center;
       justify-content: center;
       background: rgba(0, 0, 0, 0.55);
-      padding: 0;
+      padding: 16px;
     }
     .sheet-backdrop.is-open {
       display: flex;
-    }
-    @media (min-width: 540px) {
-      .sheet-backdrop {
-        align-items: center;
-        padding: 16px;
-      }
     }
     .settings-sheet {
       width: 100%;
@@ -1380,16 +1547,9 @@
       flex-direction: column;
       background: var(--fav-card-bg);
       color: var(--fav-text);
-      border-top-left-radius: 20px;
-      border-top-right-radius: 20px;
-      box-shadow: 0 -10px 34px rgba(0, 0, 0, 0.35);
+      border-radius: 18px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
       overflow: hidden;
-    }
-    @media (min-width: 540px) {
-      .settings-sheet {
-        border-radius: 18px;
-        box-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
-      }
     }
     body.light-theme .settings-sheet {
       background: #c2bdbc;
@@ -1512,13 +1672,174 @@
       background: #e9be85;
       color: #6b1111;
     }
+
+    @media (max-width: 539px) {
+      body {
+        padding: 14px 12px max(24px, env(safe-area-inset-bottom));
+      }
+      .top-bar {
+        gap: 8px;
+      }
+      .top-bar-left-group {
+        gap: 6px;
+      }
+      .top-bar-right-group {
+        gap: 6px;
+      }
+      .export-action-group {
+        padding: 4px;
+        gap: 4px;
+      }
+      .tag-panel {
+        padding: 12px;
+      }
+      .tag-create-row {
+        gap: 4px;
+        flex-wrap: nowrap;
+      }
+      #parentTagSelect {
+        max-width: 96px;
+        padding: 6px 6px;
+        font-size: 12px;
+      }
+      #newTagInput {
+        min-width: 0;
+        flex: 1 1 0;
+        padding: 6px 8px;
+        font-size: 12.5px;
+      }
+      #addTagBtn,
+      #toggleTagEditModeBtn {
+        padding: 6px 9px;
+        font-size: 13px;
+      }
+      .tag-btn-label {
+        display: none;
+      }
+      .toolbar {
+        margin: 16px 0 0 0;
+        gap: 6px;
+      }
+      .search-group {
+        flex: 1 1 0;
+        min-width: 72px;
+      }
+      .search-icon-btn {
+        padding: 7px 4px 7px 8px;
+      }
+      #searchInput {
+        padding: 7px 6px 7px 2px;
+        font-size: 14px;
+      }
+      #countLabel {
+        font-size: 11.5px;
+      }
+      #sortSelect {
+        padding: 6px 6px;
+        font-size: 11.5px;
+        max-width: 118px;
+      }
+      .bulk-action-bar {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .card {
+        padding: 10px 12px;
+        margin-bottom: 14px;
+      }
+      .word-row {
+        flex-wrap: nowrap;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .word-row .en-speak-row {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .word-row .orig {
+        flex: 1 1 auto;
+        min-width: 0;
+        word-break: break-word;
+      }
+      .trans-row {
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .orig {
+        font-size: clamp(21px, 6vw, 26px);
+      }
+      .trans {
+        font-size: clamp(16px, 4.6vw, 20px);
+      }
+      .memo-side-area {
+        flex: 0 0 auto;
+      }
+      .fav-btn-label {
+        display: none;
+      }
+      .memo-toggle-btn,
+      .memo-toggle-btn.has-memo,
+      .trans-edit-btn {
+        width: 34px;
+        height: 34px;
+        min-width: 34px;
+        min-height: 34px;
+        padding: 0;
+        font-size: 15px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 34px;
+        white-space: nowrap;
+      }
+      .memo-width-spacer {
+        display: none;
+      }
+      .card-footer {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .hof-modal-header {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .hof-modal-body {
+        padding: 12px 12px 16px;
+      }
+      .tag-modal-dialog {
+        width: calc(100% - 32px);
+        max-width: 440px;
+        padding: 18px 16px;
+      }
+      .scroll-top-btn {
+        right: 14px;
+        bottom: max(18px, env(safe-area-inset-bottom));
+      }
+    }
+    @media (max-width: 695px) {
+      #dailyAddedBadge {
+        font-size: 10px !important;
+      }
+    }
+    @media (max-width: 480px) {
+      .toolbar {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: 6px;
+      }
+      #dailyAddedBadge {
+        grid-column: 1 / -1;
+        justify-self: end;
+        margin-left: 0;
+      }
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <div class="top-bar">
-      <h1>⭐️ お気に入り</h1>
-      <div class="export-group">
+      <div class="top-bar-left-group">
         <div class="export-action-group" role="group" aria-label="MD・CSV出力">
           <button id="exportMdBtn" class="btn-md export-run-btn" type="button">MD</button>
           <button id="exportCsvBtn" class="btn-csv export-run-btn" type="button">CSV</button>
@@ -1544,7 +1865,13 @@
           type="button"
           title="テキスト登録"
           aria-label="テキスト登録"
-        >📋 登録</button>
+        >📋</button>
+      </div>
+      <div class="top-bar-center">
+        <h1 class="top-bar-title">⭐️ お気に入り</h1>
+        <div id="activeFavScopeLabel" class="top-bar-subtitle"></div>
+      </div>
+      <div class="top-bar-right-group">
         <button
           id="toggleTagPanelBtn"
           class="tag-filter-btn"
@@ -1677,8 +2004,8 @@
           <option value="">親タグなし（新規親タグ）</option>
         </select>
         <input id="newTagInput" type="text" maxlength="30" placeholder="新しい親タグ名を入力" />
-        <button id="addTagBtn" class="btn-sub" type="button">＋ 追加</button>
-        <button id="toggleTagEditModeBtn" class="btn-sub tag-edit-mode-btn" type="button">✏️ タグ編集</button>
+        <button id="addTagBtn" class="btn-sub" type="button" title="タグを追加" aria-label="タグを追加">＋<span class="tag-btn-label"> 追加</span></button>
+        <button id="toggleTagEditModeBtn" class="btn-sub tag-edit-mode-btn" type="button" title="タグ編集" aria-label="タグ編集">✏️<span class="tag-btn-label"> タグ編集</span></button>
       </div>
       <div id="tagFilterList" class="tag-filter-list"></div>
       <div id="subTagFilterList" class="sub-tag-filter-list" style="display: none;"></div>
@@ -1831,6 +2158,13 @@
               <span id="jaRateValue" class="field-val">0.98x</span>
             </label>
             <input id="jaRateRange" type="range" min="0.5" max="2.0" step="0.02" value="0.98" />
+          </div>
+        </section>
+
+        <section class="sheet-section">
+          <div class="sheet-section-header">
+            <h3 class="sheet-section-title">表示テーマ</h3>
+            <button id="themeToggleBtn" class="theme-toggle-btn" type="button">ライトに切替</button>
           </div>
         </section>
 
