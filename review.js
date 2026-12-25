@@ -1054,18 +1054,13 @@ function collectReviewExpandedParentsFromDraft() {
 
 function isReviewDraftTokenChecked(token) {
   if (draftSelectedReviewTags.has(ALL_TAGS_TOKEN)) return true;
-  if (token === UNTAGGED_TOKEN) return draftSelectedReviewTags.has(UNTAGGED_TOKEN);
-  const parentName = getReviewTokenParentName(token);
-  if (parentName && draftSelectedReviewTags.has(parentName)) return true;
-  if (token.includes(REVIEW_NO_CHILD_TAG_PREFIX)) {
-    return draftSelectedReviewTags.has(token);
-  }
-  if (token.includes("/")) return draftSelectedReviewTags.has(token);
-  const childTokens = getReviewChildSelectionTokens(token);
-  return (
-    draftSelectedReviewTags.has(token) ||
-    (childTokens.length > 0 && childTokens.every((childToken) => draftSelectedReviewTags.has(childToken)))
-  );
+  return draftSelectedReviewTags.has(token);
+}
+
+function expandReviewParentsForDraftKeys() {
+  collectReviewExpandedParentsFromDraft().forEach((parentName) => {
+    expandedReviewParentTags.add(parentName);
+  });
 }
 
 function toggleReviewDraftToken(token, checked) {
@@ -1091,22 +1086,18 @@ function toggleReviewDraftToken(token, checked) {
       draftSelectedReviewTags.delete(token);
       childTokens.forEach((childToken) => draftSelectedReviewTags.delete(childToken));
     }
+    expandReviewParentsForDraftKeys();
     return;
   }
 
   const parentName = getReviewTokenParentName(token);
   if (checked) {
     draftSelectedReviewTags.add(token);
-    if (parentName) {
-      const childTokens = getReviewChildSelectionTokens(parentName);
-      if (childTokens.length > 0 && childTokens.every((childToken) => draftSelectedReviewTags.has(childToken))) {
-        draftSelectedReviewTags.add(parentName);
-      }
-    }
   } else {
     draftSelectedReviewTags.delete(token);
     if (parentName) draftSelectedReviewTags.delete(parentName);
   }
+  expandReviewParentsForDraftKeys();
 }
 
 function updateReviewDraftTagSummary() {
@@ -1119,7 +1110,7 @@ function updateReviewDraftTagSummary() {
   const labelCount = draftSelectedReviewTags.has(ALL_TAGS_TOKEN)
     ? getReviewAllAvailableTagKeys().length + 1
     : draftSelectedReviewTags.size;
-  reviewTagMatchSummary.textContent = ` ${matchedCount}件（${labelCount}タグ）`;
+  reviewTagMatchSummary.textContent = `${matchedCount}件（${labelCount}タグ）`;
 }
 
 function setReviewTagValidationMessage(message = "") {
@@ -1151,9 +1142,12 @@ function renderReviewTagModalList() {
     checkbox.checked = isReviewDraftTokenChecked(token);
     checkbox.addEventListener("change", () => {
       onToggle(checkbox.checked);
-      syncReviewTagModalCheckboxes();
       setReviewTagValidationMessage("");
-      updateReviewDraftTagSummary();
+      if (token === UNTAGGED_TOKEN) {
+        updateReviewDraftTagSummary();
+      } else {
+        renderReviewTagModalList();
+      }
     });
 
     const text = document.createElement("span");

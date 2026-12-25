@@ -1556,8 +1556,38 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
       padding: 14px 16px;
       border-bottom: 1px solid var(--fav-border);
+    }
+    .sheet-header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .header-nav-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      font-size: 16px;
+      border-radius: 8px;
+      background: #16a34a;
+      color: #f8fafc;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-decoration: none;
+      flex-shrink: 0;
+      transition: background-color 0.15s ease;
+    }
+    .header-nav-btn:hover {
+      background: #15803d;
     }
     .sheet-title {
       margin: 0;
@@ -2151,8 +2181,15 @@
   <div id="reviewSettingsBackdrop" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="reviewSettingsTitle">
     <div class="settings-sheet">
       <div class="sheet-header">
-        <h2 id="reviewSettingsTitle" class="sheet-title"><a class="sheet-title-home-link" href="index.html" aria-label="トップページを開く" title="トップページを開く"><img class="sheet-title-icon" src="icon.svg" alt="" aria-hidden="true" /></a><span>お気に入り設定</span></h2>
-        <button id="closeReviewMenuBtn" class="sheet-close-btn" type="button" aria-label="閉じる">✕</button>
+        <h2 id="reviewSettingsTitle" class="sheet-title"><a class="sheet-title-home-link" href="index.html" aria-label="トップページを開く" title="トップページを開く"><img class="sheet-title-icon" src="icon.svg" alt="" aria-hidden="true" /></a><span>設定</span></h2>
+        <div class="sheet-header-actions">
+          <div class="header-actions" aria-label="ページ移動">
+            <a class="header-nav-btn" href="review.html" title="復習モード" aria-label="復習モードを開く">🧠</a>
+            <a class="header-nav-btn" href="listening.html" title="リスニング" aria-label="リスニングを開く">🎧</a>
+            <a class="header-nav-btn" href="favorites.html" title="お気に入り" aria-label="お気に入り一覧を開く">⭐️</a>
+          </div>
+          <button id="closeReviewMenuBtn" class="sheet-close-btn" type="button" aria-label="閉じる">✕</button>
+        </div>
       </div>
 
       <div class="sheet-body">

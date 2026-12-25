@@ -2254,15 +2254,20 @@ if (document.getElementById("favoritesList")) {
   }
 
   function getSelectAllScopeItems() {
+    const nowDate = new Date();
+    const baseItems = filterTodayOnly
+      ? allItems.filter((item) => isSameLocalDate(item.createdAt, nowDate))
+      : allItems;
+
     if (selectedTagFilter === "__UNTAGGED__") {
-      return allItems.filter((item) => !Array.isArray(item.tags) || item.tags.length === 0);
+      return baseItems.filter((item) => !Array.isArray(item.tags) || item.tags.length === 0);
     }
     if (selectedTagFilter !== "__ALL__") {
-      return allItems.filter((item) =>
+      return baseItems.filter((item) =>
         itemMatchesParentAndSubTag(item, selectedTagFilter, selectedSubTagFilter)
       );
     }
-    return allItems;
+    return baseItems;
   }
 
   function syncBulkControlsState() {
