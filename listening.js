@@ -1255,7 +1255,7 @@
       return;
     }
     const matchedCount = getFilteredItemsByTagSet(draftSelectedTagKeys).length;
-    dom.tagMatchSummary.textContent = `対象: ${matchedCount}件（${draftSelectedTagKeys.size}タグ選択）`;
+    dom.tagMatchSummary.textContent = `${matchedCount}件（${draftSelectedTagKeys.size}タグ）`;
   }
 
   function expandParentsForDraftKeys() {
