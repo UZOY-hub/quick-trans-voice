@@ -394,9 +394,7 @@
       overflow-wrap: anywhere;
       word-break: break-word;
       font-weight: 500;
-      background: var(--qtv-popup-input-bg);
       border-radius: 8px;
-      padding: 9px 11px;
     `;
     return el;
   }
@@ -567,7 +565,6 @@
       margin-bottom: 8px;
       padding: 8px;
       background: var(--qtv-popup-input-bg);
-      border: 1px solid var(--qtv-popup-border);
       border-radius: 8px;
     `;
     return tagBarEl;
@@ -773,7 +770,7 @@
     sheetSection.style.cssText = `
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 3px;
       padding: 12px;
       border-radius: 12px;
       background: var(--qtv-popup-section-bg);
