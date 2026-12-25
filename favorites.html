@@ -1565,6 +1565,27 @@
       margin: 0;
       font-size: 16px;
       font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .sheet-title-home-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      text-decoration: none;
+      flex-shrink: 0;
+    }
+    .sheet-title-home-link:hover {
+      opacity: 0.85;
+    }
+    .sheet-title-icon {
+      width: 1.5em;
+      height: 1.5em;
+      border-radius: 50%;
+      object-fit: cover;
+      display: block;
     }
     .sheet-close-btn {
       width: 34px;
@@ -2122,7 +2143,7 @@
   <div id="reviewSettingsBackdrop" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="reviewSettingsTitle">
     <div class="settings-sheet">
       <div class="sheet-header">
-        <h2 id="reviewSettingsTitle" class="sheet-title">設定</h2>
+        <h2 id="reviewSettingsTitle" class="sheet-title"><a class="sheet-title-home-link" href="index.html" aria-label="トップページを開く" title="トップページを開く"><img class="sheet-title-icon" src="icon.svg" alt="" aria-hidden="true" /></a><span>お気に入り設定</span></h2>
         <button id="closeReviewMenuBtn" class="sheet-close-btn" type="button" aria-label="閉じる">✕</button>
       </div>
 

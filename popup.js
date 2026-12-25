@@ -39,6 +39,7 @@
     openFavoritesBtn: document.getElementById("openFavoritesBtn"),
     openReviewBtn: document.getElementById("openReviewBtn"),
     openListeningBtn: document.getElementById("openListeningBtn"),
+    openHomeBtn: document.getElementById("openHomeBtn"),
     themeToggleBtn: document.getElementById("themeToggleBtn")
   };
 
@@ -643,6 +644,7 @@
     bindTabNavigation(dom.openFavoritesBtn, "favorites.html");
     bindTabNavigation(dom.openReviewBtn, "review.html");
     bindTabNavigation(dom.openListeningBtn, "listening.html");
+    bindTabNavigation(dom.openHomeBtn, "index.html");
   }
 
   function init() {

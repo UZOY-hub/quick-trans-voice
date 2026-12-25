@@ -58,9 +58,23 @@
       align-items: center;
       gap: 6px;
     }
+    .brand-home-btn {
+      padding: 0;
+      background: transparent;
+      border: none;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+    .brand-home-btn:hover {
+      opacity: 0.85;
+    }
     .app-brand-icon {
-      width: 1.35em;
-      height: 1.35em;
+      width: 1.8em;
+      height: 1.8em;
       border-radius: 50%;
       object-fit: cover;
       flex-shrink: 0;
@@ -465,7 +479,7 @@
 </head>
 <body>
   <div class="header-row">
-    <h1><img class="app-brand-icon" src="icon.svg" alt="" aria-hidden="true" /><span>Quick翻訳</span></h1>
+    <h1><button id="openHomeBtn" class="brand-home-btn" type="button" title="トップページを開く" aria-label="トップページを開く"><img class="app-brand-icon" src="icon.svg" alt="" aria-hidden="true" /></button><span>Quick翻訳</span></h1>
     <div class="header-actions">
       <button id="openReviewBtn" type="button" title="復習モード" aria-label="復習モードを開く">🧠</button>
       <button id="openListeningBtn" type="button" title="リスニング" aria-label="リスニングを開く">🎧</button>
