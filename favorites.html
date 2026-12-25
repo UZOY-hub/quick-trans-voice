@@ -949,15 +949,10 @@
     .hof-toggle-btn {
       background: #eab308;
       color: #241f10;
-      border: 1.5px solid transparent;
     }
     .hof-toggle-btn.has-items {
-      border-color: #fde047;
-      box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.25), 0 0 10px rgba(250, 204, 21, 0.5);
-    }
-    body.light-theme .hof-toggle-btn.has-items {
-      border-color: #fff1d5;
-      box-shadow: 0 0 0 1px rgba(180, 83, 9, 0.2), 0 0 10px rgba(255, 238, 210, 0.478);
+      box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.25), 0 0 10px rgb(255 255 255 / 50%);
+      background: #ffebac;
     }
     .sheet-section-header {
       display: flex;
@@ -1835,6 +1830,9 @@
       .scroll-top-btn {
         right: 14px;
         bottom: max(18px, env(safe-area-inset-bottom));
+      }
+      .bulk-import-submit-row {
+        margin-top: 4px;
       }
     }
     @media (max-width: 695px) {
