@@ -2560,7 +2560,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
     const filtered = getFilteredItems();
     const availableTags = getAllAvailableTags();
 
-    countLabel.textContent = `${filtered.length} / ${allItems.length}件`;
+    countLabel.textContent = `${filtered.length}件`;
     listContainer.innerHTML = "";
 
     if (filtered.length === 0) {
