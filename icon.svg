@@ -1,7 +1,67 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0f172a"/>
-  <rect x="40" y="40" width="432" height="432" rx="88" fill="#1e293b" stroke="#3b82f6" stroke-width="10"/>
-  <path d="M160 296v-44c0-53 43-96 96-96s96 43 96 96v44" fill="none" stroke="#60a5fa" stroke-width="28" stroke-linecap="round"/>
-  <rect x="128" y="272" width="56" height="96" rx="24" fill="#3b82f6"/>
-  <rect x="328" y="272" width="56" height="96" rx="24" fill="#3b82f6"/>
+  <defs>
+    <!-- メインのオレンジグラデーション（#e5833dベース） -->
+    <linearGradient id="qGrad" x1="0.1" y1="0.06" x2="0.9" y2="0.94">
+      <stop offset="0%" stop-color="#f4a261"/>
+      <stop offset="48%" stop-color="#e5833d"/>
+      <stop offset="100%" stop-color="#c96622"/>
+    </linearGradient>
+
+    <!-- Qのテール用グラデーション -->
+    <linearGradient id="tailGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f09954"/>
+      <stop offset="100%" stop-color="#be5a18"/>
+    </linearGradient>
+
+    <!-- 立体感のためのごく淡いドロップシャドウ（全体座標系でクリップ防止） -->
+    <filter id="softShadow" filterUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#7c431a" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+
+  <!-- シンプルな無地背景（#dfd8d3） -->
+  <rect width="512" height="512" fill="#dfd8d3"/>
+
+  <!-- メインの「Q」モノグラム（やや縦長の楕円リング） -->
+  <g filter="url(#softShadow)">
+    <ellipse
+      cx="252"
+      cy="240"
+      rx="96"
+      ry="118"
+      fill="none"
+      stroke="url(#qGrad)"
+      stroke-width="46"
+    />
+
+    <!-- リング左上のほのかなハイライトアーク -->
+    <path
+      d="M 176 196 A 88 108 0 0 1 258 134"
+      fill="none"
+      stroke="#ffe3c7"
+      stroke-opacity="0.52"
+      stroke-width="8"
+      stroke-linecap="round"
+    />
+  </g>
+
+  <!-- テール背面の抜け感（シャドウなしで背景に完全に馴染ませる） -->
+  <path
+    d="M 272 288 C 302 316, 326 346, 352 376"
+    fill="none"
+    stroke="#dfd8d3"
+    stroke-width="50"
+    stroke-linecap="round"
+  />
+
+  <!-- Qのテール（中央寄りに配置） -->
+  <g filter="url(#softShadow)">
+    <path
+      d="M 272 288 C 302 316, 326 346, 352 376"
+      fill="none"
+      stroke="url(#tailGrad)"
+      stroke-width="38"
+      stroke-linecap="round"
+    />
+  </g>
 </svg>
