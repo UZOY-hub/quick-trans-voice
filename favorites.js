@@ -26,10 +26,30 @@ function isFavoritesContextValid() {
   }
 }
 
+function readFavLocalStorageKey(key, fallbackValue) {
+  try {
+    if (typeof localStorage === "undefined") return fallbackValue;
+    const raw = localStorage.getItem(key);
+    return raw !== null ? JSON.parse(raw) : fallbackValue;
+  } catch (_) {
+    return fallbackValue;
+  }
+}
+
+function writeFavLocalStorageKey(key, value) {
+  try {
+    if (typeof localStorage === "undefined") return false;
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 function readFavStorageKey(key, fallbackValue) {
   return new Promise((resolve) => {
     if (!isFavoritesContextValid()) {
-      resolve(fallbackValue);
+      resolve(readFavLocalStorageKey(key, fallbackValue));
       return;
     }
     try {
@@ -49,7 +69,7 @@ function readFavStorageKey(key, fallbackValue) {
 function writeFavStorageKey(key, value) {
   return new Promise((resolve) => {
     if (!isFavoritesContextValid()) {
-      resolve(false);
+      resolve(writeFavLocalStorageKey(key, value));
       return;
     }
     try {

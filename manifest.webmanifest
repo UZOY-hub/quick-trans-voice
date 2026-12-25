@@ -1,0 +1,20 @@
+{
+  "name": "Quick翻訳 リスニング",
+  "short_name": "Q訳リスニング",
+  "description": "お気に入りフレーズの連続リスニング再生",
+  "lang": "ja",
+  "start_url": "./listening.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
