@@ -374,9 +374,15 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      font-size: 13px;
+      gap: 8px;
+      flex-wrap: nowrap;
+      font-size: clamp(10.5px, 2.9vw, 13px);
       color: var(--rev-muted);
       margin: 30px 12px 12px;
+    }
+    .progress-row > span {
+      white-space: nowrap;
+      min-width: 0;
     }
     .flashcard {
       background: var(--rev-card-bg);
@@ -436,6 +442,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      flex-wrap: wrap;
       gap: 8px;
     }
     .main-text {
@@ -468,6 +475,8 @@
       padding: 7px 14px;
       font-size: 14px;
       border-radius: 8px;
+      margin-left: auto;
+      flex-shrink: 0;
     }
     .divider {
       height: 1px;

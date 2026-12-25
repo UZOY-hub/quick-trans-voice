@@ -344,18 +344,8 @@ function renderDailyGoalBox() {
 
 function updateDailyGoalBoxCompactLayout() {
   const box = document.querySelector(".daily-goal-box");
-  const mainEl = box?.querySelector(".daily-goal-main");
-  const targetEl = box?.querySelector(".daily-goal-target-wrap");
-  if (!box || !mainEl || !targetEl) return;
-
-  box.classList.remove("is-compact");
-  const style = window.getComputedStyle(box);
-  const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
-  const availableWidth = box.clientWidth - padX;
-  const neededWidth = mainEl.offsetWidth + targetEl.offsetWidth + 16;
-  if (neededWidth > availableWidth) {
-    box.classList.add("is-compact");
-  }
+  if (!box) return;
+  box.classList.toggle("is-compact", window.innerWidth <= 380);
 }
 
 async function persistTodayLearnedCount() {

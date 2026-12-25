@@ -449,6 +449,9 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
+    #dailyAddedBadge .daily-badge-compact {
+      display: none;
+    }
     #toast {
       position: fixed;
       left: 50%;
@@ -1839,18 +1842,25 @@
       #dailyAddedBadge {
         font-size: 10px !important;
       }
+      #dailyAddedBadge .daily-badge-full {
+        display: none;
+      }
+      #dailyAddedBadge .daily-badge-compact {
+        display: inline;
+      }
     }
     @media (max-width: 480px) {
       .toolbar {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-columns: minmax(0, 1fr) auto auto auto;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
       }
       #dailyAddedBadge {
-        grid-column: 1 / -1;
-        justify-self: end;
+        grid-column: auto;
+        justify-self: auto;
         margin-left: 0;
+        padding: 5px 8px !important;
       }
     }
   </style>

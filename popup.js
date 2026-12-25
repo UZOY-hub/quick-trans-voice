@@ -22,6 +22,7 @@
     toggleVoiceSettingsBtn: document.getElementById("toggleVoiceSettingsBtn"),
     voiceCollapseBadge: document.getElementById("voiceCollapseBadge"),
     manualTextInput: document.getElementById("manualTextInput"),
+    manualTranslateBtn: document.getElementById("manualTranslateBtn"),
     manualActionBtns: document.getElementById("manualActionBtns"),
     manualTagBar: document.getElementById("manualTagBar"),
     manualTranslationBox: document.getElementById("manualTranslationBox"),
@@ -640,6 +641,17 @@
     dom.manualTextInput.addEventListener("paste", () => {
       setTimeout(() => runAutoTranslateAndSpeak(dom.manualTextInput.value), 30);
     });
+    dom.manualTextInput.addEventListener("keydown", (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+        event.preventDefault();
+        runAutoTranslateAndSpeak(dom.manualTextInput.value);
+      }
+    });
+    if (dom.manualTranslateBtn) {
+      dom.manualTranslateBtn.addEventListener("click", () => {
+        runAutoTranslateAndSpeak(dom.manualTextInput.value);
+      });
+    }
 
     bindTabNavigation(dom.openFavoritesBtn, "favorites.html");
     bindTabNavigation(dom.openReviewBtn, "review.html");

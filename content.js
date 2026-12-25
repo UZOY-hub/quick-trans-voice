@@ -11,25 +11,35 @@
   const THEME_VARIABLES = {
     dark: {
       "--qtv-popup-alt-bg": "#0f172a",
-      "--qtv-popup-bg": "#1e293b",
+      "--qtv-popup-input-bg": "#0f172a",
+      "--qtv-popup-section-bg": "#1e293b",
+      "--qtv-popup-bg": "#0f172a",
+      "--qtv-popup-editor-input-bg": "#1e293b",
       "--qtv-popup-border": "#334155",
-      "--qtv-popup-text": "#ffffff",
+      "--qtv-popup-text": "#f8fafc",
       "--qtv-popup-muted": "#94a3b8",
       "--qtv-tag-bg": "#1e293b",
-      "--qtv-tag-text": "#ffffff",
-      "--qtv-tag-active-bg": "#334155",
-      "--qtv-tag-active-text": "#ffffff"
+      "--qtv-tag-text": "#f8fafc",
+      "--qtv-tag-active-bg": "#3b82f6",
+      "--qtv-tag-active-text": "#ffffff",
+      "--qtv-secondary-btn-bg": "#334155",
+      "--qtv-secondary-btn-text": "#f8fafc"
     },
     light: {
-      "--qtv-popup-alt-bg": "#a39d9a",
+      "--qtv-popup-alt-bg": "#cac1bd",
+      "--qtv-popup-input-bg": "#cac1bd",
+      "--qtv-popup-section-bg": "#dfd8d3",
       "--qtv-popup-bg": "#c2bdbc",
+      "--qtv-popup-editor-input-bg": "#dfd8d3",
       "--qtv-popup-border": "#8f8885",
       "--qtv-popup-text": "#453936",
       "--qtv-popup-muted": "#635551",
-      "--qtv-tag-bg": "#c2bdbc",
+      "--qtv-tag-bg": "#dfd8d3",
       "--qtv-tag-text": "#453936",
-      "--qtv-tag-active-bg": "#8f8885",
-      "--qtv-tag-active-text": "#ffffff"
+      "--qtv-tag-active-bg": "#e5833d",
+      "--qtv-tag-active-text": "#ffffff",
+      "--qtv-secondary-btn-bg": "#bab2af",
+      "--qtv-secondary-btn-text": "#453936"
     }
   };
 
@@ -351,9 +361,9 @@
       z-index: 2147483647;
       background: var(--qtv-popup-bg);
       color: var(--qtv-popup-text);
-      padding: 14px 15px;
-      border-radius: 10px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      padding: 14px 16px;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
       font-size: 14px;
       box-sizing: border-box;
       width: fit-content;
@@ -384,6 +394,9 @@
       overflow-wrap: anywhere;
       word-break: break-word;
       font-weight: 500;
+      background: var(--qtv-popup-input-bg);
+      border-radius: 8px;
+      padding: 9px 11px;
     `;
     return el;
   }
@@ -391,14 +404,14 @@
   function buildTranslationEditor(state, resultDiv) {
     const box = document.createElement("div");
     box.style.cssText =
-      "display:none; margin-top:8px; padding:8px 10px; border-radius:7px; background:var(--qtv-popup-alt-bg); border:1px solid #3b82f6;";
+      "display:none; margin-top:8px; padding:10px; border-radius:10px; background:var(--qtv-popup-alt-bg); border:1px solid #3b82f6;";
 
     const input = document.createElement("textarea");
     input.rows = 1;
     input.value = state.currentTranslatedText;
     input.setAttribute("aria-label", "翻訳文を上書き編集");
     input.style.cssText =
-      "width:100%; min-height:32px; max-height:180px; box-sizing:border-box; padding:6px 8px; border-radius:6px; border:1px solid var(--qtv-popup-border); background:var(--qtv-popup-bg); color:var(--qtv-popup-text); font-size:13.5px; line-height:1.45; margin-bottom:6px; resize:none; overflow-y:auto; white-space:pre-wrap;";
+      "width:100%; min-height:34px; max-height:180px; box-sizing:border-box; padding:8px 10px; border-radius:8px; border:1px solid var(--qtv-popup-border); background:var(--qtv-popup-editor-input-bg); color:var(--qtv-popup-text); font-size:13.5px; line-height:1.45; margin-bottom:6px; resize:none; overflow-y:auto; white-space:pre-wrap;";
     input.addEventListener("input", () => autoResizeTextarea(input));
 
     const status = document.createElement("span");
@@ -456,8 +469,8 @@
     box.style.cssText = `
       display: none;
       margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 7px;
+      padding: 10px;
+      border-radius: 10px;
       background: var(--qtv-popup-alt-bg);
       border: 1px solid #f59e0b;
     `;
@@ -477,10 +490,10 @@
     textarea.style.cssText = `
       width: 100%;
       box-sizing: border-box;
-      padding: 6px 8px;
-      border-radius: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
       border: 1px solid var(--qtv-popup-border);
-      background: var(--qtv-popup-bg);
+      background: var(--qtv-popup-editor-input-bg);
       color: var(--qtv-popup-text);
       font-size: 12.5px;
       line-height: 1.4;
@@ -552,10 +565,10 @@
       flex-wrap: wrap;
       gap: 5px;
       margin-bottom: 8px;
-      padding: 6px 8px;
-      background: var(--qtv-popup-alt-bg);
+      padding: 8px;
+      background: var(--qtv-popup-input-bg);
       border: 1px solid var(--qtv-popup-border);
-      border-radius: 7px;
+      border-radius: 8px;
     `;
     return tagBarEl;
   }
@@ -720,7 +733,7 @@
     });
     btnGroup.appendChild(favBtn);
 
-    const tagToggleBtn = createButton("🏷", "var(--qtv-popup-border)", async () => {
+    const tagToggleBtn = createButton("🏷", "var(--qtv-secondary-btn-bg)", async () => {
       if (!tagBarEl) return;
       if (tagBarEl.style.display !== "none") {
         tagBarEl.style.display = "none";
@@ -735,6 +748,7 @@
         }
       });
     });
+    tagToggleBtn.style.color = "var(--qtv-secondary-btn-text)";
     btnGroup.appendChild(tagToggleBtn);
 
     const closeBtn = document.createElement("button");
@@ -755,11 +769,23 @@
     header.appendChild(btnGroup);
     header.appendChild(closeBtn);
 
-    popupEl.appendChild(header);
-    popupEl.appendChild(tagBarEl);
-    popupEl.appendChild(resultDiv);
-    popupEl.appendChild(editTrans.box);
-    popupEl.appendChild(memoBox.box);
+    const sheetSection = document.createElement("div");
+    sheetSection.style.cssText = `
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--qtv-popup-section-bg);
+    `;
+
+    sheetSection.appendChild(header);
+    sheetSection.appendChild(tagBarEl);
+    sheetSection.appendChild(resultDiv);
+    sheetSection.appendChild(editTrans.box);
+    sheetSection.appendChild(memoBox.box);
+
+    popupEl.appendChild(sheetSection);
     applyPopupFont(popupEl);
     document.body.appendChild(popupEl);
 

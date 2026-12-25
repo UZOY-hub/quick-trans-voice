@@ -260,6 +260,16 @@
     .voice-settings-body.is-collapsed {
       display: none;
     }
+    .manual-input-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    #manualTranslateBtn {
+      padding: 6px 14px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
     #manualActionBtns {
       display: flex;
       gap: 6px;
@@ -490,9 +500,12 @@
   <section class="sheet-section">
     <div class="field-group">
       <label class="field-label-row" for="manualTextInput">
-        <span>英文または日本文を貼り付け</span>
+        <span>英文または日本文を入力・貼り付け</span>
       </label>
-      <textarea id="manualTextInput" placeholder="貼り付けると自動で翻訳・発音されます"></textarea>
+      <textarea id="manualTextInput" placeholder="貼り付けで自動翻訳"></textarea>
+      <div class="manual-input-actions">
+        <button id="manualTranslateBtn" class="btn-primary" type="button">翻訳</button>
+      </div>
     </div>
 
     <div id="manualActionBtns"></div>

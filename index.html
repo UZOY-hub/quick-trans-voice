@@ -106,8 +106,11 @@
     .home-main {
       flex: 1;
       display: flex;
-      align-items: center;
-      justify-content: center;
+      flex-direction: column;
+      align-items: stretch;
+      justify-content: flex-start;
+      gap: 16px;
+      padding-top: 8px;
       padding-bottom: 40px;
     }
     .home-card {
@@ -361,6 +364,300 @@
     body.light-theme .data-status-msg.is-error {
       color: #b91c1c;
     }
+    .home-manual-card {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--rev-card-bg, #1e293b);
+      border: 1px solid var(--rev-border, #334155);
+      box-sizing: border-box;
+    }
+    body.light-theme .home-manual-card {
+      background: #dfd8d3;
+      border-color: #c2bdbc;
+    }
+    .home-manual-card .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .home-manual-card .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--rev-text-secondary, #cbd5e1);
+      font-weight: 600;
+      margin: 0;
+    }
+    body.light-theme .home-manual-card .field-label-row {
+      color: #635551;
+    }
+    .manual-textarea,
+    .manual-trans-input,
+    .manual-memo-textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: none;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 13px;
+      line-height: 1.45;
+      box-sizing: border-box;
+      font-family: inherit;
+    }
+    body.light-theme .manual-textarea,
+    body.light-theme .manual-trans-input,
+    body.light-theme .manual-memo-textarea {
+      background: #cac1bd;
+      color: #453936;
+    }
+    .manual-textarea {
+      min-height: 72px;
+      max-height: 150px;
+      resize: vertical;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    .manual-textarea::placeholder,
+    .manual-memo-textarea::placeholder {
+      color: #94a3b8;
+    }
+    body.light-theme .manual-textarea::placeholder,
+    body.light-theme .manual-memo-textarea::placeholder {
+      color: #635551;
+    }
+    .manual-input-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+    .home-manual-card button {
+      padding: 7px 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      font-family: inherit;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+    #manualTranslateBtn {
+      padding: 7px 16px;
+    }
+    #manualActionBtns {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    #manualActionBtns:empty {
+      display: none;
+    }
+    #manualActionBtns button {
+      flex: 0 0 auto;
+      padding: 6px 11px;
+      font-size: 12px;
+      border-radius: 8px;
+    }
+    .btn-primary {
+      background: #3b82f6;
+      color: #ffffff;
+    }
+    .btn-primary:hover {
+      background: #2563eb;
+    }
+    body.light-theme .btn-primary {
+      background: #e5833d;
+      color: #ffffff;
+    }
+    body.light-theme .btn-primary:hover {
+      background: #d47028;
+    }
+    .btn-secondary {
+      background: #334155;
+      color: #f8fafc;
+    }
+    body.light-theme .btn-secondary {
+      background: #bab2af;
+      color: #453936;
+    }
+    .btn-accent {
+      background: #0ea5e9;
+      color: #ffffff;
+    }
+    .btn-accent:hover {
+      background: #0284c7;
+    }
+    .speak-en-action {
+      background: #3b82f6;
+      color: #ffffff;
+    }
+    .speak-en-action:hover {
+      background: #2563eb;
+    }
+    .btn-fav-save {
+      background: #16a34a;
+      color: #ffffff;
+    }
+    .btn-fav-save:hover {
+      background: #15803d;
+    }
+    .manual-tag-bar {
+      flex-wrap: wrap;
+      gap: 5px;
+      padding: 8px;
+      border-radius: 8px;
+      background: #0f172a;
+    }
+    body.light-theme .manual-tag-bar {
+      background: #cac1bd;
+    }
+    #manualTagBar button {
+      background: #1e293b;
+      color: #f8fafc;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    #manualTagBar button.is-selected {
+      background: #3b82f6;
+      color: #ffffff;
+    }
+    body.light-theme #manualTagBar button {
+      background: #dfd8d3;
+      color: #453936;
+    }
+    body.light-theme #manualTagBar button.is-selected {
+      background: #e5833d;
+      color: #ffffff;
+    }
+    #manualTranslationBox {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #0f172a;
+      max-height: 180px;
+      overflow-y: auto;
+      display: none;
+    }
+    body.light-theme #manualTranslationBox {
+      background: #cac1bd;
+    }
+    #manualTranslationLabel {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+    body.light-theme #manualTranslationLabel {
+      color: #635551;
+    }
+    #manualTranslationText {
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #f8fafc;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    body.light-theme #manualTranslationText {
+      color: #453936;
+    }
+    .manual-editor-card {
+      padding: 10px;
+      border-radius: 10px;
+      background: #0f172a;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    body.light-theme .manual-editor-card {
+      background: #cac1bd;
+    }
+    .manual-editor-card--trans {
+      border: 1px solid #3b82f6;
+    }
+    .manual-editor-card--memo {
+      border: 1px solid #f59e0b;
+    }
+    .manual-trans-input {
+      background: #1e293b;
+      resize: none;
+      overflow-y: auto;
+      min-height: 36px;
+      max-height: 160px;
+    }
+    body.light-theme .manual-trans-input {
+      background: #dfd8d3;
+    }
+    .manual-memo-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #fde68a;
+    }
+    body.light-theme .manual-memo-title {
+      color: #6e2c00;
+    }
+    .manual-memo-textarea {
+      background: #1e293b;
+      resize: vertical;
+    }
+    body.light-theme .manual-memo-textarea {
+      background: #dfd8d3;
+    }
+    .manual-editor-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .manual-editor-save-btn {
+      padding: 5px 12px;
+      font-size: 12px;
+      border-radius: 6px;
+    }
+    .manual-editor-save-btn--trans {
+      background: #3b82f6;
+      color: #ffffff;
+    }
+    .manual-editor-save-btn--trans:hover {
+      background: #2563eb;
+    }
+    .manual-editor-save-btn--memo {
+      background: #f59e0b;
+      color: #0f172a;
+    }
+    .manual-editor-feedback {
+      font-size: 11.5px;
+    }
+    .manual-editor-feedback--trans {
+      color: #93c5fd;
+    }
+    body.light-theme .manual-editor-feedback--trans {
+      color: #1d4ed8;
+    }
+    .manual-editor-feedback--memo {
+      color: #fcd34d;
+    }
+    body.light-theme .manual-editor-feedback--memo {
+      color: #92400e;
+    }
+    #manualStatus {
+      font-size: 12px;
+      color: #94a3b8;
+      min-height: 16px;
+      line-height: 1.4;
+    }
+    #manualStatus:empty {
+      display: none;
+    }
+    body.light-theme #manualStatus {
+      color: #635551;
+    }
   </style>
 </head>
 <body>
@@ -385,6 +682,55 @@
           <button id="openListeningBtn" class="nav-shortcut-btn" type="button">🎧 リスニング</button>
         </div>
       </nav>
+
+      <section class="home-manual-card" aria-label="手動翻訳">
+        <div class="field-group">
+          <label class="field-label-row" for="manualTextInput">
+            <span>英文または日本文を入力・貼り付け</span>
+          </label>
+          <textarea id="manualTextInput" class="manual-textarea" placeholder="貼り付けで自動翻訳・発音、または入力して「翻訳」"></textarea>
+          <div class="manual-input-actions">
+            <button id="manualTranslateBtn" class="btn-primary" type="button">翻訳</button>
+          </div>
+        </div>
+
+        <div id="manualActionBtns"></div>
+        <div id="manualTagBar" class="manual-tag-bar" style="display:none;"></div>
+
+        <div id="manualTranslationBox">
+          <div id="manualTranslationLabel"></div>
+          <div id="manualTranslationText"></div>
+        </div>
+
+        <div id="manualTransEditorBox" class="manual-editor-card manual-editor-card--trans" style="display:none;">
+          <textarea
+            id="manualTransInput"
+            class="manual-trans-input"
+            rows="1"
+            aria-label="翻訳文を上書き編集"
+          ></textarea>
+          <div class="manual-editor-actions">
+            <button id="manualTransSaveBtn" class="manual-editor-save-btn manual-editor-save-btn--trans" type="button">保存</button>
+            <span id="manualTransFeedback" class="manual-editor-feedback manual-editor-feedback--trans"></span>
+          </div>
+        </div>
+
+        <div id="manualMemoEditorBox" class="manual-editor-card manual-editor-card--memo" style="display:none;">
+          <div class="manual-memo-title">📝 メモ</div>
+          <textarea
+            id="manualMemoTextarea"
+            class="manual-memo-textarea"
+            rows="2"
+            placeholder="メモを入力..."
+          ></textarea>
+          <div class="manual-editor-actions">
+            <button id="manualMemoSaveBtn" class="manual-editor-save-btn manual-editor-save-btn--memo" type="button">保存</button>
+            <span id="manualMemoFeedback" class="manual-editor-feedback manual-editor-feedback--memo"></span>
+          </div>
+        </div>
+
+        <div id="manualStatus"></div>
+      </section>
     </main>
   </div>
 
@@ -450,6 +796,7 @@
     </div>
   </div>
 
+  <script src="favorites.js"></script>
   <script src="index.js"></script>
 </body>
 </html>

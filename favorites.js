@@ -4007,7 +4007,9 @@ async function updateListDailyCountBadge() {
     });
     countAnchor.insertAdjacentElement("afterend", dailyBadge);
   }
-  dailyBadge.textContent = `本日追加 ${todayCount} / ${DAILY_ADD_LIMIT}件`;
+  dailyBadge.innerHTML =
+    `<span class="daily-badge-full">本日追加 ${todayCount} / ${DAILY_ADD_LIMIT}件</span>` +
+    `<span class="daily-badge-compact">追加 ${todayCount}件</span>`;
   syncDailyBadgeStyle(dailyBadge, todayCount);
 }
 
