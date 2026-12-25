@@ -354,19 +354,19 @@
   function renderSpeechActionButtons(originalText, sourceIsJa) {
     if (sourceIsJa) {
       dom.manualActionBtns.appendChild(
-        createActionButton("🔊 原文 (JA)", "btn-primary", () => {
+        createActionButton("🔊 原文 (JA)", "btn-accent speak-mini-btn", () => {
           speakWithCurrentSettings(originalText, "ja-JP");
         })
       );
       dom.manualActionBtns.appendChild(
-        createActionButton("🔊 訳文 (EN)", "btn-accent", () => {
+        createActionButton("🔊 訳文 (EN)", "btn-accent speak-mini-btn", () => {
           speakWithCurrentSettings(currentManualTranslatedText, "en-US");
         })
       );
       return;
     }
 
-    const enBtn = createActionButton("🔊 発音 (EN)", "btn-primary", () => {
+    const enBtn = createActionButton("🔊 発音 (EN)", "btn-accent speak-mini-btn", () => {
       speakWithCurrentSettings(originalText, "en-US");
     });
     enBtn.classList.add("speak-en-action");
