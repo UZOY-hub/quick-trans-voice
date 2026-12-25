@@ -1857,8 +1857,15 @@
     if (hasChromeStorageLocal()) {
       bindNavButton(dom.navFavoritesBtn, "favorites.html");
       bindNavButton(dom.navReviewBtn, "review.html");
-    } else if (dom.navShortcutsSection) {
-      dom.navShortcutsSection.style.display = "none";
+    } else {
+      if (dom.navFavoritesBtn) dom.navFavoritesBtn.style.display = "none";
+      if (dom.navReviewBtn) {
+        dom.navReviewBtn.addEventListener("click", () => {
+          window.location.href = "review.html";
+        });
+      }
+      const navGrid = dom.navShortcutsSection?.querySelector(".shortcut-nav-grid");
+      if (navGrid) navGrid.style.gridTemplateColumns = "1fr";
     }
 
     if (dom.themeToggleBtn) {

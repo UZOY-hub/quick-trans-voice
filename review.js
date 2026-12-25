@@ -57,7 +57,12 @@ const dailyGoalProgress = document.getElementById("dailyGoalProgress");
 const dailyGoalProgressFill = document.getElementById("dailyGoalProgressFill");
 
 function applyReviewTheme(theme) {
-  document.body.classList.toggle("light-theme", theme === "light");
+  const isLight = theme === "light";
+  document.body.classList.toggle("light-theme", isLight);
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute("content", isLight ? "#b3adaa" : "#0f172a");
+  }
 }
 
 getReviewStorage({ themeMode: "dark" })
@@ -68,11 +73,13 @@ getReviewStorage({ themeMode: "dark" })
     console.error("テーマ設定を読み込めませんでした。", error);
   });
 
-chrome.storage.onChanged.addListener((changes, areaName) => {
-  if (areaName === "local" && changes.themeMode) {
-    applyReviewTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
-  }
-});
+if (hasChromeStorageLocal() && chrome.storage.onChanged) {
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === "local" && changes.themeMode) {
+      applyReviewTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
+    }
+  });
+}
 
 let cachedVoices = [];
 
@@ -215,34 +222,67 @@ function scrollToPageBottomIfContentOverflows(element) {
   });
 }
 
-function hasReviewLocalStorage() {
+function hasChromeStorageLocal() {
   return typeof chrome !== "undefined" && Boolean(chrome.storage && chrome.storage.local);
 }
 
+function hasReviewLocalStorage() {
+  if (hasChromeStorageLocal()) return true;
+  try {
+    return typeof localStorage !== "undefined";
+  } catch (_) {
+    return false;
+  }
+}
+
 function getReviewStorage(defaults) {
-  return new Promise((resolve, reject) => {
-    chrome.storage.local.get(defaults, (prefs) => {
-      const error = chrome.runtime && chrome.runtime.lastError;
-      if (error) {
-        reject(new Error(error.message));
-        return;
-      }
-      resolve(prefs);
+  if (hasChromeStorageLocal()) {
+    return new Promise((resolve, reject) => {
+      chrome.storage.local.get(defaults, (prefs) => {
+        const error = chrome.runtime && chrome.runtime.lastError;
+        if (error) {
+          reject(new Error(error.message));
+          return;
+        }
+        resolve(prefs);
+      });
     });
-  });
+  }
+  const result = { ...(defaults && typeof defaults === "object" ? defaults : {}) };
+  try {
+    Object.keys(result).forEach((key) => {
+      const raw = localStorage.getItem(key);
+      if (raw !== null) {
+        result[key] = JSON.parse(raw);
+      }
+    });
+  } catch (_) {
+    // Fallback to defaults if localStorage is unavailable or malformed
+  }
+  return Promise.resolve(result);
 }
 
 function setReviewStorage(values) {
-  return new Promise((resolve, reject) => {
-    chrome.storage.local.set(values, () => {
-      const error = chrome.runtime && chrome.runtime.lastError;
-      if (error) {
-        reject(new Error(error.message));
-        return;
-      }
-      resolve();
+  if (hasChromeStorageLocal()) {
+    return new Promise((resolve, reject) => {
+      chrome.storage.local.set(values, () => {
+        const error = chrome.runtime && chrome.runtime.lastError;
+        if (error) {
+          reject(new Error(error.message));
+          return;
+        }
+        resolve();
+      });
     });
-  });
+  }
+  try {
+    Object.keys(values || {}).forEach((key) => {
+      localStorage.setItem(key, JSON.stringify(values[key]));
+    });
+    return Promise.resolve();
+  } catch (error) {
+    return Promise.reject(error);
+  }
 }
 
 async function saveSharedVoicePrefs() {
@@ -2452,15 +2492,29 @@ jaRateRange?.addEventListener("change", () => {
   void saveReviewVoicePrefs();
 });
 
-backToListBtn.addEventListener("click", () => {
-  window.open(chrome.runtime.getURL("favorites.html"), "_blank");
-});
-
 const openListeningFromReviewBtn = document.getElementById("openListeningFromReviewBtn");
-if (openListeningFromReviewBtn) {
-  openListeningFromReviewBtn.addEventListener("click", () => {
-    window.open(chrome.runtime.getURL("listening.html"), "_blank");
+if (hasChromeStorageLocal()) {
+  backToListBtn.addEventListener("click", () => {
+    window.open(chrome.runtime.getURL("favorites.html"), "_blank");
   });
+  if (openListeningFromReviewBtn) {
+    openListeningFromReviewBtn.addEventListener("click", () => {
+      window.open(chrome.runtime.getURL("listening.html"), "_blank");
+    });
+  }
+} else {
+  if (backToListBtn) {
+    backToListBtn.style.display = "none";
+  }
+  const navGrid = backToListBtn?.closest(".shortcut-nav-grid");
+  if (navGrid) {
+    navGrid.style.gridTemplateColumns = "1fr";
+  }
+  if (openListeningFromReviewBtn) {
+    openListeningFromReviewBtn.addEventListener("click", () => {
+      window.location.href = "listening.html";
+    });
+  }
 }
 
 document.addEventListener("keydown", (e) => {
@@ -2704,6 +2758,16 @@ async function initReviewPage() {
       }
     });
   }
+}
+
+if (
+  !hasChromeStorageLocal() &&
+  (window.location.protocol === "https:" || window.location.protocol === "http:") &&
+  "serviceWorker" in navigator
+) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
 }
 
 initReviewPage();
