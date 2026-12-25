@@ -32,7 +32,7 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["favorites.js", "content.js"],
+      "js": ["shared-common.js", "favorites-store.js", "content.js"],
       "all_frames": true
     }
   ]

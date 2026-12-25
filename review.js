@@ -10,12 +10,12 @@ const REVIEW_SUB_TAG_FILTER_KEY = "qtvReviewSubTagFilter";
 const REVIEW_SELECTED_TAGS_KEY = "qtvReviewSelectedTags";
 const REVIEW_DIRECTION_KEY = "qtvReviewDirection";
 const REVIEW_SHUFFLE_KEY = "qtvReviewShuffleEnabled";
-const SHARED_VOICE_PREFS_KEY = "qtvSharedVoicePrefs";
+const SHARED_VOICE_PREFS_KEY = QtvCommon.SHARED_VOICE_PREFS_KEY;
 const ALL_TAGS_TOKEN = "__ALL__";
 const UNTAGGED_TOKEN = "__UNTAGGED__";
-const REVIEW_NO_CHILD_TAG_PREFIX = "__NO_CHILD__:";
-const VOICE_SAMPLE_TEXT_EN = "Hello, this is a voice test.";
-const VOICE_SAMPLE_TEXT_JA = "こんにちは、これは音声テストです";
+const REVIEW_NO_CHILD_TAG_PREFIX = QtvCommon.NO_CHILD_TAG_PREFIX;
+const VOICE_SAMPLE_TEXT_EN = QtvCommon.VOICE_SAMPLE_TEXT_EN;
+const VOICE_SAMPLE_TEXT_JA = QtvCommon.VOICE_SAMPLE_TEXT_JA;
 const DEFAULT_DAILY_GOAL = 15;
 const DEFAULT_QUIZ_TIME_LIMIT = 10;
 
@@ -59,42 +59,16 @@ const dailyGoalProgressFill = document.getElementById("dailyGoalProgressFill");
 const reviewThemeToggleBtn = document.getElementById("themeToggleBtn");
 
 function applyReviewTheme(theme) {
-  const isLight = theme === "light";
-  document.body.classList.toggle("light-theme", isLight);
-  const themeMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) {
-    themeMeta.setAttribute("content", isLight ? "#b3adaa" : "#0f172a");
+  QtvCommon.applyTheme(theme, { toggleBtn: reviewThemeToggleBtn, updateThemeMeta: true });
+}
+
+QtvCommon.initThemeSync({
+  toggleBtn: reviewThemeToggleBtn,
+  updateThemeMeta: true,
+  onError: (phase, error) => {
+    if (phase === "load") console.error("テーマ設定を読み込めませんでした。", error);
   }
-  if (reviewThemeToggleBtn) {
-    reviewThemeToggleBtn.textContent = isLight ? "ダークに切替" : "ライトに切替";
-  }
-}
-
-if (reviewThemeToggleBtn) {
-  reviewThemeToggleBtn.addEventListener("click", () => {
-    const nextTheme = document.body.classList.contains("light-theme") ? "dark" : "light";
-    applyReviewTheme(nextTheme);
-    setReviewStorage({ themeMode: nextTheme }).catch(() => {});
-  });
-}
-
-getReviewStorage({ themeMode: "light" })
-  .then((res) => {
-    applyReviewTheme(res.themeMode === "dark" ? "dark" : "light");
-  })
-  .catch((error) => {
-    console.error("テーマ設定を読み込めませんでした。", error);
-  });
-
-if (hasChromeStorageLocal() && chrome.storage.onChanged) {
-  chrome.storage.onChanged.addListener((changes, areaName) => {
-    if (areaName === "local" && changes.themeMode) {
-      applyReviewTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
-    }
-  });
-}
-
-let cachedVoices = [];
+});
 
 let allItems = [];
 let customTags = [];
@@ -236,66 +210,19 @@ function scrollToPageBottomIfContentOverflows(element) {
 }
 
 function hasChromeStorageLocal() {
-  return typeof chrome !== "undefined" && Boolean(chrome.storage && chrome.storage.local);
+  return QtvCommon.hasChromeStorageLocal();
 }
 
 function hasReviewLocalStorage() {
-  if (hasChromeStorageLocal()) return true;
-  try {
-    return typeof localStorage !== "undefined";
-  } catch (_) {
-    return false;
-  }
+  return hasChromeStorageLocal() || QtvCommon.hasLocalStorage();
 }
 
 function getReviewStorage(defaults) {
-  if (hasChromeStorageLocal()) {
-    return new Promise((resolve, reject) => {
-      chrome.storage.local.get(defaults, (prefs) => {
-        const error = chrome.runtime && chrome.runtime.lastError;
-        if (error) {
-          reject(new Error(error.message));
-          return;
-        }
-        resolve(prefs);
-      });
-    });
-  }
-  const result = { ...(defaults && typeof defaults === "object" ? defaults : {}) };
-  try {
-    Object.keys(result).forEach((key) => {
-      const raw = localStorage.getItem(key);
-      if (raw !== null) {
-        result[key] = JSON.parse(raw);
-      }
-    });
-  } catch (_) {
-    // Fallback to defaults if localStorage is unavailable or malformed
-  }
-  return Promise.resolve(result);
+  return QtvCommon.getStorage(defaults, { rejectOnError: true });
 }
 
 function setReviewStorage(values) {
-  if (hasChromeStorageLocal()) {
-    return new Promise((resolve, reject) => {
-      chrome.storage.local.set(values, () => {
-        const error = chrome.runtime && chrome.runtime.lastError;
-        if (error) {
-          reject(new Error(error.message));
-          return;
-        }
-        resolve();
-      });
-    });
-  }
-  try {
-    Object.keys(values || {}).forEach((key) => {
-      localStorage.setItem(key, JSON.stringify(values[key]));
-    });
-    return Promise.resolve();
-  } catch (error) {
-    return Promise.reject(error);
-  }
+  return QtvCommon.setStorage(values);
 }
 
 async function saveSharedVoicePrefs() {
@@ -456,11 +383,7 @@ if (dailyGoalInput) {
 }
 
 function loadVoices() {
-  const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-  if (voices && voices.length > 0) {
-    cachedVoices = voices;
-  }
-  return cachedVoices;
+  return QtvCommon.loadVoices();
 }
 
 async function loadAutoSpeakPrefs() {
@@ -538,10 +461,7 @@ function saveReviewSelectionPref(key, value) {
 }
 
 function clampReviewRate(rate, fallback = 0.98) {
-  if (rate === null || rate === undefined || rate === "") return fallback;
-  const num = Number(rate);
-  if (!Number.isFinite(num)) return fallback;
-  return Math.min(2.0, Math.max(0.5, Math.round(num * 100) / 100));
+  return QtvCommon.clampRate(rate, fallback);
 }
 
 function shuffleReviewArray(items) {
@@ -568,26 +488,10 @@ async function loadReviewShuffleAndVoicePrefs() {
       [SHARED_VOICE_PREFS_KEY]: null
     });
     reviewShuffleMode = normalizeReviewShuffleMode(prefs[REVIEW_SHUFFLE_KEY]);
-    const baseRate = clampReviewRate(prefs.speechRate, 0.98);
-    const sharedVoicePrefs = prefs[SHARED_VOICE_PREFS_KEY];
-    reviewVoicePrefs = {
-      enVoice: sharedVoicePrefs && typeof sharedVoicePrefs.enVoice === "string"
-        ? sharedVoicePrefs.enVoice
-        : typeof prefs.qtvReviewEnVoice === "string" && prefs.qtvReviewEnVoice
-          ? prefs.qtvReviewEnVoice
-          : String(prefs.customVoiceEn || ""),
-      jaVoice: sharedVoicePrefs && typeof sharedVoicePrefs.jaVoice === "string"
-        ? sharedVoicePrefs.jaVoice
-        : typeof prefs.qtvReviewJaVoice === "string" && prefs.qtvReviewJaVoice
-          ? prefs.qtvReviewJaVoice
-          : String(prefs.customVoiceJa || ""),
-      enRate: sharedVoicePrefs
-        ? clampReviewRate(sharedVoicePrefs.enRate, baseRate)
-        : clampReviewRate(prefs.qtvReviewEnRate, baseRate),
-      jaRate: sharedVoicePrefs
-        ? clampReviewRate(sharedVoicePrefs.jaRate, baseRate)
-        : clampReviewRate(prefs.qtvReviewJaRate, baseRate)
-    };
+    reviewVoicePrefs = QtvCommon.resolveSharedVoicePrefs(prefs, {
+      defaultEnRate: 0.98,
+      defaultJaRate: 0.98
+    });
   } catch (error) {
     console.error("Failed to load review shuffle/voice settings.", error);
   }
@@ -621,28 +525,7 @@ async function saveReviewShufflePref() {
 }
 
 function populateReviewVoiceSelect(selectEl, langPrefix, currentValue) {
-  if (!selectEl) return;
-  const voices = loadVoices();
-  selectEl.innerHTML = "";
-
-  const autoOpt = document.createElement("option");
-  autoOpt.value = "";
-  autoOpt.textContent = "自動選択（おすすめ優先）";
-  selectEl.appendChild(autoOpt);
-
-  voices
-    .filter((voice) => voice.lang && voice.lang.toLowerCase().startsWith(langPrefix))
-    .forEach((voice) => {
-      const option = document.createElement("option");
-      option.value = voice.name;
-      option.textContent = `${voice.name} (${voice.lang})`;
-      option.selected = voice.name === currentValue;
-      selectEl.appendChild(option);
-    });
-
-  if (currentValue && selectEl.value !== currentValue) {
-    selectEl.value = "";
-  }
+  QtvCommon.populateVoiceSelect(selectEl, langPrefix, currentValue);
 }
 
 function syncReviewVoiceSettingsUI() {
@@ -656,37 +539,13 @@ function syncReviewVoiceSettingsUI() {
 }
 
 function speakPreviewSample(side) {
-  if (!window.speechSynthesis) return;
-  window.speechSynthesis.cancel();
-
-  const isEn = side === "en";
-  const utterance = new SpeechSynthesisUtterance(
-    isEn ? VOICE_SAMPLE_TEXT_EN : VOICE_SAMPLE_TEXT_JA
-  );
-  utterance.lang = isEn ? "en-US" : "ja-JP";
-  utterance.rate = isEn ? reviewVoicePrefs.enRate : reviewVoicePrefs.jaRate;
-  const voice = pickVoice(utterance.lang);
-  if (voice) utterance.voice = voice;
-  window.speechSynthesis.speak(utterance);
+  QtvCommon.speakPreviewSample(side, reviewVoicePrefs);
 }
 
 function pickVoice(targetLang) {
-  const voices = loadVoices();
-  if (!voices || voices.length === 0) return null;
-
-  const isEn = targetLang.toLowerCase().startsWith("en");
+  const isEn = String(targetLang || "").toLowerCase().startsWith("en");
   const customName = isEn ? reviewVoicePrefs.enVoice : reviewVoicePrefs.jaVoice;
-  if (customName) {
-    const exact = voices.find((v) => v.name === customName);
-    if (exact) return exact;
-  }
-
-  const prefix = targetLang.split("-")[0].toLowerCase();
-  const matched = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
-  if (matched.length === 0) return null;
-
-  const googleMatch = matched.find((v) => v.name.toLowerCase().includes("google"));
-  return googleMatch || matched[0];
+  return QtvCommon.pickVoice(targetLang, customName, { mode: "google-first" });
 }
 
 function speakText(text, lang) {
@@ -760,24 +619,16 @@ function isCardDue(item, nowMs = Date.now()) {
 }
 
 function sortParentTagsByOrder(parents) {
-  const orderMap = new Map(parentTagOrder.map((tag, index) => [tag, index]));
-  return [...parents].sort((a, b) => {
-    const aIndex = orderMap.has(a) ? orderMap.get(a) : Number.MAX_SAFE_INTEGER;
-    const bIndex = orderMap.has(b) ? orderMap.get(b) : Number.MAX_SAFE_INTEGER;
-    return aIndex - bIndex;
-  });
+  return QtvCommon.sortByOrderList(parents, parentTagOrder);
 }
 
 function sortChildNamesByOrder(parentTag, childNames) {
   const orderList = Array.isArray(childTagOrder[parentTag]) ? childTagOrder[parentTag] : [];
-  const orderMap = new Map(
-    orderList.map((fullTag, index) => [fullTag.slice(fullTag.indexOf("/") + 1), index])
+  return QtvCommon.sortByOrderList(
+    childNames,
+    orderList,
+    (fullTag) => fullTag.slice(fullTag.indexOf("/") + 1)
   );
-  return [...childNames].sort((a, b) => {
-    const aIndex = orderMap.has(a) ? orderMap.get(a) : Number.MAX_SAFE_INTEGER;
-    const bIndex = orderMap.has(b) ? orderMap.get(b) : Number.MAX_SAFE_INTEGER;
-    return aIndex - bIndex;
-  });
 }
 
 function parseTagHierarchy(rawTags) {
@@ -834,13 +685,11 @@ function getAvailableReviewTagTokens() {
 }
 
 function getReviewNoChildTagKey(parentName) {
-  return `${REVIEW_NO_CHILD_TAG_PREFIX}${parentName}`;
+  return QtvCommon.makeNoChildTagKey(parentName);
 }
 
 function getReviewNoChildParentName(key) {
-  const value = String(key || "");
-  if (!value.startsWith(REVIEW_NO_CHILD_TAG_PREFIX)) return null;
-  return value.slice(REVIEW_NO_CHILD_TAG_PREFIX.length).trim() || null;
+  return QtvCommon.parseNoChildTagKey(key);
 }
 
 function getReviewAllAvailableTagKeys() {
@@ -1036,20 +885,12 @@ function getReviewChildSelectionTokens(parentName) {
 }
 
 function getReviewTokenParentName(token) {
-  const noChildParent = getReviewNoChildParentName(token);
-  if (noChildParent) return noChildParent;
-  const slashIndex = String(token || "").indexOf("/");
-  return slashIndex > 0 ? token.slice(0, slashIndex).trim() : null;
+  return QtvCommon.getParentNameFromTagKey(token);
 }
 
 function collectReviewExpandedParentsFromDraft() {
-  const expanded = new Set();
-  if (!draftSelectedReviewTags || draftSelectedReviewTags.has(ALL_TAGS_TOKEN)) return expanded;
-  draftSelectedReviewTags.forEach((token) => {
-    const parentName = getReviewTokenParentName(token);
-    if (parentName) expanded.add(parentName);
-  });
-  return expanded;
+  if (!draftSelectedReviewTags || draftSelectedReviewTags.has(ALL_TAGS_TOKEN)) return new Set();
+  return QtvCommon.collectParentNamesForChildKeys(draftSelectedReviewTags);
 }
 
 function isReviewDraftTokenChecked(token) {
@@ -2549,27 +2390,12 @@ jaRateRange?.addEventListener("change", () => {
 });
 
 const openListeningFromReviewBtn = document.getElementById("openListeningFromReviewBtn");
-if (hasChromeStorageLocal()) {
-  backToListBtn?.addEventListener("click", () => {
-    window.open(chrome.runtime.getURL("favorites.html"), "_blank");
-  });
-  if (openListeningFromReviewBtn) {
-    openListeningFromReviewBtn.addEventListener("click", () => {
-      window.open(chrome.runtime.getURL("listening.html"), "_blank");
-    });
-  }
-} else {
-  if (backToListBtn) {
-    backToListBtn.addEventListener("click", () => {
-      window.location.href = "favorites.html";
-    });
-  }
-  if (openListeningFromReviewBtn) {
-    openListeningFromReviewBtn.addEventListener("click", () => {
-      window.location.href = "listening.html";
-    });
-  }
-}
+backToListBtn?.addEventListener("click", () => {
+  QtvCommon.navigateToPage("favorites.html", { newTab: true });
+});
+openListeningFromReviewBtn?.addEventListener("click", () => {
+  QtvCommon.navigateToPage("listening.html", { newTab: true });
+});
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && reviewTagModalBackdrop?.classList.contains("is-open")) {
@@ -2667,12 +2493,9 @@ document.addEventListener("keydown", (e) => {
 
 async function initReviewPage() {
   loadVoices();
-  if (window.speechSynthesis) {
-    window.speechSynthesis.onvoiceschanged = () => {
-      loadVoices();
-      syncReviewVoiceSettingsUI();
-    };
-  }
+  QtvCommon.onVoicesChanged(() => {
+    syncReviewVoiceSettingsUI();
+  });
 
   const [autoSpeakPrefs] = await Promise.all([
     loadAutoSpeakPrefs(),
@@ -2814,13 +2637,9 @@ async function initReviewPage() {
   }
 }
 
-if (
-  !hasChromeStorageLocal() &&
-  (window.location.protocol === "https:" || window.location.protocol === "http:") &&
-  "serviceWorker" in navigator
-) {
+if (!hasChromeStorageLocal()) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch(() => {});
+    QtvCommon.registerServiceWorker({ onlyWhenNoExtensionStorage: true });
   });
 }
 

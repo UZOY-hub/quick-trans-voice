@@ -2,11 +2,11 @@
   "use strict";
 
   const LISTENING_PREFS_KEY = "qtvListeningPrefs";
-  const SHARED_VOICE_PREFS_KEY = "qtvSharedVoicePrefs";
+  const SHARED_VOICE_PREFS_KEY = QtvCommon.SHARED_VOICE_PREFS_KEY;
   const UNTAGGED_KEY = "__UNTAGGED__";
-  const NO_CHILD_TAG_PREFIX = "__NO_CHILD__:";
-  const VOICE_SAMPLE_TEXT_EN = "Hello, this is a voice test.";
-  const VOICE_SAMPLE_TEXT_JA = "こんにちは、これは音声テストです";
+  const NO_CHILD_TAG_PREFIX = QtvCommon.NO_CHILD_TAG_PREFIX;
+  const VOICE_SAMPLE_TEXT_EN = QtvCommon.VOICE_SAMPLE_TEXT_EN;
+  const VOICE_SAMPLE_TEXT_JA = QtvCommon.VOICE_SAMPLE_TEXT_JA;
 
   const PLAYBACK_MODE_LABELS = {
     "en-ja": "英→日",
@@ -85,7 +85,6 @@
     themeToggleBtn: document.getElementById("themeToggleBtn")
   };
 
-  let cachedVoices = [];
   let allItems = [];
   let customTags = [];
   let parentTagOrder = [];
@@ -125,71 +124,23 @@
   // --- Storage & Utility Helpers ---
 
   function hasChromeStorageLocal() {
-    return typeof chrome !== "undefined" && Boolean(chrome.storage && chrome.storage.local);
+    return QtvCommon.hasChromeStorageLocal();
   }
 
   function storageGetLocal(defaults) {
-    if (!hasChromeStorageLocal()) {
-      const result = {};
-      Object.entries(defaults || {}).forEach(([key, fallbackValue]) => {
-        try {
-          const raw = typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
-          result[key] = raw !== null ? JSON.parse(raw) : fallbackValue;
-        } catch (_) {
-          result[key] = fallbackValue;
-        }
-      });
-      return Promise.resolve(result);
-    }
-    return new Promise((resolve) => {
-      try {
-        chrome.storage.local.get(defaults, (res) => {
-          const error = chrome.runtime && chrome.runtime.lastError;
-          resolve(error ? null : res);
-        });
-      } catch (_) {
-        resolve(null);
-      }
-    });
+    return QtvCommon.getStorage(defaults, { nullOnError: true });
   }
 
   function storageSetLocal(payload) {
-    if (!hasChromeStorageLocal()) {
-      try {
-        if (typeof localStorage !== "undefined") {
-          Object.entries(payload || {}).forEach(([key, value]) => {
-            localStorage.setItem(key, JSON.stringify(value));
-          });
-        }
-        return Promise.resolve();
-      } catch (error) {
-        return Promise.reject(error);
-      }
-    }
-    return new Promise((resolve, reject) => {
-      try {
-        chrome.storage.local.set(payload, () => {
-          const error = chrome.runtime && chrome.runtime.lastError;
-          if (error) reject(new Error(error.message));
-          else resolve();
-        });
-      } catch (error) {
-        reject(error);
-      }
-    });
+    return QtvCommon.setStorage(payload);
   }
 
   function getExtensionPageUrl(filename) {
-    if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getURL) {
-      return chrome.runtime.getURL(filename);
-    }
-    return filename;
+    return QtvCommon.getExtensionPageUrl(filename);
   }
 
   function clampSpeechRate(rate, fallback = 0.98) {
-    const num = Number(rate);
-    if (!Number.isFinite(num)) return fallback;
-    return Math.min(2.0, Math.max(0.5, Math.round(num * 100) / 100));
+    return QtvCommon.clampRate(rate, fallback);
   }
 
   function clampPauseMs(ms) {
@@ -210,15 +161,7 @@
   // --- Theme & Preferences ---
 
   function applyListeningTheme(theme) {
-    const isLight = theme === "light";
-    document.body.classList.toggle("light-theme", isLight);
-    if (dom.themeToggleBtn) {
-      dom.themeToggleBtn.textContent = isLight ? "ダークに切替" : "ライトに切替";
-    }
-    const themeColorMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeColorMeta) {
-      themeColorMeta.setAttribute("content", isLight ? "#b3adaa" : "#0f172a");
-    }
+    QtvCommon.applyTheme(theme, { toggleBtn: dom.themeToggleBtn, updateThemeMeta: true });
   }
 
   function initThemeSync() {
@@ -226,13 +169,11 @@
       if (!res) return;
       applyListeningTheme(res.themeMode === "dark" ? "dark" : "light");
     });
-    if (hasChromeStorageLocal() && chrome.storage.onChanged) {
-      chrome.storage.onChanged.addListener((changes, areaName) => {
-        if (areaName === "local" && changes.themeMode) {
-          applyListeningTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
-        }
-      });
-    }
+    QtvCommon.onStorageChanged((changes, areaName) => {
+      if (areaName === "local" && changes.themeMode) {
+        applyListeningTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
+      }
+    });
   }
 
   async function loadExtensionVoiceDefaults() {
@@ -330,69 +271,15 @@
   // --- Speech Synthesis & Voice UI ---
 
   function loadVoices() {
-    try {
-      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-      if (voices && voices.length > 0) {
-        cachedVoices = voices;
-      }
-    } catch (_) {}
-    return cachedVoices;
-  }
-
-  function scoreVoiceCandidate(voice) {
-    const name = String(voice.name || "").toLowerCase();
-    const lang = String(voice.lang || "").toLowerCase();
-    let score = 0;
-    if (name.includes("google")) score += 50;
-    if (name.includes("natural") || name.includes("neural") || name.includes("online")) score += 40;
-    if (name.includes("enhanced") || name.includes("premium")) score += 30;
-    if (lang === "en-us" || lang === "ja-jp") score += 15;
-    if (name.includes("espeak") || name.includes("festival")) score -= 50;
-    return score;
+    return QtvCommon.loadVoices();
   }
 
   function pickVoiceForLang(langPrefix, savedName) {
-    const voices = loadVoices();
-    if (!voices || voices.length === 0) return null;
-
-    if (savedName) {
-      const exact = voices.find((v) => v.name === savedName);
-      if (exact) return exact;
-    }
-
-    const matched = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith(langPrefix));
-    if (matched.length === 0) return null;
-
-    const ranked = matched
-      .map((voice) => ({ voice, score: scoreVoiceCandidate(voice) }))
-      .sort((a, b) => b.score - a.score);
-
-    return ranked[0] ? ranked[0].voice : null;
+    return QtvCommon.pickVoice(langPrefix, savedName, { mode: "listening" });
   }
 
   function populateVoiceSelect(selectEl, langPrefix, currentValue) {
-    if (!selectEl) return;
-    const voices = loadVoices();
-    selectEl.innerHTML = "";
-
-    const autoOpt = document.createElement("option");
-    autoOpt.value = "";
-    autoOpt.textContent = "自動選択（おすすめ優先）";
-    selectEl.appendChild(autoOpt);
-
-    voices
-      .filter((v) => v.lang && v.lang.toLowerCase().startsWith(langPrefix))
-      .forEach((v) => {
-        const opt = document.createElement("option");
-        opt.value = v.name;
-        opt.textContent = `${v.name} (${v.lang})`;
-        if (v.name === currentValue) opt.selected = true;
-        selectEl.appendChild(opt);
-      });
-
-    if (currentValue && selectEl.value !== currentValue) {
-      selectEl.value = "";
-    }
+    QtvCommon.populateVoiceSelect(selectEl, langPrefix, currentValue);
   }
 
   function syncVoiceSettingsUI() {
@@ -409,32 +296,19 @@
   // --- Tag Hierarchy & Filtering ---
 
   function makeNoChildTagKey(parentName) {
-    return `${NO_CHILD_TAG_PREFIX}${parentName}`;
+    return QtvCommon.makeNoChildTagKey(parentName);
   }
 
   function parseNoChildTagKey(key) {
-    const str = String(key || "");
-    if (!str.startsWith(NO_CHILD_TAG_PREFIX)) return null;
-    return str.slice(NO_CHILD_TAG_PREFIX.length).trim() || null;
+    return QtvCommon.parseNoChildTagKey(key);
   }
 
   function getParentNameFromTagKey(key) {
-    const str = String(key || "").trim();
-    if (!str || str === UNTAGGED_KEY) return null;
-    const noChildParent = parseNoChildTagKey(str);
-    if (noChildParent) return noChildParent;
-    const slashIdx = str.indexOf("/");
-    return slashIdx > 0 ? str.slice(0, slashIdx).trim() || null : null;
+    return QtvCommon.getParentNameFromTagKey(key);
   }
 
   function collectParentNamesForChildKeys(tagSet) {
-    const parents = new Set();
-    if (!tagSet) return parents;
-    tagSet.forEach((key) => {
-      const parentName = getParentNameFromTagKey(key);
-      if (parentName) parents.add(parentName);
-    });
-    return parents;
+    return QtvCommon.collectParentNamesForChildKeys(tagSet);
   }
 
   function getItemChildNamesForParent(item, parentName) {
@@ -466,12 +340,7 @@
   }
 
   function sortByOrderList(items, orderedKeys, getKey = (x) => x) {
-    const rankMap = new Map((orderedKeys || []).map((key, idx) => [getKey(key), idx]));
-    return [...items].sort((a, b) => {
-      const aRank = rankMap.has(a) ? rankMap.get(a) : Number.MAX_SAFE_INTEGER;
-      const bRank = rankMap.has(b) ? rankMap.get(b) : Number.MAX_SAFE_INTEGER;
-      return aRank - bRank;
-    });
+    return QtvCommon.sortByOrderList(items, orderedKeys, getKey);
   }
 
   function buildTagTreeData() {
@@ -1874,16 +1743,9 @@
     initThemeSync();
     loadVoices();
 
-    if (
-      typeof window !== "undefined" &&
-      window.speechSynthesis &&
-      typeof window.speechSynthesis.addEventListener === "function"
-    ) {
-      window.speechSynthesis.addEventListener("voiceschanged", () => {
-        loadVoices();
-        syncVoiceSettingsUI();
-      });
-    }
+    QtvCommon.onVoicesChanged(() => {
+      syncVoiceSettingsUI();
+    });
 
     const extDefaults = await loadExtensionVoiceDefaults();
     const [savedPrefs, sharedVoicePrefs] = await Promise.all([
@@ -1920,18 +1782,9 @@
     renderCurrentTrackCard();
     wireEvents();
 
-    if (hasChromeStorageLocal() && chrome.storage.onChanged) {
-      chrome.storage.onChanged.addListener(handleStorageChange);
-    }
+    QtvCommon.onStorageChanged(handleStorageChange);
 
-    if (
-      !hasChromeStorageLocal() &&
-      typeof navigator !== "undefined" &&
-      "serviceWorker" in navigator &&
-      (window.location.protocol === "https:" || window.location.protocol === "http:")
-    ) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
-    }
+    QtvCommon.registerServiceWorker({ onlyWhenNoExtensionStorage: true });
   }
 
   initListeningPage();

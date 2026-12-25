@@ -1,10 +1,8 @@
 (() => {
   "use strict";
 
-  const THEME_STORAGE_KEY = "themeMode";
-  const SHARED_VOICE_PREFS_KEY = "qtvSharedVoicePrefs";
+  const SHARED_VOICE_PREFS_KEY = QtvCommon.SHARED_VOICE_PREFS_KEY;
   const VOICE_SETTINGS_COLLAPSED_KEY = "qtvVoiceSettingsCollapsed";
-  const JAPANESE_CHAR_REGEX = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/;
   const DEFAULT_EN_RATE = 0.98;
   const DEFAULT_JA_RATE = 1.0;
 
@@ -45,7 +43,6 @@
   };
 
   let voiceSettingsCollapsed = true;
-  let cachedVoices = [];
   let sharedVoicePrefsSaveCount = 0;
   let isSavingSharedVoicePrefs = false;
   let currentManualSavedItemId = null;
@@ -53,17 +50,15 @@
   let currentManualTranslatedText = "";
 
   function clampRate(rate, fallback = DEFAULT_EN_RATE) {
-    const num = Number(rate);
-    if (!Number.isFinite(num)) return fallback;
-    return Math.min(2.0, Math.max(0.5, num));
+    return QtvCommon.clampRate(rate, fallback);
   }
 
   function hasJapaneseText(text) {
-    return JAPANESE_CHAR_REGEX.test(text);
+    return QtvCommon.hasJapaneseText(text);
   }
 
   function detectLanguage(text) {
-    return hasJapaneseText(text) ? "ja-JP" : "en-US";
+    return QtvCommon.detectLanguage(text);
   }
 
   function isPlainEnterKey(event) {
@@ -81,38 +76,15 @@
     }, durationMs);
   }
 
-  function applyThemeToDocument(theme) {
-    const isLight = theme === "light";
-    document.body.classList.toggle("light-theme", isLight);
-    if (dom.themeToggleBtn) {
-      dom.themeToggleBtn.textContent = isLight ? "ダークに切替" : "ライトに切替";
-    }
-  }
-
   function initThemeSetting() {
-    chrome.storage.local.get({ [THEME_STORAGE_KEY]: "light" }, (data) => {
-      if (chrome.runtime.lastError) {
-        if (dom.statusEl) dom.statusEl.textContent = "テーマ設定を読み込めませんでした。";
-        return;
-      }
-      applyThemeToDocument(data[THEME_STORAGE_KEY] === "dark" ? "dark" : "light");
-    });
-
-    if (dom.themeToggleBtn) {
-      dom.themeToggleBtn.addEventListener("click", () => {
-        const nextTheme = document.body.classList.contains("light-theme") ? "dark" : "light";
-        applyThemeToDocument(nextTheme);
-        chrome.storage.local.set({ [THEME_STORAGE_KEY]: nextTheme }, () => {
-          if (chrome.runtime.lastError && dom.statusEl) {
-            dom.statusEl.textContent = "テーマ設定を保存できませんでした。";
-          }
-        });
-      });
-    }
-
-    chrome.storage.onChanged.addListener((changes, areaName) => {
-      if (areaName === "local" && changes[THEME_STORAGE_KEY]) {
-        applyThemeToDocument(changes[THEME_STORAGE_KEY].newValue === "light" ? "light" : "dark");
+    QtvCommon.initThemeSync({
+      toggleBtn: dom.themeToggleBtn,
+      updateThemeMeta: false,
+      onError: (phase) => {
+        if (!dom.statusEl) return;
+        dom.statusEl.textContent = phase === "load"
+          ? "テーマ設定を読み込めませんでした。"
+          : "テーマ設定を保存できませんでした。";
       }
     });
   }
@@ -147,25 +119,14 @@
     const jaVoice = dom.jaSelect.value;
     const enRate = clampRate(dom.enRateRange ? dom.enRateRange.value : DEFAULT_EN_RATE, DEFAULT_EN_RATE);
     const jaRate = clampRate(dom.jaRateRange ? dom.jaRateRange.value : DEFAULT_JA_RATE, DEFAULT_JA_RATE);
-    const payload = {
-      popupEnabled: Boolean(dom.popupEnabledCheckbox.checked),
-      autoSpeak: Boolean(dom.autoSpeakCheckbox.checked),
-      customVoiceEn: enVoice,
-      customVoiceJa: jaVoice,
-      speechRate: enRate,
-      speechRateJa: jaRate,
-      qtvReviewEnVoice: enVoice,
-      qtvReviewJaVoice: jaVoice,
-      qtvReviewEnRate: enRate,
-      qtvReviewJaRate: jaRate,
-      [SHARED_VOICE_PREFS_KEY]: {
-        enVoice,
-        jaVoice,
-        enRate,
-        jaRate,
-        updatedAt: Date.now()
+    const payload = QtvCommon.buildSharedVoicePrefsStoragePayload(
+      { enVoice, jaVoice, enRate, jaRate },
+      {
+        popupEnabled: Boolean(dom.popupEnabledCheckbox.checked),
+        autoSpeak: Boolean(dom.autoSpeakCheckbox.checked),
+        speechRateJa: jaRate
       }
-    };
+    );
 
     sharedVoicePrefsSaveCount += 1;
     isSavingSharedVoicePrefs = true;
@@ -182,29 +143,8 @@
     });
   }
 
-  function loadVoices() {
-    const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-    if (voices && voices.length > 0) {
-      cachedVoices = voices;
-    }
-    return cachedVoices;
-  }
-
   function pickVoiceForPopup(targetLang, selectedVoiceName) {
-    const voices = loadVoices();
-    if (!voices || voices.length === 0) return null;
-
-    if (selectedVoiceName) {
-      const exact = voices.find((v) => v.name === selectedVoiceName);
-      if (exact) return exact;
-    }
-
-    const prefix = targetLang.split("-")[0].toLowerCase();
-    const matched = voices.filter((v) => v.lang && v.lang.toLowerCase().startsWith(prefix));
-    if (matched.length === 0) return null;
-
-    const googleMatch = matched.find((v) => v.name.toLowerCase().includes("google"));
-    return googleMatch || matched[0];
+    return QtvCommon.pickVoice(targetLang, selectedVoiceName, { mode: "google-first" });
   }
 
   function speakWithCurrentSettings(text, lang) {
@@ -539,29 +479,6 @@
     });
   }
 
-  function populateSelect(selectEl, voices, langPrefix, savedVoiceName) {
-    selectEl.innerHTML = "";
-
-    const autoOpt = document.createElement("option");
-    autoOpt.value = "";
-    autoOpt.textContent = "自動選択（おすすめ優先）";
-    selectEl.appendChild(autoOpt);
-
-    voices
-      .filter((v) => v.lang && v.lang.toLowerCase().startsWith(langPrefix))
-      .forEach((v) => {
-        const opt = document.createElement("option");
-        opt.value = v.name;
-        opt.textContent = `${v.name} (${v.lang})`;
-        if (v.name === savedVoiceName) opt.selected = true;
-        selectEl.appendChild(opt);
-      });
-
-    if (savedVoiceName && selectEl.value !== savedVoiceName) {
-      selectEl.value = "";
-    }
-  }
-
   function updateRateLabel(rangeEl, valueEl, fallback) {
     if (!rangeEl || !valueEl) return;
     valueEl.textContent = `${clampRate(rangeEl.value, fallback).toFixed(2)}x`;
@@ -683,46 +600,30 @@
         dom.autoSpeakCheckbox.checked = prefs.autoSpeak !== false;
         syncAutoSpeakAvailability();
 
-        const shared = prefs[SHARED_VOICE_PREFS_KEY];
-        const resolvedEnVoice = shared && typeof shared.enVoice === "string"
-          ? shared.enVoice
-          : typeof prefs.qtvReviewEnVoice === "string" && prefs.qtvReviewEnVoice
-            ? prefs.qtvReviewEnVoice
-            : String(prefs.customVoiceEn || "");
-        const resolvedJaVoice = shared && typeof shared.jaVoice === "string"
-          ? shared.jaVoice
-          : typeof prefs.qtvReviewJaVoice === "string" && prefs.qtvReviewJaVoice
-            ? prefs.qtvReviewJaVoice
-            : String(prefs.customVoiceJa || "");
-        const resolvedEnRate = shared
-          ? clampRate(shared.enRate, clampRate(prefs.speechRate, DEFAULT_EN_RATE))
-          : clampRate(prefs.qtvReviewEnRate ?? prefs.speechRate, DEFAULT_EN_RATE);
-        const resolvedJaRate = shared
-          ? clampRate(shared.jaRate, clampRate(prefs.speechRateJa, DEFAULT_JA_RATE))
-          : clampRate(prefs.qtvReviewJaRate ?? prefs.speechRateJa, DEFAULT_JA_RATE);
+        const resolved = QtvCommon.resolveSharedVoicePrefs(prefs, {
+          defaultEnRate: DEFAULT_EN_RATE,
+          defaultJaRate: DEFAULT_JA_RATE
+        });
 
         if (dom.enRateRange) {
-          dom.enRateRange.value = String(resolvedEnRate);
+          dom.enRateRange.value = String(resolved.enRate);
           updateRateLabel(dom.enRateRange, dom.enRateValue, DEFAULT_EN_RATE);
         }
         if (dom.jaRateRange) {
-          dom.jaRateRange.value = String(resolvedJaRate);
+          dom.jaRateRange.value = String(resolved.jaRate);
           updateRateLabel(dom.jaRateRange, dom.jaRateValue, DEFAULT_JA_RATE);
         }
 
-        let currentEnVoice = resolvedEnVoice;
-        let currentJaVoice = resolvedJaVoice;
+        let currentEnVoice = resolved.enVoice;
+        let currentJaVoice = resolved.jaVoice;
 
         const renderVoices = () => {
-          const voices = loadVoices();
-          populateSelect(dom.enSelect, voices, "en", currentEnVoice);
-          populateSelect(dom.jaSelect, voices, "ja", currentJaVoice);
+          QtvCommon.populateVoiceSelect(dom.enSelect, "en", currentEnVoice);
+          QtvCommon.populateVoiceSelect(dom.jaSelect, "ja", currentJaVoice);
         };
 
         renderVoices();
-        if (window.speechSynthesis) {
-          window.speechSynthesis.onvoiceschanged = renderVoices;
-        }
+        QtvCommon.onVoicesChanged(renderVoices);
 
         if (chrome.storage && chrome.storage.onChanged) {
           chrome.storage.onChanged.addListener((changes, areaName) => {

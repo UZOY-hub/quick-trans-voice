@@ -4,7 +4,6 @@
   const POPUP_FONT_FAMILY = "'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif";
   const POPUP_FONT_STYLESHEET_URL =
     "https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap";
-  const JAPANESE_CHAR_REGEX = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/;
   const MAX_SELECTION_LENGTH = 300;
   const DEFAULT_SPEECH_RATE = 0.98;
 
@@ -45,7 +44,6 @@
 
   let popupEl = null;
   let selectionRequestToken = 0;
-  let cachedVoices = [];
   let lastSelectedVoiceLabel = "Default";
   let currentThemeMode = "light";
   let voicePrefs = {
@@ -57,21 +55,15 @@
   };
 
   function isExtensionContextValid() {
-    try {
-      return Boolean(chrome && chrome.runtime && chrome.runtime.id);
-    } catch (_) {
-      return false;
-    }
+    return QtvCommon.isExtensionContextValid();
   }
 
   function hasChromeStorageLocal() {
-    return Boolean(isExtensionContextValid() && chrome.storage && chrome.storage.local);
+    return QtvCommon.hasChromeStorageLocal();
   }
 
   function clampRate(rate) {
-    const num = Number(rate);
-    if (!Number.isFinite(num)) return DEFAULT_SPEECH_RATE;
-    return Math.min(2.0, Math.max(0.5, num));
+    return QtvCommon.clampRate(rate, DEFAULT_SPEECH_RATE);
   }
 
   function ensurePopupFontLoaded() {
@@ -145,45 +137,33 @@
       // コンテキスト無効化時の例外を無視
     }
 
-    if (!chrome.storage.onChanged) return;
-    try {
-      chrome.storage.onChanged.addListener((changes, areaName) => {
-        if (!isExtensionContextValid() || areaName !== "local" || !changes) return;
+    QtvCommon.onStorageChanged((changes, areaName) => {
+      if (areaName !== "local" || !changes) return;
 
-        if (changes.themeMode) {
-          applyContentPopupTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
-        }
-        if (changes.popupEnabled) {
-          voicePrefs.popupEnabled = changes.popupEnabled.newValue !== false;
-          if (!voicePrefs.popupEnabled) removePopup();
-        }
-        if (changes.customVoiceEn) {
-          voicePrefs.customVoiceEn = changes.customVoiceEn.newValue || "";
-        }
-        if (changes.customVoiceJa) {
-          voicePrefs.customVoiceJa = changes.customVoiceJa.newValue || "";
-        }
-        if (changes.speechRate) {
-          voicePrefs.speechRate = clampRate(changes.speechRate.newValue);
-        }
-        if (changes.autoSpeak) {
-          voicePrefs.autoSpeak = changes.autoSpeak.newValue !== false;
-        }
-      });
-    } catch (_) {
-      // コンテキスト無効化時の例外を無視
-    }
+      if (changes.themeMode) {
+        applyContentPopupTheme(changes.themeMode.newValue === "light" ? "light" : "dark");
+      }
+      if (changes.popupEnabled) {
+        voicePrefs.popupEnabled = changes.popupEnabled.newValue !== false;
+        if (!voicePrefs.popupEnabled) removePopup();
+      }
+      if (changes.customVoiceEn) {
+        voicePrefs.customVoiceEn = changes.customVoiceEn.newValue || "";
+      }
+      if (changes.customVoiceJa) {
+        voicePrefs.customVoiceJa = changes.customVoiceJa.newValue || "";
+      }
+      if (changes.speechRate) {
+        voicePrefs.speechRate = clampRate(changes.speechRate.newValue);
+      }
+      if (changes.autoSpeak) {
+        voicePrefs.autoSpeak = changes.autoSpeak.newValue !== false;
+      }
+    });
   }
 
   function loadVoices() {
-    try {
-      const voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
-      if (voices && voices.length > 0) {
-        cachedVoices = voices;
-      }
-    } catch (_) {
-      // 音声一覧取得時の例外を無視
-    }
+    return QtvCommon.loadVoices();
   }
 
   function cancelSpeech() {
@@ -206,59 +186,14 @@
 
   // テキスト中に日本語文字（ひらがな・カタカナ・漢字）が含まれるかで言語を判別
   function detectLanguage(text) {
-    return JAPANESE_CHAR_REGEX.test(text) ? "ja-JP" : "en-US";
-  }
-
-  function scoreVoiceCandidate(voice, targetLang, isEnglish) {
-    const name = voice.name.toLowerCase();
-    const lang = voice.lang.toLowerCase();
-    let score = 0;
-
-    if (name.includes("google")) score += isEnglish ? 50 : 40;
-    if (name.includes("natural") || name.includes("neural") || name.includes("online")) {
-      score += isEnglish ? 40 : 35;
-    }
-
-    if (isEnglish) {
-      if (name.includes("enhanced") || name.includes("premium")) score += 30;
-      if (lang === "en-us") score += 15;
-      else if (lang.startsWith("en-")) score += 5;
-      if (name.includes("espeak") || name.includes("festival")) score -= 50;
-    } else if (lang === targetLang.toLowerCase()) {
-      score += 10;
-    }
-
-    return score;
+    return QtvCommon.detectLanguage(text);
   }
 
   // 保存済みのカスタム音声を優先し、未設定または見つからない場合は自動スコア選択へフォールバック
   function pickVoice(targetLang) {
-    if (!cachedVoices || cachedVoices.length === 0) {
-      loadVoices();
-    }
-    if (!cachedVoices || cachedVoices.length === 0) return null;
-
     const isEnglish = targetLang.toLowerCase().startsWith("en");
     const customVoiceName = isEnglish ? voicePrefs.customVoiceEn : voicePrefs.customVoiceJa;
-    if (customVoiceName) {
-      const exactMatch = cachedVoices.find((v) => v.name === customVoiceName);
-      if (exactMatch) return exactMatch;
-    }
-
-    const langPrefix = isEnglish ? "en" : targetLang.split("-")[0].toLowerCase();
-    const candidates = cachedVoices.filter(
-      (v) => v.lang && v.lang.toLowerCase().startsWith(langPrefix)
-    );
-    if (candidates.length === 0) return null;
-
-    const ranked = candidates
-      .map((voice) => ({
-        voice,
-        score: scoreVoiceCandidate(voice, targetLang, isEnglish)
-      }))
-      .sort((a, b) => b.score - a.score);
-
-    return ranked[0].voice;
+    return QtvCommon.pickVoice(targetLang, customVoiceName, { mode: "scored" });
   }
 
   function logSelectedVoice(voice, resolvedLang) {
@@ -835,10 +770,7 @@
   }
 
   initSettingsSync();
-  if (window.speechSynthesis) {
-    loadVoices();
-    window.speechSynthesis.onvoiceschanged = loadVoices;
-  }
+  QtvCommon.onVoicesChanged(loadVoices);
 
   // テキスト選択完了時（mouseup）に動作
   document.addEventListener("mouseup", handleMouseUpSelection);
