@@ -1307,8 +1307,13 @@
     stageTouchStartY = null;
 
     if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy) * 1.4) return;
-    if (dx < 0) handleNextTrack();
-    else handlePrevTrack();
+    if (dx < 0) {
+      if (currentIndex + 1 < playbackQueue.length) {
+        jumpToTrack(currentIndex + 1);
+      }
+    } else if (currentIndex > 0) {
+      jumpToTrack(currentIndex - 1);
+    }
   }
 
   function handleStageTouchCancel() {
