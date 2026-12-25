@@ -966,10 +966,79 @@ async function addFavoriteItem({
   };
 }
 
+const TRASH_STORAGE_KEY = "qtvTrash";
+const TRASH_RETENTION_MS = 3 * 24 * 60 * 60 * 1000;
+
+async function getTrashItems() {
+  const raw = await readFavStorageKey(TRASH_STORAGE_KEY, []);
+  const list = Array.isArray(raw) ? raw : [];
+  const now = Date.now();
+  const valid = list.filter((entry) => {
+    const deletedAt = Number(entry && entry.deletedAt);
+    if (!Number.isFinite(deletedAt) || deletedAt <= 0) return false;
+    return now - deletedAt < TRASH_RETENTION_MS;
+  });
+  if (valid.length !== list.length) {
+    await saveTrashItems(valid);
+  }
+  return valid;
+}
+
+function saveTrashItems(list) {
+  return writeFavStorageKey(TRASH_STORAGE_KEY, Array.isArray(list) ? list : []);
+}
+
+async function moveItemsToTrash(items) {
+  const targets = Array.isArray(items) ? items.filter(Boolean) : [];
+  if (targets.length === 0) return false;
+  const currentTrash = await getTrashItems();
+  const deletedAt = Date.now();
+  const newEntries = targets.map((item) => ({
+    ...item,
+    deletedAt
+  }));
+  return saveTrashItems([...newEntries, ...currentTrash]);
+}
+
+async function restoreTrashItem(id) {
+  const currentTrash = await getTrashItems();
+  const target = currentTrash.find((item) => item.id === id);
+  if (!target) return { ok: false };
+
+  const { deletedAt: _removed, ...restoredItem } = target;
+  const currentFavorites = await getFavorites();
+  const exists = currentFavorites.some((item) => item.id === restoredItem.id);
+  const nextFavorites = exists
+    ? currentFavorites
+    : [{ ...restoredItem, tags: normalizeItemTagList(restoredItem.tags) }, ...currentFavorites];
+
+  const favSaved = await saveFavoritesList(nextFavorites);
+  if (!favSaved) return { ok: false };
+
+  const nextTrash = currentTrash.filter((item) => item.id !== id);
+  await saveTrashItems(nextTrash);
+  return { ok: true, item: restoredItem };
+}
+
+async function deleteTrashItemPermanently(id) {
+  const currentTrash = await getTrashItems();
+  const nextTrash = currentTrash.filter((item) => item.id !== id);
+  return saveTrashItems(nextTrash);
+}
+
+function emptyTrash() {
+  return saveTrashItems([]);
+}
+
 async function deleteFavoriteItem(id) {
   const currentList = await getFavorites();
+  const target = currentList.find((item) => item.id === id);
   const nextList = currentList.filter((item) => item.id !== id);
-  return saveFavoritesList(nextList);
+  const saved = await saveFavoritesList(nextList);
+  if (saved && target) {
+    await moveItemsToTrash([target]);
+  }
+  return saved;
 }
 
 function buildSplitPairs(enText, jaText) {

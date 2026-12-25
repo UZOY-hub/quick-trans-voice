@@ -901,6 +901,30 @@ if (document.getElementById("favoritesList")) {
     activeFavScopeLabel.textContent = formatFavScopeLabel(count);
   }
 
+  const toggleTopBarLeftBtn = document.getElementById("toggleTopBarLeftBtn");
+  let isTopBarLeftExpanded = false;
+
+  function syncTopBarLeftCollapseUi() {
+    if (!topBarEl) return;
+    const isWrapped =
+      topBarEl.classList.contains("is-compact-header") ||
+      topBarEl.classList.contains("is-left-wrapped");
+    if (!isWrapped) {
+      isTopBarLeftExpanded = false;
+    }
+    topBarEl.classList.toggle("is-left-expanded", isWrapped && isTopBarLeftExpanded);
+    if (toggleTopBarLeftBtn) {
+      toggleTopBarLeftBtn.setAttribute("aria-expanded", String(isWrapped && isTopBarLeftExpanded));
+    }
+  }
+
+  if (toggleTopBarLeftBtn) {
+    toggleTopBarLeftBtn.addEventListener("click", () => {
+      isTopBarLeftExpanded = !isTopBarLeftExpanded;
+      syncTopBarLeftCollapseUi();
+    });
+  }
+
   let favHeaderLayoutRafId = 0;
   function updateFavHeaderCompactLayout() {
     if (!topBarEl || !topBarCenter || !topBarRightGroup) return;
@@ -912,6 +936,7 @@ if (document.getElementById("favoritesList")) {
 
     if (rightRect.width > 0 && centerRect.width > 0 && rightRect.left < centerRect.right + collisionGap) {
       topBarEl.classList.add("is-compact-header");
+      syncTopBarLeftCollapseUi();
       return;
     }
 
@@ -923,6 +948,7 @@ if (document.getElementById("favoritesList")) {
         topBarEl.classList.add("is-left-wrapped");
       }
     }
+    syncTopBarLeftCollapseUi();
   }
 
   function scheduleFavHeaderCompactLayout() {
@@ -1672,14 +1698,17 @@ if (document.getElementById("favoritesList")) {
       delBtn.addEventListener("click", async () => {
         const labelText = enText || jaText || "この項目";
         const confirmed = window.confirm(
-          `「${labelText}」を削除しますか？この操作は元に戻せません。`
+          `「${labelText}」をゴミ箱に移動しますか？（3日後に自動で完全削除されます）`
         );
         if (!confirmed) return;
 
         const ok = await deleteFavoriteItem(item.id);
         if (ok) {
           await refreshAndRender();
-          showToast("削除しました。");
+          if (typeof window.__qtvUpdateTrashBadge === "function") {
+            window.__qtvUpdateTrashBadge();
+          }
+          showToast("ゴミ箱に移動しました。");
         } else {
           showToast("削除に失敗しました。");
         }
@@ -1755,6 +1784,7 @@ if (document.getElementById("favoritesList")) {
     currentPage = 1;
   };
   window.__qtvRenderList = renderList;
+  window.__qtvRefreshList = refreshAndRender;
 
   async function refreshAndRender() {
     [allItems, customTags, favoritesParentTagOrder, favoritesChildTagOrder] = await Promise.all([
@@ -1847,20 +1877,27 @@ if (document.getElementById("favoritesList")) {
       if (idsToDelete.length === 0) return;
 
       const confirmed = window.confirm(
-        `選択した ${idsToDelete.length} 件のお気に入りを削除しますか？この操作は元に戻せません。`
+        `選択した ${idsToDelete.length} 件のお気に入りをゴミ箱に移動しますか？（3日後に自動で完全削除されます）`
       );
       if (!confirmed) return;
 
       const idSet = new Set(idsToDelete);
+      const removedItems = allItems.filter((item) => idSet.has(item.id));
       const nextList = allItems.filter((item) => !idSet.has(item.id));
       const ok = await saveFavoritesList(nextList);
       if (ok) {
+        if (removedItems.length > 0 && typeof moveItemsToTrash === "function") {
+          await moveItemsToTrash(removedItems);
+        }
         idsToDelete.forEach((id) => {
           selectedItemIds.delete(id);
           openMemoCardIds.delete(id);
         });
         await refreshAndRender();
-        showToast(`${idsToDelete.length}件を削除しました。`);
+        if (typeof window.__qtvUpdateTrashBadge === "function") {
+          window.__qtvUpdateTrashBadge();
+        }
+        showToast(`${idsToDelete.length}件をゴミ箱に移動しました。`);
       } else {
         showToast("一括削除に失敗しました。");
       }
@@ -2794,6 +2831,159 @@ function applyFavoritesTheme(theme) {
   });
 }
 
+function formatTrashRemainingText(deletedAt) {
+  const remainingMs = TRASH_RETENTION_MS - (Date.now() - Number(deletedAt || 0));
+  if (remainingMs <= 0) return "まもなく自動削除";
+  const remainingHours = Math.ceil(remainingMs / (60 * 60 * 1000));
+  if (remainingHours >= 24) {
+    return `あと${Math.ceil(remainingHours / 24)}日で自動削除`;
+  }
+  return `あと${remainingHours}時間で自動削除`;
+}
+
+function initTrashUI() {
+  const openBtn = document.getElementById("openTrashBtn");
+  const backdrop = document.getElementById("trashModalBackdrop");
+  const closeBtn = document.getElementById("closeTrashModalBtn");
+  const emptyBtn = document.getElementById("emptyTrashBtn");
+  const emptyMsg = document.getElementById("trashEmptyMsg");
+  const listEl = document.getElementById("trashList");
+  const settingsBackdrop = document.getElementById("reviewSettingsBackdrop");
+
+  async function updateTrashBadge() {
+    if (typeof getTrashItems !== "function") return [];
+    const items = await getTrashItems();
+    if (emptyBtn) emptyBtn.disabled = items.length === 0;
+    return items;
+  }
+
+  window.__qtvUpdateTrashBadge = () => {
+    void updateTrashBadge();
+  };
+
+  async function renderTrashList() {
+    if (!listEl || typeof getTrashItems !== "function") return;
+    const items = await updateTrashBadge();
+    listEl.innerHTML = "";
+    if (emptyMsg) {
+      emptyMsg.style.display = items.length === 0 ? "block" : "none";
+    }
+    if (items.length === 0) return;
+
+    items.forEach((item) => {
+      const { enText, jaText } = typeof getItemEnJa === "function"
+        ? getItemEnJa(item)
+        : { enText: item.originalText || "", jaText: item.translatedText || "" };
+
+      const card = document.createElement("div");
+      card.className = "trash-item-card";
+
+      const enEl = document.createElement("div");
+      enEl.className = "trash-item-en";
+      enEl.textContent = enText;
+
+      const jaEl = document.createElement("div");
+      jaEl.className = "trash-item-ja";
+      jaEl.textContent = jaText;
+
+      const footer = document.createElement("div");
+      footer.className = "trash-item-footer";
+
+      const expireEl = document.createElement("span");
+      expireEl.className = "trash-item-expire";
+      expireEl.textContent = formatTrashRemainingText(item.deletedAt);
+
+      const actions = document.createElement("div");
+      actions.className = "trash-item-actions";
+
+      const restoreBtn = document.createElement("button");
+      restoreBtn.type = "button";
+      restoreBtn.className = "trash-restore-btn";
+      restoreBtn.textContent = "復元";
+      restoreBtn.addEventListener("click", async () => {
+        const res = await restoreTrashItem(item.id);
+        if (res && res.ok) {
+          if (typeof window.__qtvRefreshList === "function") {
+            await window.__qtvRefreshList();
+          } else if (typeof window.__qtvRenderList === "function") {
+            window.__qtvRenderList();
+          }
+          await renderTrashList();
+          showToast("お気に入りに復元しました。");
+        } else {
+          showToast("復元に失敗しました。");
+        }
+      });
+
+      const permanentDeleteBtn = document.createElement("button");
+      permanentDeleteBtn.type = "button";
+      permanentDeleteBtn.className = "btn-danger";
+      permanentDeleteBtn.textContent = "完全削除";
+      permanentDeleteBtn.addEventListener("click", async () => {
+        const label = enText || jaText || "この項目";
+        const confirmed = window.confirm(
+          `「${label}」を完全に削除しますか？この操作は元に戻せません。`
+        );
+        if (!confirmed) return;
+        const ok = await deleteTrashItemPermanently(item.id);
+        if (ok) {
+          await renderTrashList();
+          showToast("完全に削除しました。");
+        } else {
+          showToast("完全削除に失敗しました。");
+        }
+      });
+
+      actions.append(restoreBtn, permanentDeleteBtn);
+      footer.append(expireEl, actions);
+      card.append(enEl, jaEl, footer);
+      listEl.appendChild(card);
+    });
+  }
+
+  function openTrashModal() {
+    if (settingsBackdrop) settingsBackdrop.classList.remove("is-open");
+    if (backdrop) {
+      backdrop.classList.add("is-open");
+      void renderTrashList();
+      closeBtn?.focus();
+    }
+  }
+
+  function closeTrashModal() {
+    if (backdrop) backdrop.classList.remove("is-open");
+  }
+
+  openBtn?.addEventListener("click", openTrashModal);
+  closeBtn?.addEventListener("click", closeTrashModal);
+  backdrop?.addEventListener("click", (event) => {
+    if (event.target === backdrop) closeTrashModal();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && backdrop?.classList.contains("is-open")) {
+      event.preventDefault();
+      closeTrashModal();
+    }
+  });
+  emptyBtn?.addEventListener("click", async () => {
+    const items = await getTrashItems();
+    if (items.length === 0) return;
+    const confirmed = window.confirm(
+      `ゴミ箱内の ${items.length} 件をすべて完全に削除しますか？この操作は元に戻せません。`
+    );
+    if (!confirmed) return;
+    const ok = await emptyTrash();
+    if (ok) {
+      await renderTrashList();
+      showToast("ゴミ箱を空にしました。");
+    } else {
+      showToast("ゴミ箱の削除に失敗しました。");
+    }
+  });
+
+  void updateTrashBadge();
+}
+
 if (document.getElementById("favoritesList")) {
   QtvCommon.initThemeSync({
     toggleBtn: favThemeToggleBtn,
@@ -2808,10 +2998,14 @@ if (document.getElementById("favoritesList")) {
     if (changes.qtvFavorites || changes.qtvHallOfFame) {
       updateListDailyCountBadge();
     }
+    if (changes.qtvTrash && typeof window.__qtvUpdateTrashBadge === "function") {
+      window.__qtvUpdateTrashBadge();
+    }
   });
 
   updateListDailyCountBadge();
   initHallOfFameUI();
   initBulkImportUI();
   initFavoritesSettingsMenu();
+  initTrashUI();
 }

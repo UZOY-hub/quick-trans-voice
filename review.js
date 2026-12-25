@@ -810,6 +810,40 @@ function formatReviewTagTokenForSummary(token) {
   return `#${token}`;
 }
 
+const REVIEW_DAILY_GOAL_OPEN_KEY = "qtvReviewDailyGoalOpen";
+const toggleDailyGoalBtn = document.getElementById("toggleDailyGoalBtn");
+let isDailyGoalBoxOpen = true;
+
+function syncDailyGoalToggleUi() {
+  const goalBox = document.querySelector(".daily-goal-box");
+  if (goalBox) {
+    goalBox.classList.toggle("is-collapsed-by-toggle", !isDailyGoalBoxOpen);
+  }
+  if (toggleDailyGoalBtn) {
+    toggleDailyGoalBtn.setAttribute("aria-expanded", String(isDailyGoalBoxOpen));
+  }
+}
+
+async function initDailyGoalToggle() {
+  if (typeof getReviewStorage === "function") {
+    try {
+      const prefs = await getReviewStorage({ [REVIEW_DAILY_GOAL_OPEN_KEY]: true });
+      isDailyGoalBoxOpen = prefs[REVIEW_DAILY_GOAL_OPEN_KEY] !== false;
+    } catch (_) {
+      isDailyGoalBoxOpen = true;
+    }
+  }
+  syncDailyGoalToggleUi();
+
+  toggleDailyGoalBtn?.addEventListener("click", () => {
+    isDailyGoalBoxOpen = !isDailyGoalBoxOpen;
+    syncDailyGoalToggleUi();
+    if (typeof setReviewStorage === "function") {
+      void setReviewStorage({ [REVIEW_DAILY_GOAL_OPEN_KEY]: isDailyGoalBoxOpen });
+    }
+  });
+}
+
 let reviewHeaderWrapRafId = null;
 
 function updateReviewHeaderWrapLayout() {
@@ -821,10 +855,11 @@ function updateReviewHeaderWrapLayout() {
   const menuBtn = openReviewMenuBtn;
   if (!header || !modeGroup || !centerBlock || !tagBtn || !menuBtn) return;
 
-  header.classList.remove("is-wrapped");
+  header.classList.remove("is-wrapped", "is-goal-wrapped");
   const headerWidth = header.clientWidth;
   const leftWidth = modeGroup.offsetWidth;
-  const rightWidth = tagBtn.offsetWidth + menuBtn.offsetWidth + 10;
+  const goalBtnWidth = toggleDailyGoalBtn ? toggleDailyGoalBtn.offsetWidth + 10 : 0;
+  const rightWidth = tagBtn.offsetWidth + goalBtnWidth + menuBtn.offsetWidth + 10;
   const centerWidth = Math.max(
     titleEl ? titleEl.scrollWidth : 0,
     activeReviewScopeLabel ? activeReviewScopeLabel.scrollWidth : 0
@@ -832,7 +867,14 @@ function updateReviewHeaderWrapLayout() {
   const minHeaderForCenter = centerWidth + Math.max(leftWidth, rightWidth) * 2 + 32;
   if (minHeaderForCenter > headerWidth) {
     header.classList.add("is-wrapped");
+    const wrappedRightWidth = goalBtnWidth + menuBtn.offsetWidth;
+    const wrappedLeftWidth = tagBtn.offsetWidth;
+    const minHeaderForGoalRow1 = centerWidth + Math.max(wrappedLeftWidth, wrappedRightWidth) * 2 + 32;
+    if (minHeaderForGoalRow1 > headerWidth) {
+      header.classList.add("is-goal-wrapped");
+    }
   }
+  syncDailyGoalToggleUi();
 }
 
 function scheduleReviewHeaderWrapLayout() {
@@ -1028,8 +1070,11 @@ function renderReviewTagModalList() {
     if (hasChildren) {
       const expandBtn = document.createElement("button");
       expandBtn.type = "button";
-      expandBtn.className = "tag-expand-btn";
-      expandBtn.textContent = isExpanded ? "▽" : "△";
+      expandBtn.className = "tag-expand-btn" + (isExpanded ? " is-expanded" : "");
+      const chevron = document.createElement("span");
+      chevron.className = "collapse-chevron";
+      chevron.setAttribute("aria-hidden", "true");
+      expandBtn.appendChild(chevron);
       expandBtn.setAttribute("aria-expanded", String(isExpanded));
       expandBtn.setAttribute("aria-label", `${parentName}の子タグを${isExpanded ? "閉じる" : "開く"}`);
 
@@ -1039,7 +1084,7 @@ function renderReviewTagModalList() {
         const nextExpanded = !expandedReviewParentTags.has(parentName);
         if (nextExpanded) expandedReviewParentTags.add(parentName);
         else expandedReviewParentTags.delete(parentName);
-        expandBtn.textContent = nextExpanded ? "▽" : "△";
+        expandBtn.classList.toggle("is-expanded", nextExpanded);
         expandBtn.setAttribute("aria-expanded", String(nextExpanded));
         expandBtn.setAttribute(
           "aria-label",
@@ -1768,27 +1813,27 @@ function renderQuizQuestionCard(options = {}) {
     status.className = "quiz-feedback-status";
     if (currentQuizOutcome.isPractice) {
       if (!currentQuizOutcome.isCorrect) {
-        status.style.color = isLightTheme ? "#d12a2a" : "#f87171";
-        status.textContent = "❌ 不正解…";
+        status.style.color = "#c87575";
+        status.textContent = "× 不正解…もう一度出題されます";
       } else if (currentQuizOutcome.isWithinTimeLimit) {
-        status.style.color = isLightTheme ? "#00b140" : "#4ade80";
-        status.textContent = "⭕ 制限時間内に正解！";
+        status.style.color = "#59a977";
+        status.textContent = "◎ 制限時間内に正解！";
       } else {
-        status.style.color = isLightTheme ? "#049ce0" : "#38bdf8";
-        status.textContent = "⭕ 時間切れ後ですが正解！";
+        status.style.color = "#59a977";
+        status.textContent = "○ 時間切れ後ですが正解！";
       }
     } else if (currentQuizOutcome.hallOfFameMoved) {
       status.style.color = "#facc15";
       status.textContent = `🏆 正解！「${englishText}」が殿堂入りしました！`;
     } else if (!currentQuizOutcome.isCorrect) {
-      status.style.color = isLightTheme ? "#d12a2a" : "#f87171";
-      status.textContent = "❌ 不正解…もう一度出題されます";
+      status.style.color = "#c87575";
+      status.textContent = "× 不正解…もう一度出題されます";
     } else if (currentQuizOutcome.isWithinTimeLimit) {
-      status.style.color = isLightTheme ? "#00b140" : "#4ade80";
-      status.textContent = `⭕ 制限時間内に正解！（${currentQuizOutcome.quizEasyStreak}/4回）`;
+      status.style.color = "#59a977";
+      status.textContent = `◎ 制限時間内に正解！（${currentQuizOutcome.quizEasyStreak}/4回）`;
     } else {
-      status.style.color = isLightTheme ? "#049ce0" : "#38bdf8";
-      status.textContent = "⭕ 時間切れ後ですが正解！";
+      status.style.color = "#59a977";
+      status.textContent = "○ 時間切れ後ですが正解！";
     }
     feedback.appendChild(status);
 
@@ -2643,4 +2688,5 @@ if (!hasChromeStorageLocal()) {
   });
 }
 
+initDailyGoalToggle();
 initReviewPage();

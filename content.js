@@ -505,7 +505,7 @@
     return tagBarEl;
   }
 
-  async function renderTagBarChips(tagBarEl, state, onFavoriteSaved) {
+  async function renderTagBarChips(tagBarEl, state, onSelectionChange) {
     tagBarEl.innerHTML = "";
     tagBarEl.style.display = "flex";
 
@@ -522,7 +522,6 @@
     parentTags.forEach((tagName) => {
       const chipBtn = document.createElement("button");
       chipBtn.type = "button";
-      chipBtn.textContent = `#${tagName}`;
       chipBtn.style.cssText = `
         background: var(--qtv-tag-bg);
         color: var(--qtv-tag-text);
@@ -537,22 +536,24 @@
         box-sizing: border-box;
         overflow-wrap: anywhere;
       `;
-      chipBtn.addEventListener("click", async () => {
-        if (typeof addFavoriteItem !== "function") return;
-        const res = await addFavoriteItem({
-          originalText: state.originalText,
-          translatedText: state.currentTranslatedText,
-          sourceIsJa: state.sourceIsJa,
-          pageUrl: window.location.href,
-          pageTitle: document.title || "",
-          tags: [tagName]
-        });
-        if (!res.ok) return;
+      const syncChipState = () => {
+        const isSelected = state.selectedTags.has(tagName);
+        chipBtn.style.background = isSelected ? "var(--qtv-tag-active-bg)" : "var(--qtv-tag-bg)";
+        chipBtn.style.color = isSelected ? "var(--qtv-tag-active-text)" : "var(--qtv-tag-text)";
+        chipBtn.textContent = isSelected ? `✓ #${tagName}` : `#${tagName}`;
+      };
+      syncChipState();
 
-        chipBtn.style.background = "var(--qtv-tag-active-bg)";
-        chipBtn.style.color = "var(--qtv-tag-active-text)";
-        chipBtn.textContent = `✓ #${tagName}`;
-        onFavoriteSaved(res.item, [tagName]);
+      chipBtn.addEventListener("click", () => {
+        if (state.selectedTags.has(tagName)) {
+          state.selectedTags.delete(tagName);
+        } else {
+          state.selectedTags.add(tagName);
+        }
+        syncChipState();
+        if (typeof onSelectionChange === "function") {
+          onSelectionChange();
+        }
       });
       tagBarEl.appendChild(chipBtn);
     });
@@ -579,7 +580,8 @@
       sourceIsJa,
       currentTranslatedText: String(translatedText || ""),
       savedTargetId: null,
-      savedTags: []
+      savedTags: [],
+      selectedTags: new Set()
     };
 
     popupEl = createPopupContainer(x, y);
@@ -646,13 +648,14 @@
 
     const favBtn = createButton("⭐️ 保存", "#16a34a", async () => {
       if (typeof addFavoriteItem !== "function") return;
+      const selectedTagList = Array.from(state.selectedTags);
       const res = await addFavoriteItem({
         originalText,
         translatedText: state.currentTranslatedText,
         sourceIsJa,
         pageUrl: window.location.href,
         pageTitle: document.title || "",
-        tags: []
+        tags: selectedTagList
       });
       if (!res.ok) return;
 
@@ -660,7 +663,7 @@
       favBtn.style.background = "#15803d";
       if (res.item && res.item.id) {
         syncSavedTranslation(res.item);
-        openPostSaveMemoForItem(res.item.id, res.item.memo || "", res.item.tags || []);
+        openPostSaveMemoForItem(res.item.id, res.item.memo || "", res.item.tags || selectedTagList);
       }
     });
     btnGroup.appendChild(favBtn);
@@ -671,13 +674,9 @@
         tagBarEl.style.display = "none";
         return;
       }
-      await renderTagBarChips(tagBarEl, state, (savedItem, fallbackTags) => {
-        favBtn.textContent = "⭐️ 保存済";
-        favBtn.style.background = "#15803d";
-        if (savedItem && savedItem.id) {
-          syncSavedTranslation(savedItem);
-          openPostSaveMemoForItem(savedItem.id, savedItem.memo || "", savedItem.tags || fallbackTags);
-        }
+      await renderTagBarChips(tagBarEl, state, () => {
+        favBtn.textContent = "⭐️ 保存";
+        favBtn.style.background = "#16a34a";
       });
     });
     tagToggleBtn.style.color = "var(--qtv-secondary-btn-text)";

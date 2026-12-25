@@ -84,9 +84,39 @@
       pointer-events: none;
       white-space: nowrap;
     }
+    .top-bar-collapse-btn {
+      display: none;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border: none;
+      border-radius: 12px;
+      background: #1e293b;
+      color: var(--fav-text);
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    body.light-theme .top-bar-collapse-btn {
+      background: #9e9891;
+      color: var(--fav-text);
+    }
+    .collapse-chevron {
+      width: 9px;
+      height: 9px;
+      border-right: 2.2px solid currentColor;
+      border-bottom: 2.2px solid currentColor;
+      display: block;
+      transform: translateY(2px) rotate(-135deg);
+      transition: transform 0.15s ease;
+    }
+    .top-bar.is-left-expanded .collapse-chevron {
+      transform: translateY(-2px) rotate(45deg);
+    }
     .top-bar.is-left-wrapped {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
       align-items: center;
       gap: 10px;
     }
@@ -98,17 +128,27 @@
       grid-row: 1;
       justify-self: start;
     }
-    .top-bar.is-left-wrapped #openReviewMenuBtn {
+    .top-bar.is-left-wrapped #toggleTopBarLeftBtn {
+      display: inline-flex;
       grid-column: 3;
       grid-row: 1;
       justify-self: end;
     }
+    .top-bar.is-left-wrapped #openReviewMenuBtn {
+      grid-column: 4;
+      grid-row: 1;
+      justify-self: end;
+    }
     .top-bar.is-left-wrapped .top-bar-left-group {
+      display: none;
       grid-column: 1 / -1;
       grid-row: 2;
       width: auto;
       justify-self: end;
       justify-content: flex-end;
+    }
+    .top-bar.is-left-wrapped.is-left-expanded .top-bar-left-group {
+      display: inline-flex;
     }
     h1,
     .top-bar-title {
@@ -129,7 +169,7 @@
     }
     .top-bar.is-compact-header {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
       align-items: center;
       gap: 10px;
     }
@@ -148,11 +188,12 @@
       display: none !important;
     }
     .top-bar.is-compact-header .top-bar-center {
-      position: static;
-      transform: none;
-      height: auto;
-      grid-column: 2;
-      grid-row: 1;
+      position: absolute;
+      left: 50%;
+      top: 0;
+      height: 40px;
+      transform: translateX(-50%);
+      max-width: calc(100% - 196px);
       min-width: 0;
       pointer-events: auto;
     }
@@ -162,16 +203,132 @@
     .top-bar.is-compact-header .top-bar-subtitle {
       display: block;
     }
-    .top-bar.is-compact-header #openReviewMenuBtn {
+    .top-bar.is-compact-header #toggleTopBarLeftBtn {
+      display: inline-flex;
       grid-column: 3;
+      grid-row: 1;
+      justify-self: end;
+    }
+    .top-bar.is-compact-header #openReviewMenuBtn {
+      grid-column: 4;
       grid-row: 1;
     }
     .top-bar.is-compact-header .top-bar-left-group {
+      display: none;
       grid-column: 1 / -1;
       grid-row: 2;
       width: auto;
       justify-self: end;
       justify-content: flex-end;
+    }
+    .top-bar.is-compact-header.is-left-expanded .top-bar-left-group {
+      display: inline-flex;
+    }
+    .trash-open-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: none;
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    body.light-theme .trash-open-btn {
+      background: #cac1bd;
+      color: #453936;
+    }
+    .trash-count-badge {
+      min-width: 22px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--fav-border);
+      color: var(--fav-text);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+    body.light-theme .trash-count-badge {
+      background: #9e9891;
+      color: #ffffff;
+    }
+    .trash-modal-sheet {
+      max-width: 560px;
+      max-height: 82dvh;
+    }
+    .trash-note {
+      margin: 0;
+      font-size: 12px;
+      color: var(--fav-muted);
+    }
+    .trash-item-card {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--fav-card-alt);
+      border: 1px solid var(--fav-border);
+    }
+    body.light-theme .trash-item-card {
+      background: #dfd8d3;
+      border-color: #c2bdbc;
+    }
+    .trash-item-en {
+      font-size: 15px;
+      font-weight: 700;
+      word-break: break-word;
+    }
+    .trash-item-ja {
+      font-size: 13px;
+      color: var(--fav-text-secondary);
+      word-break: break-word;
+    }
+    .trash-item-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 2px;
+    }
+    .trash-item-expire {
+      font-size: 11.5px;
+      color: var(--fav-muted);
+    }
+    .trash-item-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .trash-restore-btn {
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: #16a34a;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .trash-restore-btn:hover {
+      background: #15803d;
+    }
+    .trash-empty-btn {
+      padding: 6px 10px;
+      border-radius: 7px;
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .trash-empty-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
     .export-group {
       display: inline-flex;
@@ -243,6 +400,19 @@
       border-radius: 10px;
       padding:10px 10px 0px;
       margin-bottom: 12px;
+    }
+    .bulk-right {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .trash-icon-btn {
+      padding: 8px 8px;
+      font-size: 14px;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .bulk-left {
       display: flex;
@@ -1898,7 +2068,7 @@
 <body>
   <div class="container">
     <div class="top-bar">
-      <div class="top-bar-left-group">
+      <div id="topBarLeftGroup" class="top-bar-left-group">
         <div class="export-action-group" role="group" aria-label="MD・CSV出力">
           <button id="exportMdBtn" class="btn-md export-run-btn" type="button">MD</button>
           <button id="exportCsvBtn" class="btn-csv export-run-btn" type="button">CSV</button>
@@ -1943,6 +2113,15 @@
           <span>🏷️</span>
           <span id="selectedFavTagsBadge" class="tag-filter-badge">すべて</span>
         </button>
+        <button
+          id="toggleTopBarLeftBtn"
+          class="top-bar-collapse-btn"
+          type="button"
+          title="操作ボタンを開閉"
+          aria-label="操作ボタンを開閉"
+          aria-expanded="false"
+          aria-controls="topBarLeftGroup"
+        ><span class="collapse-chevron" aria-hidden="true"></span></button>
         <button
           id="openReviewMenuBtn"
           class="menu-trigger-btn"
@@ -2094,7 +2273,18 @@
         </label>
         <span id="selectedCountLabel" class="bulk-selected-count">選択中: 0件</span>
       </div>
-      <button id="deleteSelectedBtn" class="btn-danger" type="button" disabled>選択したものを削除</button>
+      <div class="bulk-right">
+        <button id="deleteSelectedBtn" class="btn-danger" type="button" disabled>選択したものを削除</button>
+        <button
+          id="openTrashBtn"
+          class="btn-danger trash-icon-btn"
+          type="button"
+          title="ゴミ箱を開く"
+          aria-label="ゴミ箱を開く"
+          aria-haspopup="dialog"
+          aria-controls="trashModalBackdrop"
+        >🗑️</button>
+      </div>
     </div>
     <div id="favoritesList"></div>
     <div id="paginationBar" class="pagination-bar" aria-label="ページネーション"></div>
@@ -2174,6 +2364,23 @@
       <div class="tag-modal-actions">
         <button id="mergeCancelBtn" class="btn-sub" type="button">キャンセル</button>
         <button id="mergeConfirmBtn" class="btn-md" type="button">合算を確定</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="trashModalBackdrop" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="trashModalTitle">
+    <div class="settings-sheet trash-modal-sheet">
+      <div class="sheet-header">
+        <h2 id="trashModalTitle" class="sheet-title">🗑️ ゴミ箱</h2>
+        <div class="sheet-header-actions">
+          <button id="emptyTrashBtn" class="trash-empty-btn" type="button" disabled>すべて空にする</button>
+          <button id="closeTrashModalBtn" class="sheet-close-btn" type="button" aria-label="閉じる">✕</button>
+        </div>
+      </div>
+      <div class="sheet-body">
+        <p class="trash-note">削除から3日経過すると自動で完全削除されます。</p>
+        <p id="trashEmptyMsg" class="hof-empty-message" style="display: none;">ゴミ箱は空です</p>
+        <div id="trashList" style="display: flex; flex-direction: column; gap: 8px;"></div>
       </div>
     </div>
   </div>

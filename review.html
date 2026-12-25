@@ -566,15 +566,41 @@
       text-align: center;
       pointer-events: none;
     }
-    .page-header-row #openReviewTagModalBtn {
+    .page-header-row #toggleDailyGoalBtn {
       margin-left: auto;
     }
     .page-header-row #openReviewMenuBtn {
       flex-shrink: 0;
     }
+    .daily-goal-toggle-btn {
+      display: inline-flex;
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      border: none;
+      border-radius: 12px;
+      background: #1e293b;
+      color: var(--rev-text);
+      font-size: 18px;
+      line-height: 1;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    body.light-theme .daily-goal-toggle-btn {
+      background: #9e9891;
+      color: var(--rev-text);
+    }
+    .daily-goal-toggle-btn[aria-expanded="false"] {
+      opacity: 0.65;
+    }
+    .daily-goal-box.is-collapsed-by-toggle {
+      display: none;
+    }
     .page-header-row.is-wrapped {
       display: grid;
-      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
       gap: 10px;
       margin-bottom: 12px;
     }
@@ -584,21 +610,60 @@
       margin-left: 0;
     }
     .page-header-row.is-wrapped .top-bar-center {
-      position: static;
-      transform: none;
-      grid-column: 2;
-      grid-row: 1;
+      position: absolute;
+      left: 50%;
+      top: 0;
+      height: 40px;
+      transform: translateX(-50%);
+      max-width: calc(100% - 212px);
       min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
       pointer-events: auto;
     }
-    .page-header-row.is-wrapped #openReviewMenuBtn {
+    .page-header-row.is-wrapped #toggleDailyGoalBtn {
+      display: inline-flex;
       grid-column: 3;
+      grid-row: 1;
+      justify-self: end;
+      margin-left: 0;
+    }
+    .page-header-row.is-wrapped #openReviewMenuBtn {
+      grid-column: 4;
       grid-row: 1;
     }
     .page-header-row.is-wrapped .mode-switch-group {
       grid-column: 1 / -1;
       grid-row: 2;
       justify-self: start;
+    }
+    .page-header-row.is-wrapped.is-goal-wrapped {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+    }
+    .page-header-row.is-wrapped.is-goal-wrapped .top-bar-center {
+      position: static;
+      transform: none;
+      height: auto;
+      max-width: none;
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .page-header-row.is-wrapped.is-goal-wrapped #openReviewMenuBtn {
+      grid-column: 3;
+      grid-row: 1;
+    }
+    .page-header-row.is-wrapped.is-goal-wrapped .mode-switch-group {
+      grid-column: 1 / 3;
+      grid-row: 2;
+      justify-self: start;
+    }
+    .page-header-row.is-wrapped.is-goal-wrapped #toggleDailyGoalBtn {
+      grid-column: 3;
+      grid-row: 2;
+      justify-self: end;
+      margin-left: 0;
     }
     .top-bar-title {
       font-size: 15px;
@@ -719,25 +784,37 @@
       width: 36px;
       height: 36px;
       flex: 0 0 36px;
-      border-radius: 8px;
-      background: rgba(2, 6, 23, 0.55);
-      color: var(--rev-text-secondary);
-      font-size: 13px;
-      line-height: 1;
+      padding: 0;
+      border: none;
+      border-radius: 10px;
+      background: var(--rev-card-bg);
+      color: var(--rev-text);
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      cursor: pointer;
     }
     .tag-expand-btn:hover {
-      background: rgba(2, 6, 23, 0.75);
-      color: var(--rev-text);
+      opacity: 0.9;
     }
     body.light-theme .tag-expand-btn {
       background: rgba(163, 157, 154, 0.45);
-      color: #453936;
+      color: var(--rev-text);
     }
     body.light-theme .tag-expand-btn:hover {
-      background: rgba(163, 157, 154, 0.55);
+      opacity: 0.9;
+    }
+    .tag-expand-btn .collapse-chevron {
+      width: 8px;
+      height: 8px;
+      border-right: 2.2px solid currentColor;
+      border-bottom: 2.2px solid currentColor;
+      display: block;
+      transform: translateY(2px) rotate(-135deg);
+      transition: transform 0.15s ease;
+    }
+    .tag-expand-btn.is-expanded .collapse-chevron {
+      transform: translateY(-2px) rotate(45deg);
     }
     .tag-children-group {
       display: none;
@@ -1182,6 +1259,14 @@
         <h1 class="top-bar-title">🧠 復習モード</h1>
         <div id="activeReviewScopeLabel" class="top-bar-subtitle">すべてのお気に入り</div>
       </div>
+      <button
+        id="toggleDailyGoalBtn"
+        class="daily-goal-toggle-btn"
+        type="button"
+        title="目標パネルを開閉"
+        aria-label="目標パネルを開閉"
+        aria-expanded="true"
+      >🔥</button>
       <button
         id="openReviewTagModalBtn"
         class="tag-filter-btn"

@@ -789,19 +789,19 @@
       width: 36px;
       height: 36px;
       flex: 0 0 36px;
-      border-radius: 8px;
-      background: rgba(2, 6, 23, 0.55);
-      color: var(--fav-text-secondary);
-      font-size: 13px;
-      line-height: 1;
+      padding: 0;
+      border: none;
+      border-radius: 10px;
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      cursor: pointer;
     }
 
     .tag-expand-btn:hover {
-      background: rgba(2, 6, 23, 0.75);
-      color: var(--fav-text);
+      opacity: 0.9;
     }
 
     body.light-theme .tag-expand-btn {
@@ -810,7 +810,21 @@
     }
 
     body.light-theme .tag-expand-btn:hover {
-      background: rgba(163, 157, 154, 0.55);
+      opacity: 0.9;
+    }
+
+    .tag-expand-btn .collapse-chevron {
+      width: 8px;
+      height: 8px;
+      border-right: 2.2px solid currentColor;
+      border-bottom: 2.2px solid currentColor;
+      display: block;
+      transform: translateY(2px) rotate(-135deg);
+      transition: transform 0.15s ease;
+    }
+
+    .tag-expand-btn.is-expanded .collapse-chevron {
+      transform: translateY(-2px) rotate(45deg);
     }
 
     .tag-children-group {

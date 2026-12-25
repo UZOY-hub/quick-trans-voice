@@ -1388,10 +1388,14 @@
       const expandBtn = document.createElement("button");
       expandBtn.type = "button";
       expandBtn.className = "tag-expand-btn";
+      const chevron = document.createElement("span");
+      chevron.className = "collapse-chevron";
+      chevron.setAttribute("aria-hidden", "true");
+      expandBtn.appendChild(chevron);
 
       childrenGroup = document.createElement("div");
       const syncExpandUI = (expanded) => {
-        expandBtn.textContent = expanded ? "▽" : "△";
+        expandBtn.classList.toggle("is-expanded", expanded);
         expandBtn.setAttribute("aria-expanded", String(expanded));
         expandBtn.setAttribute("aria-label", `${parentKey}の子タグを${expanded ? "閉じる" : "開く"}`);
         childrenGroup.className = "tag-children-group" + (expanded ? " is-expanded" : "");
