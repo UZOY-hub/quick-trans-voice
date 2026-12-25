@@ -275,6 +275,60 @@
     body.light-theme .settings-sheet input[type="range"] {
       accent-color: #e5833d;
     }
+    .data-btn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .data-action-btn {
+      padding: 9px 12px;
+      border-radius: 9px;
+      background: var(--card-bg);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      border: 1px solid var(--border);
+    }
+    .data-action-btn:hover {
+      background: rgba(59, 130, 246, 0.16);
+      border-color: #3b82f6;
+    }
+    body.light-theme .data-action-btn:not(.is-primary) {
+      background: #bab2af;
+      border-color: transparent;
+    }
+    body.light-theme .data-action-btn:not(.is-primary):hover {
+      background: rgba(229, 131, 61, 0.18);
+      border-color: #e5833d;
+    }
+    .data-action-btn.is-primary {
+      background: #3b82f6;
+      color: #ffffff;
+      border-color: transparent;
+    }
+    .data-action-btn.is-primary:hover {
+      background: #2563eb;
+    }
+    body.light-theme .data-action-btn.is-primary {
+      background: #e5833d;
+    }
+    body.light-theme .data-action-btn.is-primary:hover {
+      background: #d47028;
+    }
+    .data-status-msg {
+      margin: 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+      min-height: 16px;
+      line-height: 1.4;
+    }
+    .data-status-msg.is-error {
+      color: #f87171;
+    }
+    body.light-theme .data-status-msg.is-error {
+      color: #b91c1c;
+    }
   </style>
 </head>
 <body>
@@ -349,6 +403,16 @@
             <h3 class="sheet-section-title">表示テーマ</h3>
             <button id="themeToggleBtn" class="theme-toggle-btn" type="button">ライトに切替</button>
           </div>
+        </section>
+
+        <section class="sheet-section">
+          <h3 class="sheet-section-title">データ受け渡し（JSON）</h3>
+          <div class="data-btn-grid">
+            <button id="exportDataBtn" class="data-action-btn" type="button">⬇️ JSON書き出し</button>
+            <button id="importDataBtn" class="data-action-btn is-primary" type="button">⬆️ JSON読み込み</button>
+          </div>
+          <input id="importDataFileInput" type="file" accept=".json,application/json" hidden />
+          <p id="dataTransferStatus" class="data-status-msg" role="status" aria-live="polite"></p>
         </section>
       </div>
     </div>

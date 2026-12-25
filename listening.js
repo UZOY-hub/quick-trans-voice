@@ -82,11 +82,7 @@
     navFavoritesBtn: document.getElementById("navFavoritesBtn"),
     navReviewBtn: document.getElementById("navReviewBtn"),
     navShortcutsSection: document.getElementById("navShortcutsSection"),
-    themeToggleBtn: document.getElementById("themeToggleBtn"),
-    exportDataBtn: document.getElementById("exportDataBtn"),
-    importDataBtn: document.getElementById("importDataBtn"),
-    importDataFileInput: document.getElementById("importDataFileInput"),
-    dataTransferStatus: document.getElementById("dataTransferStatus")
+    themeToggleBtn: document.getElementById("themeToggleBtn")
   };
 
   let cachedVoices = [];
@@ -931,9 +927,11 @@
         );
       } else {
         renderEmptyStage(
-          "お気に入りがまだ登録されていません。PCのChrome拡張機能で書き出したJSONファイルを設定画面から読み込んでください。",
-          "設定からJSONを読み込む",
-          openSettingsSheet
+          "お気に入りがまだ登録されていません。PCのChrome拡張機能で書き出したJSONファイルをトップページの設定から読み込んでください。",
+          "トップページを開く",
+          () => {
+            window.location.href = "index.html";
+          }
         );
       }
       return;
@@ -1696,121 +1694,6 @@
     }
   }
 
-  function setDataTransferStatus(message, isError = false) {
-    if (!dom.dataTransferStatus) return;
-    dom.dataTransferStatus.textContent = message || "";
-    dom.dataTransferStatus.classList.toggle("is-error", Boolean(isError));
-  }
-
-  async function handleExportDataJson() {
-    try {
-      const defaults = {
-        [FAVORITES_STORAGE_KEY]: [],
-        [CUSTOM_TAGS_STORAGE_KEY]: [],
-        [PARENT_TAG_ORDER_STORAGE_KEY]: [],
-        [CHILD_TAG_ORDER_STORAGE_KEY]: {},
-        [LISTENING_PREFS_KEY]: null,
-        [SHARED_VOICE_PREFS_KEY]: null,
-        themeMode: document.body.classList.contains("light-theme") ? "light" : "dark"
-      };
-      const data = await storageGetLocal(defaults);
-      const exportPayload = {
-        version: 1,
-        exportedAt: new Date().toISOString(),
-        data: data || defaults
-      };
-      const json = JSON.stringify(exportPayload, null, 2);
-      const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-      const blob = new Blob([json], { type: "application/json;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `quick-trans-listening-backup-${stamp}.json`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-
-      const favCount = Array.isArray(exportPayload.data[FAVORITES_STORAGE_KEY])
-        ? exportPayload.data[FAVORITES_STORAGE_KEY].length
-        : 0;
-      setDataTransferStatus(`JSONを書き出しました（お気に入り ${favCount}件）`);
-    } catch (_) {
-      setDataTransferStatus("JSONの書き出しに失敗しました。", true);
-    }
-  }
-
-  async function handleImportDataFile(event) {
-    const file = event && event.target && event.target.files ? event.target.files[0] : null;
-    if (!file) return;
-
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
-      const source = parsed && typeof parsed === "object" && parsed.data && typeof parsed.data === "object"
-        ? parsed.data
-        : parsed;
-
-      const updates = {};
-      if (Array.isArray(source)) {
-        updates[FAVORITES_STORAGE_KEY] = source;
-      } else if (source && typeof source === "object") {
-        if (Array.isArray(source[FAVORITES_STORAGE_KEY])) {
-          updates[FAVORITES_STORAGE_KEY] = source[FAVORITES_STORAGE_KEY];
-        } else if (Array.isArray(source.favorites)) {
-          updates[FAVORITES_STORAGE_KEY] = source.favorites;
-        }
-        if (Array.isArray(source[CUSTOM_TAGS_STORAGE_KEY])) {
-          updates[CUSTOM_TAGS_STORAGE_KEY] = source[CUSTOM_TAGS_STORAGE_KEY];
-        } else if (Array.isArray(source.customTags)) {
-          updates[CUSTOM_TAGS_STORAGE_KEY] = source.customTags;
-        }
-        if (Array.isArray(source[PARENT_TAG_ORDER_STORAGE_KEY])) {
-          updates[PARENT_TAG_ORDER_STORAGE_KEY] = source[PARENT_TAG_ORDER_STORAGE_KEY];
-        }
-        if (source[CHILD_TAG_ORDER_STORAGE_KEY] && typeof source[CHILD_TAG_ORDER_STORAGE_KEY] === "object") {
-          updates[CHILD_TAG_ORDER_STORAGE_KEY] = source[CHILD_TAG_ORDER_STORAGE_KEY];
-        }
-        if (source[LISTENING_PREFS_KEY] && typeof source[LISTENING_PREFS_KEY] === "object") {
-          updates[LISTENING_PREFS_KEY] = source[LISTENING_PREFS_KEY];
-        }
-        if (source[SHARED_VOICE_PREFS_KEY] && typeof source[SHARED_VOICE_PREFS_KEY] === "object") {
-          updates[SHARED_VOICE_PREFS_KEY] = source[SHARED_VOICE_PREFS_KEY];
-        }
-        if (source.themeMode === "light" || source.themeMode === "dark") {
-          updates.themeMode = source.themeMode;
-        }
-      }
-
-      if (Object.keys(updates).length === 0) {
-        setDataTransferStatus("読み込めるお気に入りデータが見つかりませんでした。", true);
-        return;
-      }
-
-      await storageSetLocal(updates);
-      if (updates.themeMode) {
-        applyListeningTheme(updates.themeMode);
-      }
-
-      clearPlaybackTimersAndSpeech();
-      playerState = "idle";
-      activeSpeakingSide = null;
-      await loadHierarchyData();
-      const validTagKeys = new Set([...getAllAvailableTagKeys(), UNTAGGED_KEY]);
-      selectedTagKeys = new Set(Array.from(selectedTagKeys).filter((k) => validTagKeys.has(k)));
-      draftSelectedTagKeys = new Set(selectedTagKeys);
-      rebuildPlaybackQueue({ keepCurrentItem: false, resetToStart: true });
-      renderCurrentTrackCard();
-
-      const importedCount = Array.isArray(updates[FAVORITES_STORAGE_KEY])
-        ? updates[FAVORITES_STORAGE_KEY].length
-        : allItems.length;
-      setDataTransferStatus(`読み込み完了（お気に入り ${importedCount}件）`);
-    } catch (_) {
-      setDataTransferStatus("JSONの読み込みに失敗しました。ファイル形式を確認してください。", true);
-    }
-  }
-
   function wireEvents() {
     bindSheetControls(dom.openTagSheetBtn, dom.closeTagSheetBtn, dom.tagSheetBackdrop, openTagSheet, closeTagSheet);
     bindSheetControls(dom.openMenuBtn, dom.closeMenuBtn, dom.settingsBackdrop, openSettingsSheet, closeSettingsSheet);
@@ -1918,18 +1801,6 @@
         applyListeningTheme(nextTheme);
         storageSetLocal({ themeMode: nextTheme }).catch(() => {});
       });
-    }
-
-    if (dom.exportDataBtn) {
-      dom.exportDataBtn.addEventListener("click", handleExportDataJson);
-    }
-
-    if (dom.importDataBtn && dom.importDataFileInput) {
-      dom.importDataBtn.addEventListener("click", () => {
-        dom.importDataFileInput.value = "";
-        dom.importDataFileInput.click();
-      });
-      dom.importDataFileInput.addEventListener("change", handleImportDataFile);
     }
 
     document.addEventListener("keydown", handleDocumentKeydown);

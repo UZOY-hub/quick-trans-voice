@@ -416,6 +416,184 @@ if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged)
   });
 }
 
+function initDataTransfer() {
+  const FAVORITES_STORAGE_KEY = "qtvFavorites";
+  const CUSTOM_TAGS_STORAGE_KEY = "qtvCustomTags";
+  const PARENT_TAG_ORDER_STORAGE_KEY = "qtvParentTagOrder";
+  const CHILD_TAG_ORDER_STORAGE_KEY = "qtvChildTagOrder";
+  const LISTENING_PREFS_KEY = "qtvListeningPrefs";
+
+  const exportDataBtn = document.getElementById("exportDataBtn");
+  const importDataBtn = document.getElementById("importDataBtn");
+  const importDataFileInput = document.getElementById("importDataFileInput");
+  const dataTransferStatus = document.getElementById("dataTransferStatus");
+
+  function setStatus(message, isError = false) {
+    if (!dataTransferStatus) return;
+    dataTransferStatus.textContent = message || "";
+    dataTransferStatus.classList.toggle("is-error", Boolean(isError));
+  }
+
+  async function readAllBackupData() {
+    const defaults = {
+      [FAVORITES_STORAGE_KEY]: [],
+      [CUSTOM_TAGS_STORAGE_KEY]: [],
+      [PARENT_TAG_ORDER_STORAGE_KEY]: [],
+      [CHILD_TAG_ORDER_STORAGE_KEY]: {},
+      [LISTENING_PREFS_KEY]: null,
+      [SHARED_VOICE_PREFS_KEY]: null,
+      themeMode: document.body.classList.contains("light-theme") ? "light" : "dark"
+    };
+    if (!isExtensionContextValid()) {
+      const result = {};
+      Object.entries(defaults).forEach(([key, fallbackValue]) => {
+        result[key] = readLocalKey(key, fallbackValue);
+      });
+      return result;
+    }
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.get(defaults, (items) => {
+          if (!isExtensionContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+            resolve(defaults);
+            return;
+          }
+          resolve(items || defaults);
+        });
+      } catch (_) {
+        resolve(defaults);
+      }
+    });
+  }
+
+  async function writeBackupUpdates(updates) {
+    if (!isExtensionContextValid()) {
+      Object.entries(updates).forEach(([key, value]) => {
+        writeLocalKey(key, value);
+      });
+      return true;
+    }
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.set(updates, () => {
+          if (!isExtensionContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+            resolve(false);
+            return;
+          }
+          resolve(true);
+        });
+      } catch (_) {
+        resolve(false);
+      }
+    });
+  }
+
+  async function handleExportDataJson() {
+    try {
+      const data = await readAllBackupData();
+      const exportPayload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data
+      };
+      const json = JSON.stringify(exportPayload, null, 2);
+      const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+      const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `quick-trans-backup-${stamp}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+      const favCount = Array.isArray(exportPayload.data[FAVORITES_STORAGE_KEY])
+        ? exportPayload.data[FAVORITES_STORAGE_KEY].length
+        : 0;
+      setStatus(`JSONを書き出しました（お気に入り ${favCount}件）`);
+    } catch (_) {
+      setStatus("JSONの書き出しに失敗しました。", true);
+    }
+  }
+
+  async function handleImportDataFile(event) {
+    const file = event && event.target && event.target.files ? event.target.files[0] : null;
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const source = parsed && typeof parsed === "object" && parsed.data && typeof parsed.data === "object"
+        ? parsed.data
+        : parsed;
+
+      const updates = {};
+      if (Array.isArray(source)) {
+        updates[FAVORITES_STORAGE_KEY] = source;
+      } else if (source && typeof source === "object") {
+        if (Array.isArray(source[FAVORITES_STORAGE_KEY])) {
+          updates[FAVORITES_STORAGE_KEY] = source[FAVORITES_STORAGE_KEY];
+        } else if (Array.isArray(source.favorites)) {
+          updates[FAVORITES_STORAGE_KEY] = source.favorites;
+        }
+        if (Array.isArray(source[CUSTOM_TAGS_STORAGE_KEY])) {
+          updates[CUSTOM_TAGS_STORAGE_KEY] = source[CUSTOM_TAGS_STORAGE_KEY];
+        } else if (Array.isArray(source.customTags)) {
+          updates[CUSTOM_TAGS_STORAGE_KEY] = source.customTags;
+        }
+        if (Array.isArray(source[PARENT_TAG_ORDER_STORAGE_KEY])) {
+          updates[PARENT_TAG_ORDER_STORAGE_KEY] = source[PARENT_TAG_ORDER_STORAGE_KEY];
+        }
+        if (source[CHILD_TAG_ORDER_STORAGE_KEY] && typeof source[CHILD_TAG_ORDER_STORAGE_KEY] === "object") {
+          updates[CHILD_TAG_ORDER_STORAGE_KEY] = source[CHILD_TAG_ORDER_STORAGE_KEY];
+        }
+        if (source[LISTENING_PREFS_KEY] && typeof source[LISTENING_PREFS_KEY] === "object") {
+          updates[LISTENING_PREFS_KEY] = source[LISTENING_PREFS_KEY];
+        }
+        if (source[SHARED_VOICE_PREFS_KEY] && typeof source[SHARED_VOICE_PREFS_KEY] === "object") {
+          updates[SHARED_VOICE_PREFS_KEY] = source[SHARED_VOICE_PREFS_KEY];
+        }
+        if (source.themeMode === "light" || source.themeMode === "dark") {
+          updates.themeMode = source.themeMode;
+        }
+      }
+
+      if (Object.keys(updates).length === 0) {
+        setStatus("読み込めるお気に入りデータが見つかりませんでした。", true);
+        return;
+      }
+
+      const saved = await writeBackupUpdates(updates);
+      if (!saved) {
+        setStatus("データの保存に失敗しました。", true);
+        return;
+      }
+
+      if (updates.themeMode) {
+        applyTheme(updates.themeMode);
+      }
+
+      const importedCount = Array.isArray(updates[FAVORITES_STORAGE_KEY])
+        ? updates[FAVORITES_STORAGE_KEY].length
+        : 0;
+      setStatus(`読み込み完了（お気に入り ${importedCount}件）`);
+    } catch (_) {
+      setStatus("JSONの読み込みに失敗しました。ファイル形式を確認してください。", true);
+    }
+  }
+
+  exportDataBtn?.addEventListener("click", handleExportDataJson);
+  if (importDataBtn && importDataFileInput) {
+    importDataBtn.addEventListener("click", () => {
+      importDataFileInput.value = "";
+      importDataFileInput.click();
+    });
+    importDataFileInput.addEventListener("change", handleImportDataFile);
+  }
+}
+
 initHomeNavigation();
 initSettingsMenu();
+initDataTransfer();
 registerServiceWorker();

@@ -1,4 +1,4 @@
-const CACHE_NAME = "qtv-pwa-v6";
+const CACHE_NAME = "qtv-pwa-v8";
 const PRECACHE_URLS = [
   "./index.html",
   "./index.js",

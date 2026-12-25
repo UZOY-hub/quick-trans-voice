@@ -2,56 +2,200 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8" />
-  <title>Quick翻訳 - 音声設定</title>
+  <title>Quick翻訳</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-body: #0f172a;
-      --bg-surface: #1e293b;
-      --bg-surface-alt: #0f172a;
-      --border-color: #334155;
-      --text-main: #f8fafc;
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --card-alt: #0f172a;
+      --border: #334155;
+      --text: #f8fafc;
       --text-secondary: #cbd5e1;
-      --text-muted: #94a3b8;
-      --theme-btn-bg: #0f172a;
-      --theme-btn-border: #334155;
-      --theme-btn-text: #cbd5e1;
-      --theme-btn-active-bg: #2563eb;
-      --theme-btn-active-border: #3b82f6;
-      --theme-btn-active-text: #ffffff;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-text: #60a5fa;
+      --input-bg: #0f172a;
     }
     body.light-theme {
-      --bg-body: #b3adaa;
-      --bg-surface: #c2bdbc;
-      --bg-surface-alt: #a39d9a;
-      --border-color: #8f8885;
-      --text-main: #453936;
+      --bg: #b3adaa;
+      --card-bg: #c2bdbc;
+      --card-alt: #dfd8d3;
+      --border: #8f8885;
+      --text: #453936;
       --text-secondary: #635551;
-      --text-muted: #635551;
-      --theme-btn-bg: #a39d9a;
-      --theme-btn-border: #8f8885;
-      --theme-btn-text: #453936;
-      --theme-btn-active-bg: #453936;
-      --theme-btn-active-border: #453936;
-      --theme-btn-active-text: #f7f4f2;
+      --muted: #635551;
+      --accent: #e5833d;
+      --accent-hover: #d47028;
+      --accent-text: #d47028;
+      --input-bg: #cac1bd;
     }
     * {
       box-sizing: border-box;
       font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
     }
     body {
-      width: 320px;
-      max-height: 580px;
+      width: 340px;
+      max-height: 590px;
       margin: 0;
-      padding: 5px 16px;
-      background: var(--bg-body);
-      color: var(--text-main);
+      padding: 12px 14px 16px;
+      background: var(--bg);
+      color: var(--text);
       overflow-y: auto;
     }
+    body.light-theme {
+      background: #c2bdbc;
+    }
     h1 {
-      font-size: 15px;
+      font-size: 16px;
+      font-weight: 700;
+      margin: 0;
+      line-height: 1.2;
+    }
+    button {
+      padding: 7px 11px;
+      border: none;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #openFavoritesBtn,
+    #openReviewBtn,
+    #openListeningBtn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      font-size: 16px;
+      border-radius: 8px;
+      background: #16a34a;
+      color: #f8fafc;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #openFavoritesBtn:hover,
+    #openReviewBtn:hover,
+    #openListeningBtn:hover {
+      background: #15803d;
+    }
+    .sheet-section {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--card-bg);
+    }
+    body.light-theme .sheet-section {
+      background: var(--card-alt);
+    }
+    .sheet-section + .sheet-section {
+      margin-top: 12px;
+    }
+    .sheet-section-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-weight: 600;
+      margin: 0;
+    }
+    .rate-val {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent-text);
+    }
+    select,
+    textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: none;
+      background: var(--input-bg);
+      color: var(--text);
+      font-size: 12.5px;
+    }
+    select {
+      cursor: pointer;
+    }
+    textarea {
+      min-height: 68px;
+      max-height: 130px;
+      resize: vertical;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    textarea::placeholder {
+      color: var(--muted);
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--input-bg);
+      font-size: 12.5px;
+      font-weight: 500;
+      transition: opacity 0.15s ease;
+    }
+    .toggle-row label {
+      margin: 0;
+      color: var(--text);
+      cursor: pointer;
+      flex: 1;
+    }
+    .toggle-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      cursor: pointer;
+      accent-color: var(--accent);
+    }
+    .toggle-row.is-disabled {
+      opacity: 0.48;
+    }
+    .toggle-row.is-disabled label,
+    .toggle-row.is-disabled input[type="checkbox"] {
+      cursor: not-allowed;
+    }
+    input[type="range"] {
+      width: 100%;
+      margin: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
     }
     .voice-settings-header {
       width: 100%;
@@ -59,24 +203,21 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      padding: 8px 10px;
-      margin-bottom: 10px;
-      border-radius: 8px;
+      padding: 10px 4px;
+      margin-top: 12px;
+      border-radius: 12px;
       background: transparent;
-      color: var(--text-main);
-      font-size: 15px;
+      color: var(--text);
+      font-size: 13.5px;
       font-weight: 700;
       text-align: left;
-      cursor: pointer;
-      transition: background-color 0.15s ease;
     }
     .voice-collapse-badge {
       flex: 0 0 auto;
-      width: 22px;
-      height: 22px;
-      border-radius: 6px;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-color);
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--input-bg);
       color: var(--text-secondary);
       font-size: 14px;
       font-weight: 700;
@@ -85,219 +226,111 @@
       align-items: center;
       justify-content: center;
     }
-    .voice-settings-header:hover .voice-collapse-badge {
-      background: var(--border-color);
-      color: #ffffff;
+    .voice-settings-body {
+      margin-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
     }
     .voice-settings-body.is-collapsed {
       display: none;
     }
-    h2 {
-      font-size: 13px;
-      margin: 0 0 8px;
-      color: var(--text-secondary);
-    }
-    .header-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .header-row h2 {
-      margin: 0;
-    }
-    #openFavoritesBtn,
-    #openReviewBtn,
-    #openListeningBtn {
-      padding: 6px 12px;
-      font-size: 15px;
-      border-radius: 7px;
-      background: #16a34a;
-      color: #f8fafc;
-    }
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    hr {
-      border: none;
-      border-top: 1px solid var(--border-color);
-      margin: 14px 0;
-    }
-    label {
-      display: block;
-      font-size: 12px;
-      color: var(--text-secondary);
-      margin-bottom: 4px;
-    }
-    .rate-label {
-      margin-bottom: 0;
-    }
-    select,
-    textarea {
-      width: 100%;
-      padding: 6px 8px;
-      border-radius: 6px;
-      border: 1px solid var(--border-color);
-      background: var(--bg-surface);
-      color: var(--text-main);
-      font-size: 12px;
-    }
-    select {
-      margin-bottom: 12px;
-    }
-    textarea {
-      min-height: 64px;
-      max-height: 130px;
-      resize: vertical;
-      line-height: 1.45;
-      overflow-wrap: anywhere;
-      word-break: break-word;
-    }
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 6px 8px;
-      margin-bottom: 10px;
-      border-radius: 6px;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-color);
-      font-size: 12px;
-      transition: opacity 0.15s ease;
-    }
-    .toggle-row label {
-      margin: 0;
-      color: var(--text-main);
-      cursor: pointer;
-    }
-    .toggle-row input[type="checkbox"] {
-      cursor: pointer;
-    }
-    .toggle-row.is-disabled {
-      opacity: 0.45;
-      background: #131c2e;
-      border-color: #263248;
-    }
-    body.light-theme .toggle-row.is-disabled {
-      opacity: 0.62;
-      background: #b8b2af;
-      border-color: #9c9591;
-    }
-    .toggle-row.is-disabled label,
-    .toggle-row.is-disabled input[type="checkbox"] {
-      cursor: not-allowed;
-    }
-    .rate-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 4px;
-    }
-    .rate-val {
-      font-size: 12px;
-      font-weight: bold;
-      color: #38bdf8;
-    }
-    input[type="range"] {
-      width: 100%;
-      margin-bottom: 12px;
-    }
-    .row {
-      display: flex;
-      gap: 6px;
-      margin-top: 8px;
-      align-items: center;
-      flex-wrap: wrap;
-    }
-    .bottom-spacer {
-      height: 14px;
-      flex-shrink: 0;
-    }
-    button {
-      padding: 7px 10px;
-      border: none;
-      border-radius: 6px;
-      font-size: 12px;
-      font-weight: bold;
-      cursor: pointer;
-      white-space: nowrap;
-    }
-    .row > button {
-      flex: 1;
-    }
-    #manualActionBtns button {
-      flex: 0 0 auto;
-      padding: 5px 9px;
-      font-size: 11px;
-    }
-    .btn-primary {
-      background: #2563eb;
-      color: #fff;
-    }
-    .btn-secondary {
-      background: var(--border-color);
-      color: var(--text-main);
-    }
-    .btn-accent {
-      background: #0ea5e9;
-      color: #fff;
-    }
-    .btn-fav-save {
-      background: rgb(22, 163, 74);
-      color: #fff;
-    }
-    .btn-fav-save:hover {
-      background: rgb(21, 128, 61);
-    }
     #manualActionBtns {
       display: flex;
       gap: 6px;
-      margin-top: 8px;
       flex-wrap: wrap;
+    }
+    #manualActionBtns:empty {
+      display: none;
+    }
+    #manualActionBtns button {
+      flex: 0 0 auto;
+      padding: 6px 10px;
+      font-size: 11.5px;
+      border-radius: 8px;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .btn-primary:hover {
+      background: var(--accent-hover);
+    }
+    .btn-secondary {
+      background: var(--border);
+      color: var(--text);
+    }
+    body.light-theme .btn-secondary {
+      background: #bab2af;
+      color: #453936;
+    }
+    .btn-accent {
+      background: #0ea5e9;
+      color: #ffffff;
+    }
+    .btn-fav-save {
+      background: #16a34a;
+      color: #ffffff;
+    }
+    .btn-fav-save:hover {
+      background: #15803d;
     }
     .manual-tag-bar {
       flex-wrap: wrap;
       gap: 5px;
-      margin-top: 6px;
-      padding: 6px 8px;
-      border-radius: 6px;
-      background: var(--bg-surface-alt);
-      border: 1px solid var(--border-color);
+      padding: 8px;
+      border-radius: 8px;
+      background: var(--input-bg);
+    }
+    #manualTagBar button {
+      background: var(--card-bg);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    #manualTagBar button.is-selected {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    body.light-theme #manualTagBar button {
+      background: #dfd8d3;
+      color: #453936;
+    }
+    body.light-theme #manualTagBar button.is-selected {
+      background: #e5833d;
+      color: #ffffff;
     }
     #manualTranslationBox {
-      margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 6px;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-color);
+      padding: 9px 10px;
+      border-radius: 8px;
+      background: var(--input-bg);
       max-height: 150px;
       overflow-y: auto;
       display: none;
     }
     #manualTranslationLabel {
-      font-size: 10px;
-      color: var(--text-muted);
+      font-size: 10.5px;
+      color: var(--muted);
       margin-bottom: 4px;
+      font-weight: 600;
     }
     #manualTranslationText {
-      font-size: 12px;
+      font-size: 12.5px;
       line-height: 1.5;
-      color: var(--text-main);
+      color: var(--text);
       white-space: pre-wrap;
       overflow-wrap: anywhere;
       word-break: break-word;
     }
     .manual-editor-card {
-      margin-top: 8px;
-      padding: 8px 10px;
-      border-radius: 6px;
-      background: var(--bg-surface-alt);
+      padding: 9px 10px;
+      border-radius: 8px;
+      background: var(--input-bg);
     }
     .manual-editor-card--trans {
-      border: 1px solid #3b82f6;
+      border: 1px solid var(--accent);
     }
     .manual-editor-card--memo {
       border: 1px solid #f59e0b;
@@ -308,9 +341,9 @@
       max-height: 160px;
       padding: 6px 8px;
       border-radius: 6px;
-      border: 1px solid var(--border-color);
-      background: var(--bg-surface);
-      color: var(--text-main);
+      border: none;
+      background: var(--card-bg);
+      color: var(--text);
       font-size: 12.5px;
       line-height: 1.45;
       margin-bottom: 6px;
@@ -318,18 +351,24 @@
       overflow-y: auto;
       white-space: pre-wrap;
     }
+    body.light-theme .manual-trans-input,
+    body.light-theme .manual-memo-textarea {
+      background: #dfd8d3;
+    }
     .manual-memo-title {
-      font-size: 11px;
+      font-size: 11.5px;
       color: #fde68a;
       margin-bottom: 5px;
-      font-weight: 600;
+      font-weight: 700;
+    }
+    body.light-theme .manual-memo-title {
+      color: #6e2c00;
     }
     .manual-memo-textarea {
       min-height: 44px;
       max-height: 100px;
       margin-bottom: 6px;
-      background: var(--bg-surface);
-      border-color: var(--border-color);
+      background: var(--card-bg);
     }
     .manual-editor-actions {
       display: flex;
@@ -337,12 +376,12 @@
       gap: 8px;
     }
     .manual-editor-save-btn {
-      padding: 4px 11px;
+      padding: 5px 12px;
       font-size: 12px;
       font-weight: 700;
     }
     .manual-editor-save-btn--trans {
-      background: #3b82f6;
+      background: var(--accent);
       color: #ffffff;
     }
     .manual-editor-save-btn--memo {
@@ -351,107 +390,47 @@
     }
     .manual-editor-feedback {
       font-size: 11px;
-    }
-    .manual-editor-feedback--trans {
-      color: #93c5fd;
+      color: var(--accent-text);
     }
     .manual-editor-feedback--memo {
       color: #fcd34d;
     }
+    body.light-theme .manual-editor-feedback--memo {
+      color: #6e2c00;
+    }
     #status {
-      margin-top: 8px;
-      font-size: 11px;
-      color: #38bdf8;
+      font-size: 11.5px;
+      color: var(--accent-text);
       min-height: 16px;
       overflow-wrap: anywhere;
       word-break: break-word;
     }
+    #status:empty {
+      display: none;
+    }
     .theme-row {
       display: flex;
       align-items: center;
-      justify-content: flex-end;
+      justify-content: space-between;
       gap: 8px;
     }
-    .section {
-      margin-top: 25px;
-      padding: 8px;
-      border: 1px solid var(--border-color);
-      border-radius: 6px;
-      background: var(--bg-surface);
-    }
-    .section-title {
-      color: var(--text-main);
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .theme-label {
-      font-size: 12px;
-      color: var(--text-main);
-    }
-    .theme-switch-group {
-      display: inline-flex;
-      gap: 6px;
-    }
-    .theme-btn {
-      padding: 9px 18px;
-      font-size: 13px;
-      line-height: 1.2;
-      border-radius: 6px;
-      background: var(--theme-btn-bg);
-      color: var(--theme-btn-text);
+    .theme-toggle-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: var(--card-alt);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1px solid var(--border);
       cursor: pointer;
     }
-    .theme-btn.is-active {
-      background: var(--theme-btn-active-bg);
-      border-color: var(--theme-btn-active-border);
-      color: var(--theme-btn-active-text);
-      font-weight: 600;
+    body.light-theme .theme-toggle-btn {
+      background: #bab2af;
+      border-color: transparent;
     }
-    #manualTagBar button {
-      background: var(--bg-surface);
-      color: #ffffff;
-      border: none;
-      border-radius: 999px;
-      padding: 4px 10px;
-      font-size: 11.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    #manualTagBar button.is-selected {
-      background: #334155;
-      color: #ffffff;
-    }
-    body.light-theme .btn-primary {
-      background: #db7d46;
-    }
-    body.light-theme .rate-val {
-      color: #491b10;
-    }
-    body.light-theme .theme-btn.is-active {
-      background: #e5833d;
-    }
-    body.light-theme #manualActionBtns .btn-primary {
-      background: #3b82f6;
-    }
-    body.light-theme #status {
-      color: #491b10;
-    }
-    body.light-theme #manualTransFeedback {
-      color: #491b10 !important;
-    }
-    body.light-theme input[type="range"] {
-      accent-color: #db7d46;
-    }
-    body.light-theme #manualMemoEditorBox > div:first-child {
-      color: #6e2c00 !important;
-    }
-    body.light-theme #manualTagBar button {
-      background: var(--bg-surface);
-      color: var(--text-main);
-    }
-    body.light-theme #manualTagBar button.is-selected {
-      background: var(--border-color);
-      color: #ffffff;
+    .bottom-spacer {
+      height: 16px;
+      flex-shrink: 0;
     }
   </style>
 </head>
@@ -459,53 +438,57 @@
   <div class="header-row">
     <h1>Quick翻訳</h1>
     <div class="header-actions">
-      <button id="openReviewBtn" class="btn-secondary" type="button" title="復習モード" aria-label="復習モードを開く">🧠</button>
-      <button id="openListeningBtn" class="btn-secondary" type="button" title="リスニング" aria-label="リスニングを開く">🎧</button>
-      <button id="openFavoritesBtn" class="btn-secondary" type="button" title="お気に入り" aria-label="お気に入り一覧を開く">⭐️</button>
+      <button id="openReviewBtn" type="button" title="復習モード" aria-label="復習モードを開く">🧠</button>
+      <button id="openListeningBtn" type="button" title="リスニング" aria-label="リスニングを開く">🎧</button>
+      <button id="openFavoritesBtn" type="button" title="お気に入り" aria-label="お気に入り一覧を開く">⭐️</button>
     </div>
   </div>
 
-  <label for="manualTextInput">英文または日本文を貼り付け</label>
-  <textarea id="manualTextInput" placeholder="貼り付けると自動で翻訳・発音されます"></textarea>
-
-  <div id="manualActionBtns"></div>
-  <div id="manualTagBar" class="manual-tag-bar" style="display:none;"></div>
-
-  <div id="manualTranslationBox">
-    <div id="manualTranslationLabel"></div>
-    <div id="manualTranslationText"></div>
-  </div>
-
-  <div id="manualTransEditorBox" class="manual-editor-card manual-editor-card--trans" style="display:none;">
-    <textarea
-      id="manualTransInput"
-      class="manual-trans-input"
-      rows="1"
-      aria-label="翻訳文を上書き編集"
-    ></textarea>
-    <div class="manual-editor-actions">
-      <button id="manualTransSaveBtn" class="manual-editor-save-btn manual-editor-save-btn--trans" type="button">保存</button>
-      <span id="manualTransFeedback" class="manual-editor-feedback manual-editor-feedback--trans"></span>
+  <section class="sheet-section">
+    <div class="field-group">
+      <label class="field-label-row" for="manualTextInput">
+        <span>英文または日本文を貼り付け</span>
+      </label>
+      <textarea id="manualTextInput" placeholder="貼り付けると自動で翻訳・発音されます"></textarea>
     </div>
-  </div>
 
-  <div id="manualMemoEditorBox" class="manual-editor-card manual-editor-card--memo" style="display:none;">
-    <div class="manual-memo-title">📝 メモ</div>
-    <textarea
-      id="manualMemoTextarea"
-      class="manual-memo-textarea"
-      rows="2"
-      placeholder="メモを入力..."
-    ></textarea>
-    <div class="manual-editor-actions">
-      <button id="manualMemoSaveBtn" class="manual-editor-save-btn manual-editor-save-btn--memo" type="button">保存</button>
-      <span id="manualMemoFeedback" class="manual-editor-feedback manual-editor-feedback--memo"></span>
+    <div id="manualActionBtns"></div>
+    <div id="manualTagBar" class="manual-tag-bar" style="display:none;"></div>
+
+    <div id="manualTranslationBox">
+      <div id="manualTranslationLabel"></div>
+      <div id="manualTranslationText"></div>
     </div>
-  </div>
 
-  <div id="status"></div>
+    <div id="manualTransEditorBox" class="manual-editor-card manual-editor-card--trans" style="display:none;">
+      <textarea
+        id="manualTransInput"
+        class="manual-trans-input"
+        rows="1"
+        aria-label="翻訳文を上書き編集"
+      ></textarea>
+      <div class="manual-editor-actions">
+        <button id="manualTransSaveBtn" class="manual-editor-save-btn manual-editor-save-btn--trans" type="button">保存</button>
+        <span id="manualTransFeedback" class="manual-editor-feedback manual-editor-feedback--trans"></span>
+      </div>
+    </div>
 
-  <hr />
+    <div id="manualMemoEditorBox" class="manual-editor-card manual-editor-card--memo" style="display:none;">
+      <div class="manual-memo-title">📝 メモ</div>
+      <textarea
+        id="manualMemoTextarea"
+        class="manual-memo-textarea"
+        rows="2"
+        placeholder="メモを入力..."
+      ></textarea>
+      <div class="manual-editor-actions">
+        <button id="manualMemoSaveBtn" class="manual-editor-save-btn manual-editor-save-btn--memo" type="button">保存</button>
+        <span id="manualMemoFeedback" class="manual-editor-feedback manual-editor-feedback--memo"></span>
+      </div>
+    </div>
+
+    <div id="status"></div>
+  </section>
 
   <button
     id="toggleVoiceSettingsBtn"
@@ -519,43 +502,59 @@
   </button>
 
   <div id="voiceSettingsBody" class="voice-settings-body is-collapsed">
-    <div class="toggle-row">
-      <label for="popupEnabledCheckbox">翻訳ポップアップを表示</label>
-      <input id="popupEnabledCheckbox" type="checkbox" checked />
-    </div>
-
-    <div id="autoSpeakRow" class="toggle-row">
-      <label for="autoSpeakCheckbox">選択時の自動発音</label>
-      <input id="autoSpeakCheckbox" type="checkbox" checked />
-    </div>
-
-    <label for="enVoiceSelect">英語音声</label>
-    <select id="enVoiceSelect"></select>
-
-    <label for="jaVoiceSelect">日本語音声</label>
-    <select id="jaVoiceSelect"></select>
-
-    <div class="rate-row">
-      <label class="rate-label" for="enRateRange">英語スピード</label>
-      <span id="enRateValue" class="rate-val">0.98x</span>
-    </div>
-    <input id="enRateRange" type="range" min="0.5" max="1.5" step="0.02" value="0.98" />
-
-    <div class="rate-row">
-      <label class="rate-label" for="jaRateRange">日本語スピード</label>
-      <span id="jaRateValue" class="rate-val">1.00x</span>
-    </div>
-    <input id="jaRateRange" type="range" min="0.5" max="1.5" step="0.02" value="1.00" />
-
-    <div class="section">
-      <div class="section-title">テーマ設定</div>
-      <div class="theme-row">
-        <div class="theme-switch-group" role="group" aria-label="表示テーマ切り替え">
-          <button type="button" id="themeDarkBtn" class="theme-btn is-active" data-theme="dark">ダーク</button>
-          <button type="button" id="themeLightBtn" class="theme-btn" data-theme="light">ライト</button>
-        </div>
+    <section class="sheet-section">
+      <h2 class="sheet-section-title">ポップアップ動作</h2>
+      <div class="toggle-row">
+        <label for="popupEnabledCheckbox">翻訳ポップアップを表示</label>
+        <input id="popupEnabledCheckbox" type="checkbox" checked />
       </div>
-    </div>
+
+      <div id="autoSpeakRow" class="toggle-row">
+        <label for="autoSpeakCheckbox">選択時の自動発音</label>
+        <input id="autoSpeakCheckbox" type="checkbox" checked />
+      </div>
+    </section>
+
+    <section class="sheet-section">
+      <h2 class="sheet-section-title">音声・スピード</h2>
+
+      <div class="field-group">
+        <label class="field-label-row" for="enVoiceSelect">
+          <span>英語ボイス</span>
+        </label>
+        <select id="enVoiceSelect"></select>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label-row" for="jaVoiceSelect">
+          <span>日本語ボイス</span>
+        </label>
+        <select id="jaVoiceSelect"></select>
+      </div>
+
+      <div class="field-group">
+        <label class="field-label-row" for="enRateRange">
+          <span>英語スピード</span>
+          <span id="enRateValue" class="rate-val">0.98x</span>
+        </label>
+        <input id="enRateRange" type="range" min="0.5" max="2.0" step="0.02" value="0.98" />
+      </div>
+
+      <div class="field-group">
+        <label class="field-label-row" for="jaRateRange">
+          <span>日本語スピード</span>
+          <span id="jaRateValue" class="rate-val">1.00x</span>
+        </label>
+        <input id="jaRateRange" type="range" min="0.5" max="2.0" step="0.02" value="1.00" />
+      </div>
+    </section>
+
+    <section class="sheet-section">
+      <div class="theme-row">
+        <h2 class="sheet-section-title">表示テーマ</h2>
+        <button id="themeToggleBtn" class="theme-toggle-btn" type="button">ライトに切替</button>
+      </div>
+    </section>
   </div>
   <div class="bottom-spacer" aria-hidden="true"></div>
 

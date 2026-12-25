@@ -2,6 +2,7 @@
   "use strict";
 
   const THEME_STORAGE_KEY = "themeMode";
+  const SHARED_VOICE_PREFS_KEY = "qtvSharedVoicePrefs";
   const VOICE_SETTINGS_COLLAPSED_KEY = "qtvVoiceSettingsCollapsed";
   const JAPANESE_CHAR_REGEX = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/;
   const DEFAULT_EN_RATE = 0.98;
@@ -38,12 +39,13 @@
     openFavoritesBtn: document.getElementById("openFavoritesBtn"),
     openReviewBtn: document.getElementById("openReviewBtn"),
     openListeningBtn: document.getElementById("openListeningBtn"),
-    themeDarkBtn: document.getElementById("themeDarkBtn"),
-    themeLightBtn: document.getElementById("themeLightBtn")
+    themeToggleBtn: document.getElementById("themeToggleBtn")
   };
 
   let voiceSettingsCollapsed = true;
   let cachedVoices = [];
+  let sharedVoicePrefsSaveCount = 0;
+  let isSavingSharedVoicePrefs = false;
   let currentManualSavedItemId = null;
   let currentManualBasePayload = null;
   let currentManualTranslatedText = "";
@@ -80,8 +82,9 @@
   function applyThemeToDocument(theme) {
     const isLight = theme === "light";
     document.body.classList.toggle("light-theme", isLight);
-    if (dom.themeDarkBtn) dom.themeDarkBtn.classList.toggle("is-active", !isLight);
-    if (dom.themeLightBtn) dom.themeLightBtn.classList.toggle("is-active", isLight);
+    if (dom.themeToggleBtn) {
+      dom.themeToggleBtn.textContent = isLight ? "ダークに切替" : "ライトに切替";
+    }
   }
 
   function initThemeSetting() {
@@ -93,21 +96,16 @@
       applyThemeToDocument(data[THEME_STORAGE_KEY] === "dark" ? "dark" : "light");
     });
 
-    const handleSelectTheme = (theme) => {
-      const normalized = theme === "light" ? "light" : "dark";
-      applyThemeToDocument(normalized);
-      chrome.storage.local.set({ [THEME_STORAGE_KEY]: normalized }, () => {
-        if (chrome.runtime.lastError && dom.statusEl) {
-          dom.statusEl.textContent = "テーマ設定を保存できませんでした。";
-        }
+    if (dom.themeToggleBtn) {
+      dom.themeToggleBtn.addEventListener("click", () => {
+        const nextTheme = document.body.classList.contains("light-theme") ? "dark" : "light";
+        applyThemeToDocument(nextTheme);
+        chrome.storage.local.set({ [THEME_STORAGE_KEY]: nextTheme }, () => {
+          if (chrome.runtime.lastError && dom.statusEl) {
+            dom.statusEl.textContent = "テーマ設定を保存できませんでした。";
+          }
+        });
       });
-    };
-
-    if (dom.themeDarkBtn) {
-      dom.themeDarkBtn.addEventListener("click", () => handleSelectTheme("dark"));
-    }
-    if (dom.themeLightBtn) {
-      dom.themeLightBtn.addEventListener("click", () => handleSelectTheme("light"));
     }
 
     chrome.storage.onChanged.addListener((changes, areaName) => {
@@ -143,16 +141,35 @@
 
   function savePopupSettings(showSavedNotice = false) {
     if (!chrome || !chrome.storage || !chrome.storage.local) return;
+    const enVoice = dom.enSelect.value;
+    const jaVoice = dom.jaSelect.value;
+    const enRate = clampRate(dom.enRateRange ? dom.enRateRange.value : DEFAULT_EN_RATE, DEFAULT_EN_RATE);
+    const jaRate = clampRate(dom.jaRateRange ? dom.jaRateRange.value : DEFAULT_JA_RATE, DEFAULT_JA_RATE);
     const payload = {
       popupEnabled: Boolean(dom.popupEnabledCheckbox.checked),
       autoSpeak: Boolean(dom.autoSpeakCheckbox.checked),
-      customVoiceEn: dom.enSelect.value,
-      customVoiceJa: dom.jaSelect.value,
-      speechRate: clampRate(dom.enRateRange ? dom.enRateRange.value : DEFAULT_EN_RATE, DEFAULT_EN_RATE),
-      speechRateJa: clampRate(dom.jaRateRange ? dom.jaRateRange.value : DEFAULT_JA_RATE, DEFAULT_JA_RATE)
+      customVoiceEn: enVoice,
+      customVoiceJa: jaVoice,
+      speechRate: enRate,
+      speechRateJa: jaRate,
+      qtvReviewEnVoice: enVoice,
+      qtvReviewJaVoice: jaVoice,
+      qtvReviewEnRate: enRate,
+      qtvReviewJaRate: jaRate,
+      [SHARED_VOICE_PREFS_KEY]: {
+        enVoice,
+        jaVoice,
+        enRate,
+        jaRate,
+        updatedAt: Date.now()
+      }
     };
 
+    sharedVoicePrefsSaveCount += 1;
+    isSavingSharedVoicePrefs = true;
     chrome.storage.local.set(payload, () => {
+      sharedVoicePrefsSaveCount -= 1;
+      isSavingSharedVoicePrefs = sharedVoicePrefsSaveCount > 0;
       if (chrome.runtime && chrome.runtime.lastError) {
         if (dom.statusEl) dom.statusEl.textContent = "設定を保存できませんでした。";
         return;
@@ -636,6 +653,11 @@
         customVoiceJa: "",
         speechRate: DEFAULT_EN_RATE,
         speechRateJa: DEFAULT_JA_RATE,
+        qtvReviewEnVoice: "",
+        qtvReviewJaVoice: "",
+        qtvReviewEnRate: null,
+        qtvReviewJaRate: null,
+        [SHARED_VOICE_PREFS_KEY]: null,
         autoSpeak: true,
         [VOICE_SETTINGS_COLLAPSED_KEY]: true
       },
@@ -647,24 +669,70 @@
         dom.autoSpeakCheckbox.checked = prefs.autoSpeak !== false;
         syncAutoSpeakAvailability();
 
+        const shared = prefs[SHARED_VOICE_PREFS_KEY];
+        const resolvedEnVoice = shared && typeof shared.enVoice === "string"
+          ? shared.enVoice
+          : typeof prefs.qtvReviewEnVoice === "string" && prefs.qtvReviewEnVoice
+            ? prefs.qtvReviewEnVoice
+            : String(prefs.customVoiceEn || "");
+        const resolvedJaVoice = shared && typeof shared.jaVoice === "string"
+          ? shared.jaVoice
+          : typeof prefs.qtvReviewJaVoice === "string" && prefs.qtvReviewJaVoice
+            ? prefs.qtvReviewJaVoice
+            : String(prefs.customVoiceJa || "");
+        const resolvedEnRate = shared
+          ? clampRate(shared.enRate, clampRate(prefs.speechRate, DEFAULT_EN_RATE))
+          : clampRate(prefs.qtvReviewEnRate ?? prefs.speechRate, DEFAULT_EN_RATE);
+        const resolvedJaRate = shared
+          ? clampRate(shared.jaRate, clampRate(prefs.speechRateJa, DEFAULT_JA_RATE))
+          : clampRate(prefs.qtvReviewJaRate ?? prefs.speechRateJa, DEFAULT_JA_RATE);
+
         if (dom.enRateRange) {
-          dom.enRateRange.value = String(clampRate(prefs.speechRate, DEFAULT_EN_RATE));
+          dom.enRateRange.value = String(resolvedEnRate);
           updateRateLabel(dom.enRateRange, dom.enRateValue, DEFAULT_EN_RATE);
         }
         if (dom.jaRateRange) {
-          dom.jaRateRange.value = String(clampRate(prefs.speechRateJa, DEFAULT_JA_RATE));
+          dom.jaRateRange.value = String(resolvedJaRate);
           updateRateLabel(dom.jaRateRange, dom.jaRateValue, DEFAULT_JA_RATE);
         }
 
+        let currentEnVoice = resolvedEnVoice;
+        let currentJaVoice = resolvedJaVoice;
+
         const renderVoices = () => {
           const voices = loadVoices();
-          populateSelect(dom.enSelect, voices, "en", prefs.customVoiceEn);
-          populateSelect(dom.jaSelect, voices, "ja", prefs.customVoiceJa);
+          populateSelect(dom.enSelect, voices, "en", currentEnVoice);
+          populateSelect(dom.jaSelect, voices, "ja", currentJaVoice);
         };
 
         renderVoices();
         if (window.speechSynthesis) {
           window.speechSynthesis.onvoiceschanged = renderVoices;
+        }
+
+        if (chrome.storage && chrome.storage.onChanged) {
+          chrome.storage.onChanged.addListener((changes, areaName) => {
+            if (areaName !== "local" || isSavingSharedVoicePrefs) return;
+            const sharedChange = changes[SHARED_VOICE_PREFS_KEY];
+            const nextShared = sharedChange && sharedChange.newValue;
+            if (!nextShared || typeof nextShared !== "object") return;
+
+            if (typeof nextShared.enVoice === "string") {
+              currentEnVoice = nextShared.enVoice;
+            }
+            if (typeof nextShared.jaVoice === "string") {
+              currentJaVoice = nextShared.jaVoice;
+            }
+            if (dom.enRateRange && nextShared.enRate !== undefined) {
+              dom.enRateRange.value = String(clampRate(nextShared.enRate, DEFAULT_EN_RATE));
+              updateRateLabel(dom.enRateRange, dom.enRateValue, DEFAULT_EN_RATE);
+            }
+            if (dom.jaRateRange && nextShared.jaRate !== undefined) {
+              dom.jaRateRange.value = String(clampRate(nextShared.jaRate, DEFAULT_JA_RATE));
+              updateRateLabel(dom.jaRateRange, dom.jaRateValue, DEFAULT_JA_RATE);
+            }
+            renderVoices();
+          });
         }
       }
     );
