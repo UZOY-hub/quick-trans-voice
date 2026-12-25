@@ -3349,7 +3349,7 @@ if (window.location.protocol === "chrome-extension:" && document.getElementById(
   function syncExportActionUi() {
     const isDownload = exportActionMode === "download";
     const actionLabel = isDownload ? "DL" : "コピー";
-    const toggleIcon = isDownload ? "⬇️" : "📋";
+    const toggleIcon = isDownload ? "⬇️" : "📑";
     if (exportMdBtn) {
       exportMdBtn.textContent = "MD";
       exportMdBtn.title = `MD ${actionLabel}`;
@@ -4126,7 +4126,7 @@ function syncHofExportActionUi() {
   const toggleBtn = document.getElementById("hofToggleExportActionBtn");
   const isDownload = hofExportActionMode === "download";
   const actionLabel = isDownload ? "DL" : "コピー";
-  const toggleIcon = isDownload ? "⬇️" : "📋";
+  const toggleIcon = isDownload ? "⬇️" : "📑";
 
   if (mdBtn) {
     mdBtn.textContent = "MD";
