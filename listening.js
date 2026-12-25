@@ -1177,16 +1177,143 @@
     jumpToTrack(playbackQueue.length - 1);
   }
 
-  function handleProgressTrackClick(event) {
-    if (!dom.progressTrack || playbackQueue.length === 0) return;
+  let isTouchScrubbing = false;
+  let scrubPointerId = null;
+  let scrubPreviewIndex = 0;
+  let suppressNextProgressClick = false;
+  let stageTouchStartX = null;
+  let stageTouchStartY = null;
+
+  function getTrackIndexFromClientX(clientX) {
+    if (!dom.progressTrack || playbackQueue.length === 0) return null;
     const rect = dom.progressTrack.getBoundingClientRect();
-    if (!rect.width) return;
-    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-    const targetIndex = Math.min(
+    if (!rect.width) return null;
+    const ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    return Math.min(
       playbackQueue.length - 1,
       Math.floor(ratio * playbackQueue.length)
     );
-    if (targetIndex !== currentIndex) jumpToTrack(targetIndex);
+  }
+
+  function previewProgressAtIndex(index) {
+    if (playbackQueue.length === 0) return;
+    if (dom.trackProgressFill) {
+      dom.trackProgressFill.style.width = `${((index + 1) / playbackQueue.length) * 100}%`;
+    }
+    if (dom.trackPositionText) {
+      dom.trackPositionText.textContent = `${index + 1} / ${playbackQueue.length}`;
+    }
+    if (dom.progressTrack) {
+      dom.progressTrack.setAttribute("aria-valuenow", String(index + 1));
+    }
+  }
+
+  function handleProgressTrackClick(event) {
+    if (suppressNextProgressClick) {
+      suppressNextProgressClick = false;
+      return;
+    }
+    const targetIndex = getTrackIndexFromClientX(event.clientX);
+    if (targetIndex !== null && targetIndex !== currentIndex) {
+      jumpToTrack(targetIndex);
+    }
+  }
+
+  function handleProgressPointerDown(event) {
+    if (event.pointerType !== "touch" || !dom.progressTrack || playbackQueue.length === 0) {
+      return;
+    }
+    const targetIndex = getTrackIndexFromClientX(event.clientX);
+    if (targetIndex === null) return;
+    isTouchScrubbing = true;
+    scrubPointerId = event.pointerId;
+    scrubPreviewIndex = targetIndex;
+    try {
+      dom.progressTrack.setPointerCapture(event.pointerId);
+    } catch (_) {}
+    previewProgressAtIndex(targetIndex);
+  }
+
+  function handleProgressPointerMove(event) {
+    if (!isTouchScrubbing || event.pointerId !== scrubPointerId) return;
+    const targetIndex = getTrackIndexFromClientX(event.clientX);
+    if (targetIndex === null || targetIndex === scrubPreviewIndex) return;
+    scrubPreviewIndex = targetIndex;
+    previewProgressAtIndex(targetIndex);
+  }
+
+  function finishProgressTouchScrub(event, commit) {
+    if (!isTouchScrubbing || event.pointerId !== scrubPointerId) return;
+    const finalIndex = scrubPreviewIndex;
+    isTouchScrubbing = false;
+    scrubPointerId = null;
+    suppressNextProgressClick = true;
+    setTimeout(() => {
+      suppressNextProgressClick = false;
+    }, 300);
+    if (dom.progressTrack) {
+      try {
+        dom.progressTrack.releasePointerCapture(event.pointerId);
+      } catch (_) {}
+    }
+    if (commit && finalIndex !== currentIndex) {
+      jumpToTrack(finalIndex);
+    } else {
+      previewProgressAtIndex(currentIndex);
+    }
+  }
+
+  function handleProgressPointerUp(event) {
+    finishProgressTouchScrub(event, true);
+  }
+
+  function handleProgressPointerCancel(event) {
+    finishProgressTouchScrub(event, false);
+  }
+
+  function handleStageTouchStart(event) {
+    if (!event.touches || event.touches.length !== 1 || playbackQueue.length === 0) {
+      stageTouchStartX = null;
+      stageTouchStartY = null;
+      return;
+    }
+    if (
+      event.target &&
+      typeof event.target.closest === "function" &&
+      event.target.closest("button, a, input, select, textarea")
+    ) {
+      stageTouchStartX = null;
+      stageTouchStartY = null;
+      return;
+    }
+    stageTouchStartX = event.touches[0].clientX;
+    stageTouchStartY = event.touches[0].clientY;
+  }
+
+  function handleStageTouchEnd(event) {
+    if (
+      stageTouchStartX === null ||
+      stageTouchStartY === null ||
+      !event.changedTouches ||
+      event.changedTouches.length !== 1
+    ) {
+      stageTouchStartX = null;
+      stageTouchStartY = null;
+      return;
+    }
+    const dx = event.changedTouches[0].clientX - stageTouchStartX;
+    const dy = event.changedTouches[0].clientY - stageTouchStartY;
+    stageTouchStartX = null;
+    stageTouchStartY = null;
+
+    if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy) * 1.4) return;
+    if (dx < 0) handleNextTrack();
+    else handlePrevTrack();
+  }
+
+  function handleStageTouchCancel() {
+    stageTouchStartX = null;
+    stageTouchStartY = null;
   }
 
   function handlePrevTrack() {
@@ -1655,7 +1782,18 @@
     if (dom.prevBtn) dom.prevBtn.addEventListener("click", handlePrevTrack);
     if (dom.nextBtn) dom.nextBtn.addEventListener("click", handleNextTrack);
     if (dom.lastBtn) dom.lastBtn.addEventListener("click", handleLastTrack);
-    if (dom.progressTrack) dom.progressTrack.addEventListener("click", handleProgressTrackClick);
+    if (dom.progressTrack) {
+      dom.progressTrack.addEventListener("click", handleProgressTrackClick);
+      dom.progressTrack.addEventListener("pointerdown", handleProgressPointerDown);
+      dom.progressTrack.addEventListener("pointermove", handleProgressPointerMove);
+      dom.progressTrack.addEventListener("pointerup", handleProgressPointerUp);
+      dom.progressTrack.addEventListener("pointercancel", handleProgressPointerCancel);
+    }
+    if (dom.phraseStage) {
+      dom.phraseStage.addEventListener("touchstart", handleStageTouchStart, { passive: true });
+      dom.phraseStage.addEventListener("touchend", handleStageTouchEnd, { passive: true });
+      dom.phraseStage.addEventListener("touchcancel", handleStageTouchCancel, { passive: true });
+    }
     if (dom.shuffleBtn) dom.shuffleBtn.addEventListener("click", cyclePlaybackOrderMode);
     if (dom.repeatBtn) dom.repeatBtn.addEventListener("click", cycleRepeatMode);
 
