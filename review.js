@@ -1057,7 +1057,7 @@ function updateReviewDraftTagSummary() {
   const labelCount = draftSelectedReviewTags.has(ALL_TAGS_TOKEN)
     ? getReviewAllAvailableTagKeys().length + 1
     : draftSelectedReviewTags.size;
-  reviewTagMatchSummary.textContent = `対象: ${matchedCount}件（${labelCount}タグ選択）`;
+  reviewTagMatchSummary.textContent = ` ${matchedCount}件（${labelCount}タグ）`;
 }
 
 function setReviewTagValidationMessage(message = "") {
