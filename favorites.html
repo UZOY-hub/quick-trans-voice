@@ -1199,15 +1199,28 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
+      flex-wrap: wrap;
+      gap: 8px 10px;
       background: #666054;
       border-bottom-color: #8d741e;
     }
+    .hof-modal-header .hof-title {
+      order: 1;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
     .hof-modal-header-actions {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      display: contents;
+    }
+    .hof-modal-header .export-action-group {
+      order: 2;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+    .hof-modal-header #closeHallOfFameBtn {
+      order: 3;
+      flex: 0 0 auto;
+      white-space: nowrap;
     }
     .hof-modal-sheet .sheet-close-btn {
       background: rgba(234, 179, 8, 0.16);
@@ -2036,6 +2049,18 @@
       }
       .bulk-import-submit-row {
         margin-top: 4px;
+      }
+    }
+    @media (max-width: 440px) {
+      .hof-modal-header .hof-title {
+        order: 1;
+      }
+      .hof-modal-header #closeHallOfFameBtn {
+        order: 2;
+      }
+      .hof-modal-header .export-action-group {
+        order: 3;
+        margin-left: auto;
       }
     }
     @media (max-width: 695px) {

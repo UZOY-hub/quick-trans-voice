@@ -1502,6 +1502,9 @@
 
   function bindVoiceRateControl(rangeEl, valueEl, side, fallback) {
     if (!rangeEl) return;
+    if (typeof QtvCommon.enableTouchThumbOnlyRange === "function") {
+      QtvCommon.enableTouchThumbOnlyRange(rangeEl);
+    }
     const rateKey = side === "en" ? "enRate" : "jaRate";
     const applyValue = () => {
       voicePrefs[rateKey] = clampSpeechRate(rangeEl.value, fallback);

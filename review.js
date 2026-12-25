@@ -2414,6 +2414,11 @@ jaVoiceSelect?.addEventListener("change", () => {
   speakPreviewSample("ja");
 });
 
+if (typeof QtvCommon.enableTouchThumbOnlyRange === "function") {
+  QtvCommon.enableTouchThumbOnlyRange(enRateRange);
+  QtvCommon.enableTouchThumbOnlyRange(jaRateRange);
+}
+
 enRateRange?.addEventListener("input", () => {
   reviewVoicePrefs.enRate = clampReviewRate(enRateRange.value);
   if (enRateValue) enRateValue.textContent = `${reviewVoicePrefs.enRate.toFixed(2)}x`;

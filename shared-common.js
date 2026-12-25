@@ -567,6 +567,7 @@
       });
     }
     if (enRateRange) {
+      enableTouchThumbOnlyRange(enRateRange);
       enRateRange.addEventListener("input", () => {
         voicePrefs.enRate = clampRate(enRateRange.value);
         if (enRateValue) enRateValue.textContent = `${voicePrefs.enRate.toFixed(2)}x`;
@@ -575,6 +576,7 @@
       enRateRange.addEventListener("change", savePrefs);
     }
     if (jaRateRange) {
+      enableTouchThumbOnlyRange(jaRateRange);
       jaRateRange.addEventListener("input", () => {
         voicePrefs.jaRate = clampRate(jaRateRange.value);
         if (jaRateValue) jaRateValue.textContent = `${voicePrefs.jaRate.toFixed(2)}x`;
@@ -642,6 +644,74 @@
     return parents;
   }
 
+  function enableTouchThumbOnlyRange(rangeEl, { thumbSize = 20, hitRadius = 24 } = {}) {
+    if (!rangeEl || rangeEl.dataset.touchThumbOnlyBound === "true") return;
+    rangeEl.dataset.touchThumbOnlyBound = "true";
+
+    let isLockedByTouch = false;
+    let lockedValue = String(rangeEl.value);
+    let unlockTimerId = null;
+
+    const clearUnlockTimer = () => {
+      if (unlockTimerId !== null) {
+        window.clearTimeout(unlockTimerId);
+        unlockTimerId = null;
+      }
+    };
+
+    const isPointNearThumb = (clientX) => {
+      const rect = rangeEl.getBoundingClientRect();
+      if (!rect.width) return false;
+      const min = Number.isFinite(Number(rangeEl.min)) ? Number(rangeEl.min) : 0;
+      const max = Number.isFinite(Number(rangeEl.max)) ? Number(rangeEl.max) : 100;
+      const val = Number.isFinite(Number(rangeEl.value)) ? Number(rangeEl.value) : min;
+      const ratio = max > min ? (val - min) / (max - min) : 0;
+      const usableWidth = Math.max(0, rect.width - thumbSize);
+      const thumbCenterX = rect.left + thumbSize / 2 + ratio * usableWidth;
+      return Math.abs(clientX - thumbCenterX) <= hitRadius;
+    };
+
+    const blockIfLocked = (event) => {
+      if (!isLockedByTouch) return;
+      rangeEl.value = lockedValue;
+      event.stopImmediatePropagation();
+      if (event.cancelable) event.preventDefault();
+    };
+
+    rangeEl.addEventListener(
+      "touchstart",
+      (event) => {
+        clearUnlockTimer();
+        if (!event.touches || event.touches.length !== 1) {
+          isLockedByTouch = false;
+          return;
+        }
+        const touch = event.touches[0];
+        if (isPointNearThumb(touch.clientX)) {
+          isLockedByTouch = false;
+        } else {
+          isLockedByTouch = true;
+          lockedValue = String(rangeEl.value);
+        }
+      },
+      { passive: true }
+    );
+
+    const scheduleUnlock = () => {
+      if (!isLockedByTouch) return;
+      clearUnlockTimer();
+      unlockTimerId = window.setTimeout(() => {
+        unlockTimerId = null;
+        isLockedByTouch = false;
+      }, 120);
+    };
+
+    rangeEl.addEventListener("touchend", scheduleUnlock, { passive: true });
+    rangeEl.addEventListener("touchcancel", scheduleUnlock, { passive: true });
+    rangeEl.addEventListener("input", blockIfLocked, { capture: true });
+    rangeEl.addEventListener("change", blockIfLocked, { capture: true });
+  }
+
   window.QtvCommon = {
     SHARED_VOICE_PREFS_KEY,
     THEME_STORAGE_KEY,
@@ -676,6 +746,7 @@
     applyTheme,
     initThemeSync,
     initSharedSettingsModal,
+    enableTouchThumbOnlyRange,
     sortByOrderList,
     makeNoChildTagKey,
     parseNoChildTagKey,
