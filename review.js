@@ -56,37 +56,17 @@ const dailyGoalInput = document.getElementById("dailyGoalInput");
 const dailyGoalProgress = document.getElementById("dailyGoalProgress");
 const dailyGoalProgressFill = document.getElementById("dailyGoalProgressFill");
 
-function appendHighlightedMemo(container, prefix, rawText) {
-  const text = `${prefix}${String(rawText || "").trim()}`;
-  const pattern = /==([^\r\n]+?)==/g;
-  let lastIndex = 0;
-  let match;
-  while ((match = pattern.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
-    }
-    const mark = document.createElement("mark");
-    mark.className = "memo-highlight";
-    mark.textContent = match[1];
-    container.appendChild(mark);
-    lastIndex = pattern.lastIndex;
-  }
-  if (lastIndex < text.length) {
-    container.appendChild(document.createTextNode(text.slice(lastIndex)));
-  }
-}
-
 function applyReviewTheme(theme) {
   document.body.classList.toggle("light-theme", theme === "light");
 }
 
-chrome.storage.local.get({ themeMode: "dark" }, (res) => {
-  if (chrome.runtime.lastError) {
-    console.error("テーマ設定を読み込めませんでした。", chrome.runtime.lastError);
-    return;
-  }
-  applyReviewTheme(res.themeMode === "light" ? "light" : "dark");
-});
+getReviewStorage({ themeMode: "dark" })
+  .then((res) => {
+    applyReviewTheme(res.themeMode === "light" ? "light" : "dark");
+  })
+  .catch((error) => {
+    console.error("テーマ設定を読み込めませんでした。", error);
+  });
 
 chrome.storage.onChanged.addListener((changes, areaName) => {
   if (areaName === "local" && changes.themeMode) {
@@ -423,32 +403,27 @@ function loadVoices() {
   return cachedVoices;
 }
 
-function loadAutoSpeakPrefs() {
-  return new Promise((resolve) => {
-    if (!chrome || !chrome.storage || !chrome.storage.local) {
-      resolve({ en: true, ja: false });
-      return;
-    }
-    chrome.storage.local.get(
-      {
-        [REVIEW_AUTO_SPEAK_EN_KEY]: true,
-        [REVIEW_AUTO_SPEAK_JA_KEY]: false
-      },
-      (prefs) => {
-        resolve({
-          en: Boolean(prefs[REVIEW_AUTO_SPEAK_EN_KEY]),
-          ja: Boolean(prefs[REVIEW_AUTO_SPEAK_JA_KEY])
-        });
-      }
-    );
-  });
+async function loadAutoSpeakPrefs() {
+  if (!hasReviewLocalStorage()) {
+    return { en: true, ja: false };
+  }
+  try {
+    const prefs = await getReviewStorage({
+      [REVIEW_AUTO_SPEAK_EN_KEY]: true,
+      [REVIEW_AUTO_SPEAK_JA_KEY]: false
+    });
+    return {
+      en: Boolean(prefs[REVIEW_AUTO_SPEAK_EN_KEY]),
+      ja: Boolean(prefs[REVIEW_AUTO_SPEAK_JA_KEY])
+    };
+  } catch (_) {
+    return { en: true, ja: false };
+  }
 }
 
 function saveAutoSpeakPref(key, value) {
-  if (!chrome || !chrome.storage || !chrome.storage.local) return;
-  try {
-    chrome.storage.local.set({ [key]: Boolean(value) });
-  } catch (_) { }
+  if (!hasReviewLocalStorage()) return;
+  setReviewStorage({ [key]: Boolean(value) }).catch(() => {});
 }
 
 async function loadReviewSelectionPrefs() {

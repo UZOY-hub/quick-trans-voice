@@ -1,23 +1,3 @@
-function appendHighlightedMemo(container, prefix, rawText) {
-  const text = `${prefix}${String(rawText || "").trim()}`;
-  const pattern = /==([^\r\n]+?)==/g;
-  let lastIndex = 0;
-  let match;
-  while ((match = pattern.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
-    }
-    const mark = document.createElement("mark");
-    mark.className = "memo-highlight";
-    mark.textContent = match[1];
-    container.appendChild(mark);
-    lastIndex = pattern.lastIndex;
-  }
-  if (lastIndex < text.length) {
-    container.appendChild(document.createTextNode(text.slice(lastIndex)));
-  }
-}
-
 (() => {
   "use strict";
 
@@ -40,6 +20,13 @@ function appendHighlightedMemo(container, prefix, rawText) {
     "ja-en": ["ja", "en"],
     "en-only": ["en"],
     "ja-only": ["ja"]
+  };
+
+  const PLAYBACK_ORDER_MODES = ["off", "shuffle", "weak"];
+  const PLAYBACK_ORDER_UI = {
+    off: { icon: "➡️", title: "通常", ariaLabel: "出題順: 通常" },
+    shuffle: { icon: "🔀", title: "シャッフル", ariaLabel: "出題順: シャッフル" },
+    weak: { icon: "❓", title: "苦手優先", ariaLabel: "出題順: 苦手優先" }
   };
 
   const REPEAT_MODE_ORDER = ["all", "one", "off"];
@@ -106,7 +93,6 @@ function appendHighlightedMemo(container, prefix, rawText) {
   let currentIndex = 0;
 
   let playbackMode = "en-ja";
-  const PLAYBACK_ORDER_MODES = ["off", "shuffle", "weak"];
   let playbackOrderMode = "off";
 
   function normalizePlaybackOrderMode(mode, legacyShuffleEnabled = false) {
@@ -233,7 +219,6 @@ function appendHighlightedMemo(container, prefix, rawText) {
     const fallback = {
       playbackMode: "en-ja",
       playbackOrderMode: "off",
-      shuffleEnabled: false,
       repeatMode: "all",
       selectedTags: [],
       enVoice: extDefaults.customVoiceEn,
@@ -269,7 +254,6 @@ function appendHighlightedMemo(container, prefix, rawText) {
       [LISTENING_PREFS_KEY]: {
         playbackMode,
         playbackOrderMode,
-        shuffleEnabled: playbackOrderMode === "shuffle",
         repeatMode,
         selectedTags: Array.from(selectedTagKeys),
         enVoice: voicePrefs.enVoice,
@@ -557,12 +541,31 @@ function appendHighlightedMemo(container, prefix, rawText) {
 
   // --- Queue & Transport UI ---
 
+  function filterAndSortWeakItems(items) {
+    const weakItems = typeof isWeakFavoriteItem === "function"
+      ? items.filter((item) => isWeakFavoriteItem(item))
+      : items.filter((item) => {
+          const ef = item && item.srs && typeof item.srs.easeFactor === "number"
+            ? item.srs.easeFactor
+            : 2.5;
+          return ef < 2.5;
+        });
+    return typeof compareFavoriteWeakness === "function"
+      ? [...weakItems].sort(compareFavoriteWeakness)
+      : weakItems;
+  }
+
+  function findItemIndexOrZero(items, targetId, resetToStart) {
+    if (resetToStart || !targetId) return 0;
+    const foundIndex = items.findIndex((item) => item.id === targetId);
+    return foundIndex >= 0 ? foundIndex : 0;
+  }
+
   function rebuildPlaybackQueue({ keepCurrentItem = true, resetToStart = false } = {}) {
     const prevItemId =
       keepCurrentItem && playbackQueue[currentIndex] ? playbackQueue[currentIndex].id : null;
 
     baseQueue = getFilteredItemsByTagSet(selectedTagKeys);
-
     if (baseQueue.length === 0) {
       playbackQueue = [];
       currentIndex = 0;
@@ -572,21 +575,8 @@ function appendHighlightedMemo(container, prefix, rawText) {
     }
 
     if (playbackOrderMode === "weak") {
-      const weakItems = typeof isWeakFavoriteItem === "function"
-        ? baseQueue.filter((item) => isWeakFavoriteItem(item))
-        : baseQueue.filter((item) => {
-            const ef = item && item.srs && typeof item.srs.easeFactor === "number"
-              ? item.srs.easeFactor
-              : 2.5;
-            return ef < 2.5;
-          });
-      playbackQueue = typeof compareFavoriteWeakness === "function"
-        ? [...weakItems].sort(compareFavoriteWeakness)
-        : weakItems;
-      const foundIndex = !resetToStart && prevItemId
-        ? playbackQueue.findIndex((item) => item.id === prevItemId)
-        : -1;
-      currentIndex = foundIndex >= 0 ? foundIndex : 0;
+      playbackQueue = filterAndSortWeakItems(baseQueue);
+      currentIndex = findItemIndexOrZero(playbackQueue, prevItemId, resetToStart);
     } else if (playbackOrderMode === "shuffle") {
       const currentItem = !resetToStart && prevItemId
         ? baseQueue.find((item) => item.id === prevItemId)
@@ -597,10 +587,7 @@ function appendHighlightedMemo(container, prefix, rawText) {
       currentIndex = 0;
     } else {
       playbackQueue = [...baseQueue];
-      const foundIndex = !resetToStart && prevItemId
-        ? playbackQueue.findIndex((item) => item.id === prevItemId)
-        : -1;
-      currentIndex = foundIndex >= 0 ? foundIndex : 0;
+      currentIndex = findItemIndexOrZero(playbackQueue, prevItemId, resetToStart);
     }
 
     updateScopeSummaryLabel();
@@ -691,20 +678,11 @@ function appendHighlightedMemo(container, prefix, rawText) {
 
     if (dom.shuffleBtn) {
       const isActiveMode = playbackOrderMode !== "off";
+      const orderMeta = PLAYBACK_ORDER_UI[playbackOrderMode] || PLAYBACK_ORDER_UI.off;
       dom.shuffleBtn.classList.toggle("is-active", isActiveMode);
-      if (playbackOrderMode === "shuffle") {
-        dom.shuffleBtn.textContent = "🔀";
-        dom.shuffleBtn.setAttribute("aria-label", "出題順: シャッフル");
-        dom.shuffleBtn.title = "シャッフル";
-      } else if (playbackOrderMode === "weak") {
-        dom.shuffleBtn.textContent = "❓";
-        dom.shuffleBtn.setAttribute("aria-label", "出題順: 苦手優先");
-        dom.shuffleBtn.title = "苦手優先";
-      } else {
-        dom.shuffleBtn.textContent = "➡️";
-        dom.shuffleBtn.setAttribute("aria-label", "出題順: 通常");
-        dom.shuffleBtn.title = "通常";
-      }
+      dom.shuffleBtn.textContent = orderMeta.icon;
+      dom.shuffleBtn.setAttribute("aria-label", orderMeta.ariaLabel);
+      dom.shuffleBtn.title = orderMeta.title;
       dom.shuffleBtn.setAttribute("aria-pressed", String(isActiveMode));
     }
 
@@ -1195,7 +1173,7 @@ function appendHighlightedMemo(container, prefix, rawText) {
     else renderCurrentTrackCard();
   }
 
-  function toggleShuffle() {
+  function cyclePlaybackOrderMode() {
     const idx = PLAYBACK_ORDER_MODES.indexOf(playbackOrderMode);
     playbackOrderMode = PLAYBACK_ORDER_MODES[(idx + 1) % PLAYBACK_ORDER_MODES.length];
     saveListeningPrefs();
@@ -1472,12 +1450,16 @@ function appendHighlightedMemo(container, prefix, rawText) {
     });
   }
 
+  function isSheetOpen(backdrop) {
+    return Boolean(backdrop && backdrop.classList.contains("is-open"));
+  }
+
   function handleDocumentKeydown(e) {
-    if (dom.settingsBackdrop && dom.settingsBackdrop.classList.contains("is-open")) {
+    if (isSheetOpen(dom.settingsBackdrop)) {
       if (e.key === "Escape") closeSettingsSheet();
       return;
     }
-    if (dom.tagSheetBackdrop && dom.tagSheetBackdrop.classList.contains("is-open")) {
+    if (isSheetOpen(dom.tagSheetBackdrop)) {
       if (e.key === "Escape") closeTagSheet();
       return;
     }
@@ -1517,7 +1499,7 @@ function appendHighlightedMemo(container, prefix, rawText) {
     if (dom.nextBtn) dom.nextBtn.addEventListener("click", handleNextTrack);
     if (dom.lastBtn) dom.lastBtn.addEventListener("click", handleLastTrack);
     if (dom.progressTrack) dom.progressTrack.addEventListener("click", handleProgressTrackClick);
-    if (dom.shuffleBtn) dom.shuffleBtn.addEventListener("click", toggleShuffle);
+    if (dom.shuffleBtn) dom.shuffleBtn.addEventListener("click", cyclePlaybackOrderMode);
     if (dom.repeatBtn) dom.repeatBtn.addEventListener("click", cycleRepeatMode);
 
     if (dom.selectAllTagsBtn) {

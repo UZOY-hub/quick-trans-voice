@@ -788,11 +788,6 @@
       color: var(--fav-muted);
       font-size: 14px;
     }
-    .review-mode-btn {
-      background: #16a34a;
-      color: #fff;
-      font-size: 15px;
-    }
     .top-action-row {
       display: flex;
       align-items: center;
@@ -828,27 +823,19 @@
       font-size: 13px;
       font-weight: 700;
     }
-    .hof-section,
     .bulk-import-section {
       margin-bottom: 18px;
       padding: 16px;
       border-radius: 12px;
       background: var(--fav-card-bg);
-      border: 2px solid #eab308;
+      border: 2px solid #a3a3a3;
     }
-    .bulk-import-section {
-      border-color: #a3a3a3;
-    }
-    .hof-section-header,
     .bulk-import-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
       gap: 10px;
-      margin-bottom: 12px;
-    }
-    .bulk-import-header {
       margin-bottom: 10px;
     }
     .hof-title,
@@ -969,7 +956,6 @@
       font-size: 13px;
       color: var(--fav-muted);
     }
-    body.light-theme .btn-primary,
     body.light-theme .filter-chip.active {
       background: #e5833d;
     }
@@ -1533,6 +1519,18 @@
     <div class="top-bar">
       <h1>⭐️ お気に入り</h1>
       <div class="export-group">
+        <div class="export-action-group" role="group" aria-label="MD・CSV出力">
+          <button id="exportMdBtn" class="btn-md export-run-btn" type="button">MD</button>
+          <button id="exportCsvBtn" class="btn-csv export-run-btn" type="button">CSV</button>
+          <button
+            id="toggleExportActionBtn"
+            class="export-mode-toggle-btn"
+            type="button"
+            title="クリックで「コピー」と「DL」を切り替え"
+            aria-label="出力モード切り替え（現在: コピー）"
+            aria-pressed="false"
+          >📑</button>
+        </div>
         <button
           id="toggleHallOfFameBtn"
           class="hof-toggle-btn"
@@ -1547,18 +1545,6 @@
           title="テキスト登録"
           aria-label="テキスト登録"
         >📋 登録</button>
-        <div class="export-action-group" role="group" aria-label="MD・CSV出力">
-          <button id="exportMdBtn" class="btn-md export-run-btn" type="button">MD</button>
-          <button id="exportCsvBtn" class="btn-csv export-run-btn" type="button">CSV</button>
-          <button
-            id="toggleExportActionBtn"
-            class="export-mode-toggle-btn"
-            type="button"
-            title="クリックで「コピー」と「DL」を切り替え"
-            aria-label="出力モード切り替え（現在: コピー）"
-            aria-pressed="false"
-          >📋</button>
-        </div>
         <button
           id="toggleTagPanelBtn"
           class="tag-filter-btn"
@@ -1614,7 +1600,7 @@
                 title="クリックで「コピー」と「DL」を切り替え"
                 aria-label="殿堂入りの出力モード切り替え（現在: コピー）"
                 aria-pressed="false"
-              >📋</button>
+              >📑</button>
             </div>
             <button
               id="closeHallOfFameBtn"

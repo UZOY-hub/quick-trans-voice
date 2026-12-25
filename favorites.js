@@ -26,6 +26,55 @@ function isFavoritesContextValid() {
   }
 }
 
+function readFavStorageKey(key, fallbackValue) {
+  return new Promise((resolve) => {
+    if (!isFavoritesContextValid()) {
+      resolve(fallbackValue);
+      return;
+    }
+    try {
+      chrome.storage.local.get({ [key]: fallbackValue }, (items) => {
+        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+          resolve(fallbackValue);
+          return;
+        }
+        resolve(items[key]);
+      });
+    } catch (_) {
+      resolve(fallbackValue);
+    }
+  });
+}
+
+function writeFavStorageKey(key, value) {
+  return new Promise((resolve) => {
+    if (!isFavoritesContextValid()) {
+      resolve(false);
+      return;
+    }
+    try {
+      chrome.storage.local.set({ [key]: value }, () => {
+        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
+          resolve(false);
+          return;
+        }
+        resolve(true);
+      });
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+function sortTagsBySavedOrder(tags, savedOrder) {
+  const orderIndexes = new Map(savedOrder.map((tag, index) => [tag, index]));
+  return tags.sort((a, b) => {
+    const aIndex = orderIndexes.has(a) ? orderIndexes.get(a) : Number.MAX_SAFE_INTEGER;
+    const bIndex = orderIndexes.has(b) ? orderIndexes.get(b) : Number.MAX_SAFE_INTEGER;
+    return aIndex - bIndex;
+  });
+}
+
 function saveBulkImportTagPrefs() {
   // ページ更新時にデフォルト状態へ戻すため記憶しない
 }
@@ -252,49 +301,16 @@ function normalizeParentTagOrder(order) {
   );
 }
 
-function getParentTagOrder() {
-  return new Promise((resolve) => {
-    if (!isFavoritesContextValid()) {
-      resolve([]);
-      return;
-    }
-    try {
-      chrome.storage.local.get({ [PARENT_TAG_ORDER_STORAGE_KEY]: [] }, (items) => {
-        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-          resolve([]);
-          return;
-        }
-        resolve(normalizeParentTagOrder(items[PARENT_TAG_ORDER_STORAGE_KEY]));
-      });
-    } catch (_) {
-      resolve([]);
-    }
-  });
+async function getParentTagOrder() {
+  const raw = await readFavStorageKey(PARENT_TAG_ORDER_STORAGE_KEY, []);
+  return normalizeParentTagOrder(raw);
 }
 
-function saveParentTagOrder(order) {
+async function saveParentTagOrder(order) {
   const normalizedOrder = normalizeParentTagOrder(order);
-  return new Promise((resolve) => {
-    if (!isFavoritesContextValid()) {
-      resolve(false);
-      return;
-    }
-    try {
-      chrome.storage.local.set(
-        { [PARENT_TAG_ORDER_STORAGE_KEY]: normalizedOrder },
-        () => {
-          if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-            resolve(false);
-            return;
-          }
-          favoritesParentTagOrder = normalizedOrder;
-          resolve(true);
-        }
-      );
-    } catch (_) {
-      resolve(false);
-    }
-  });
+  const saved = await writeFavStorageKey(PARENT_TAG_ORDER_STORAGE_KEY, normalizedOrder);
+  if (saved) favoritesParentTagOrder = normalizedOrder;
+  return saved;
 }
 
 function getParentTagNames(tags) {
@@ -306,12 +322,7 @@ function getParentTagNames(tags) {
         .map((tag) => tag.split("/")[0])
     )
   );
-  const orderIndexes = new Map(favoritesParentTagOrder.map((tag, index) => [tag, index]));
-  return parents.sort((a, b) => {
-    const aIndex = orderIndexes.has(a) ? orderIndexes.get(a) : Number.MAX_SAFE_INTEGER;
-    const bIndex = orderIndexes.has(b) ? orderIndexes.get(b) : Number.MAX_SAFE_INTEGER;
-    return aIndex - bIndex;
-  });
+  return sortTagsBySavedOrder(parents, favoritesParentTagOrder);
 }
 
 function normalizeChildTagOrder(order) {
@@ -334,49 +345,16 @@ function normalizeChildTagOrder(order) {
   return normalizedOrder;
 }
 
-function getChildTagOrder() {
-  return new Promise((resolve) => {
-    if (!isFavoritesContextValid()) {
-      resolve({});
-      return;
-    }
-    try {
-      chrome.storage.local.get({ [CHILD_TAG_ORDER_STORAGE_KEY]: {} }, (items) => {
-        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-          resolve({});
-          return;
-        }
-        resolve(normalizeChildTagOrder(items[CHILD_TAG_ORDER_STORAGE_KEY]));
-      });
-    } catch (_) {
-      resolve({});
-    }
-  });
+async function getChildTagOrder() {
+  const raw = await readFavStorageKey(CHILD_TAG_ORDER_STORAGE_KEY, {});
+  return normalizeChildTagOrder(raw);
 }
 
-function saveChildTagOrder(order) {
+async function saveChildTagOrder(order) {
   const normalizedOrder = normalizeChildTagOrder(order);
-  return new Promise((resolve) => {
-    if (!isFavoritesContextValid()) {
-      resolve(false);
-      return;
-    }
-    try {
-      chrome.storage.local.set(
-        { [CHILD_TAG_ORDER_STORAGE_KEY]: normalizedOrder },
-        () => {
-          if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-            resolve(false);
-            return;
-          }
-          favoritesChildTagOrder = normalizedOrder;
-          resolve(true);
-        }
-      );
-    } catch (_) {
-      resolve(false);
-    }
-  });
+  const saved = await writeFavStorageKey(CHILD_TAG_ORDER_STORAGE_KEY, normalizedOrder);
+  if (saved) favoritesChildTagOrder = normalizedOrder;
+  return saved;
 }
 
 function getChildTagNames(parentTag, tags) {
@@ -389,13 +367,7 @@ function getChildTagNames(parentTag, tags) {
         .filter((tag) => tag.startsWith(prefix) && !tag.slice(prefix.length).includes("/"))
     )
   );
-  const savedOrder = favoritesChildTagOrder[normalizedParentTag] || [];
-  const orderIndexes = new Map(savedOrder.map((tag, index) => [tag, index]));
-  return children.sort((a, b) => {
-    const aIndex = orderIndexes.has(a) ? orderIndexes.get(a) : Number.MAX_SAFE_INTEGER;
-    const bIndex = orderIndexes.has(b) ? orderIndexes.get(b) : Number.MAX_SAFE_INTEGER;
-    return aIndex - bIndex;
-  });
+  return sortTagsBySavedOrder(children, favoritesChildTagOrder[normalizedParentTag] || []);
 }
 
 function getHierarchicalTagOptions(tags, includeInferredParents = false) {
@@ -418,91 +390,26 @@ function getHierarchicalTagOptions(tags, includeInferredParents = false) {
   return options;
 }
 
-function getFavorites() {
-  return new Promise((resolve) => {
-    if (!isFavoritesContextValid()) {
-      resolve([]);
-      return;
-    }
-    try {
-      chrome.storage.local.get({ [FAVORITES_STORAGE_KEY]: [] }, (items) => {
-        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-          resolve([]);
-          return;
-        }
-        const list = Array.isArray(items[FAVORITES_STORAGE_KEY]) ? items[FAVORITES_STORAGE_KEY] : [];
-        resolve(
-          list.map((item) => ({
-            ...item,
-            tags: normalizeItemTagList(item.tags)
-          }))
-        );
-      });
-    } catch (_) {
-      resolve([]);
-    }
-  });
+async function getFavorites() {
+  const raw = await readFavStorageKey(FAVORITES_STORAGE_KEY, []);
+  const list = Array.isArray(raw) ? raw : [];
+  return list.map((item) => ({
+    ...item,
+    tags: normalizeItemTagList(item.tags)
+  }));
 }
 
 function saveFavoritesList(list) {
-  return new Promise((resolve) => {
-    if (!isFavoritesContextValid()) {
-      resolve(false);
-      return;
-    }
-    try {
-      chrome.storage.local.set({ [FAVORITES_STORAGE_KEY]: list }, () => {
-        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-          resolve(false);
-          return;
-        }
-        resolve(true);
-      });
-    } catch (_) {
-      resolve(false);
-    }
-  });
+  return writeFavStorageKey(FAVORITES_STORAGE_KEY, list);
 }
 
-function getCustomTags() {
-  return new Promise((resolve) => {
-    if (!isFavoritesContextValid()) {
-      resolve([]);
-      return;
-    }
-    try {
-      chrome.storage.local.get({ [CUSTOM_TAGS_STORAGE_KEY]: [] }, (items) => {
-        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-          resolve([]);
-          return;
-        }
-        const tags = Array.isArray(items[CUSTOM_TAGS_STORAGE_KEY]) ? items[CUSTOM_TAGS_STORAGE_KEY] : [];
-        resolve(tags);
-      });
-    } catch (_) {
-      resolve([]);
-    }
-  });
+async function getCustomTags() {
+  const raw = await readFavStorageKey(CUSTOM_TAGS_STORAGE_KEY, []);
+  return Array.isArray(raw) ? raw : [];
 }
 
 function saveCustomTags(tags) {
-  return new Promise((resolve) => {
-    if (!isFavoritesContextValid()) {
-      resolve(false);
-      return;
-    }
-    try {
-      chrome.storage.local.set({ [CUSTOM_TAGS_STORAGE_KEY]: tags }, () => {
-        if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-          resolve(false);
-          return;
-        }
-        resolve(true);
-      });
-    } catch (_) {
-      resolve(false);
-    }
-  });
+  return writeFavStorageKey(CUSTOM_TAGS_STORAGE_KEY, tags);
 }
 
 async function createCustomTag(rawName) {
@@ -1241,36 +1148,6 @@ async function saveItemMemo(itemId, rawMemo) {
   });
 
   return saveFavoritesList(nextList);
-}
-
-async function saveItemJapaneseText(itemId, rawJapaneseText) {
-  const trimmed = String(rawJapaneseText || "").trim();
-  if (!trimmed) {
-    return { ok: false, reason: "empty" };
-  }
-
-  const currentList = await getFavorites();
-  const nowIso = new Date().toISOString();
-  let found = false;
-
-  const nextList = currentList.map((item) => {
-    if (item.id !== itemId) return item;
-    found = true;
-    const isJa = resolveIsJapanese(item);
-    return {
-      ...item,
-      originalText: isJa ? trimmed : item.originalText,
-      translatedText: isJa ? item.translatedText : trimmed,
-      updatedAt: nowIso
-    };
-  });
-
-  if (!found) {
-    return { ok: false, reason: "not_found" };
-  }
-
-  const saved = await saveFavoritesList(nextList);
-  return { ok: saved, reason: saved ? "ok" : "save_failed" };
 }
 
 async function saveItemEnJaTexts(itemId, rawEnglishText, rawJapaneseText) {
@@ -4463,6 +4340,7 @@ function buildBulkImportPromptText() {
     "",
     "- 「タグ」は指定がある場合のみ半角カンマ区切りで記載すること。子タグは「親タグ/子タグ」形式（例：ビジネス/メール）で指定でき、通常タグと混在してもよい。タグがない場合は「**タグ**:」の行自体を省略すること",
     "- 「メモ」は指定がある場合のみ記載し、ない場合は「**メモ**:」の行自体を省略すること",
+    "- 「メモ」のテキストでは、==強調== このように記述することで文字をハイライト表示させることができる",
     "",
     "【出力例】",
     " **英文**: world",
