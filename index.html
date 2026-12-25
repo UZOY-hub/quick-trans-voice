@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Quick翻訳</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card-bg: #1e293b;
+      --card-alt: #0f172a;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-secondary: #cbd5e1;
+      --muted: #94a3b8;
+    }
+    body.light-theme {
+      --bg: #b3adaa;
+      --card-bg: #c2bdbc;
+      --card-alt: #dfd8d3;
+      --border: #8f8885;
+      --text: #453936;
+      --text-secondary: #635551;
+      --muted: #635551;
+    }
+    * {
+      box-sizing: border-box;
+      font-family: 'M PLUS Rounded 1c', system-ui, -apple-system, sans-serif;
+    }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      padding: 20px 16px max(24px, env(safe-area-inset-bottom));
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+    }
+    button {
+      border: none;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .container {
+      width: 100%;
+      max-width: 460px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+    .top-bar {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-height: 40px;
+      margin-bottom: 24px;
+    }
+    .top-bar-title {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .menu-trigger-btn {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      font-size: 20px;
+      background: var(--card-bg);
+      color: var(--text);
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    body.light-theme .menu-trigger-btn {
+      background: #9e9891;
+      color: #ffffff;
+    }
+    .home-main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding-bottom: 40px;
+    }
+    .home-card {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 18px 16px;
+      border-radius: 18px;
+      background: var(--card-bg);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2);
+    }
+    body.light-theme .home-card {
+      background: #c2bdbc;
+      box-shadow: 0 8px 20px rgba(69, 57, 54, 0.14);
+    }
+    .home-nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .nav-shortcut-btn {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: #16a34a;
+      color: #f8fafc;
+      font-size: 16px;
+      font-weight: 700;
+      text-align: center;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+    .nav-shortcut-btn:hover {
+      background: #15803d;
+    }
+    .nav-shortcut-btn:active {
+      transform: scale(0.99);
+    }
+
+    /* 設定モーダル（他モード共通デザイン） */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, 0.55);
+      padding: 16px;
+    }
+    .sheet-backdrop.is-open {
+      display: flex;
+    }
+    .settings-sheet {
+      width: 100%;
+      max-width: 460px;
+      max-height: 88dvh;
+      display: flex;
+      flex-direction: column;
+      background: var(--card-bg);
+      color: var(--text);
+      border-radius: 18px;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
+      overflow: hidden;
+    }
+    body.light-theme .settings-sheet {
+      background: #c2bdbc;
+    }
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sheet-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .sheet-close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: var(--card-alt);
+      color: var(--text-secondary);
+      font-size: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    body.light-theme .sheet-close-btn {
+      background: #b0a8a2;
+    }
+    .sheet-body {
+      padding: 14px 16px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .sheet-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 12px;
+      background: var(--card-alt);
+    }
+    body.light-theme .sheet-section {
+      background: #dfd8d3;
+    }
+    .sheet-section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .sheet-section-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .theme-toggle-btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      background: var(--card-bg);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+    body.light-theme .theme-toggle-btn {
+      background: #bab2af;
+      border-color: transparent;
+    }
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .field-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+    .field-val {
+      color: #60a5fa;
+      font-weight: 700;
+    }
+    body.light-theme .field-val {
+      color: #d47028;
+    }
+    .sheet-select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--card-bg);
+      color: var(--text);
+      font-size: 13px;
+      border: none;
+    }
+    body.light-theme .sheet-select {
+      background: #cac1bd;
+    }
+    .settings-sheet input[type="range"] {
+      width: 100%;
+      accent-color: #3b82f6;
+      cursor: pointer;
+    }
+    body.light-theme .settings-sheet input[type="range"] {
+      accent-color: #e5833d;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="top-bar">
+      <h1 class="top-bar-title">Quick翻訳</h1>
+      <button
+        id="openReviewMenuBtn"
+        class="menu-trigger-btn"
+        type="button"
+        aria-label="設定を開く"
+        aria-haspopup="dialog"
+        aria-controls="reviewSettingsBackdrop"
+      >⋮</button>
+    </header>
+
+    <main class="home-main">
+      <nav class="home-card" aria-label="モード選択">
+        <div class="home-nav-list">
+          <button id="openFavoritesBtn" class="nav-shortcut-btn" type="button">⭐️ お気に入り</button>
+          <button id="openReviewBtn" class="nav-shortcut-btn" type="button">🧠 復習モード</button>
+          <button id="openListeningBtn" class="nav-shortcut-btn" type="button">🎧 リスニング</button>
+        </div>
+      </nav>
+    </main>
+  </div>
+
+  <div id="reviewSettingsBackdrop" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="reviewSettingsTitle">
+    <div class="settings-sheet">
+      <div class="sheet-header">
+        <h2 id="reviewSettingsTitle" class="sheet-title">設定</h2>
+        <button id="closeReviewMenuBtn" class="sheet-close-btn" type="button" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="sheet-body">
+        <section class="sheet-section">
+          <h3 class="sheet-section-title">音声・スピード</h3>
+
+          <div class="field-group">
+            <label class="field-label-row" for="enVoiceSelect">
+              <span>英語ボイス</span>
+            </label>
+            <select id="enVoiceSelect" class="sheet-select"></select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label-row" for="jaVoiceSelect">
+              <span>日本語ボイス</span>
+            </label>
+            <select id="jaVoiceSelect" class="sheet-select"></select>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label-row" for="enRateRange">
+              <span>英語スピード</span>
+              <span id="enRateValue" class="field-val">0.98x</span>
+            </label>
+            <input id="enRateRange" type="range" min="0.5" max="2.0" step="0.02" value="0.98" />
+          </div>
+
+          <div class="field-group">
+            <label class="field-label-row" for="jaRateRange">
+              <span>日本語スピード</span>
+              <span id="jaRateValue" class="field-val">0.98x</span>
+            </label>
+            <input id="jaRateRange" type="range" min="0.5" max="2.0" step="0.02" value="0.98" />
+          </div>
+        </section>
+
+        <section class="sheet-section">
+          <div class="sheet-section-header">
+            <h3 class="sheet-section-title">表示テーマ</h3>
+            <button id="themeToggleBtn" class="theme-toggle-btn" type="button">ライトに切替</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <script src="index.js"></script>
+</body>
+</html>

@@ -56,6 +56,8 @@ const dailyGoalInput = document.getElementById("dailyGoalInput");
 const dailyGoalProgress = document.getElementById("dailyGoalProgress");
 const dailyGoalProgressFill = document.getElementById("dailyGoalProgressFill");
 
+const reviewThemeToggleBtn = document.getElementById("themeToggleBtn");
+
 function applyReviewTheme(theme) {
   const isLight = theme === "light";
   document.body.classList.toggle("light-theme", isLight);
@@ -63,6 +65,17 @@ function applyReviewTheme(theme) {
   if (themeMeta) {
     themeMeta.setAttribute("content", isLight ? "#b3adaa" : "#0f172a");
   }
+  if (reviewThemeToggleBtn) {
+    reviewThemeToggleBtn.textContent = isLight ? "ダークに切替" : "ライトに切替";
+  }
+}
+
+if (reviewThemeToggleBtn) {
+  reviewThemeToggleBtn.addEventListener("click", () => {
+    const nextTheme = document.body.classList.contains("light-theme") ? "dark" : "light";
+    applyReviewTheme(nextTheme);
+    setReviewStorage({ themeMode: nextTheme }).catch(() => {});
+  });
 }
 
 getReviewStorage({ themeMode: "dark" })
@@ -2553,7 +2566,7 @@ jaRateRange?.addEventListener("change", () => {
 
 const openListeningFromReviewBtn = document.getElementById("openListeningFromReviewBtn");
 if (hasChromeStorageLocal()) {
-  backToListBtn.addEventListener("click", () => {
+  backToListBtn?.addEventListener("click", () => {
     window.open(chrome.runtime.getURL("favorites.html"), "_blank");
   });
   if (openListeningFromReviewBtn) {
@@ -2563,11 +2576,9 @@ if (hasChromeStorageLocal()) {
   }
 } else {
   if (backToListBtn) {
-    backToListBtn.style.display = "none";
-  }
-  const navGrid = backToListBtn?.closest(".shortcut-nav-grid");
-  if (navGrid) {
-    navGrid.style.gridTemplateColumns = "1fr";
+    backToListBtn.addEventListener("click", () => {
+      window.location.href = "favorites.html";
+    });
   }
   if (openListeningFromReviewBtn) {
     openListeningFromReviewBtn.addEventListener("click", () => {

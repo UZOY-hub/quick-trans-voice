@@ -1,9 +1,9 @@
 {
-  "name": "Quick翻訳 リスニング",
-  "short_name": "Q訳リスニング",
-  "description": "お気に入りフレーズの連続リスニング再生",
+  "name": "Quick翻訳",
+  "short_name": "Quick翻訳",
+  "description": "お気に入り・復習モード・リスニング再生",
   "lang": "ja",
-  "start_url": "./listening.html",
+  "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
