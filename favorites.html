@@ -85,7 +85,7 @@
       white-space: nowrap;
     }
     .top-bar-collapse-btn {
-      display: none;
+      display: inline-flex;
       width: 40px;
       height: 40px;
       padding: 0;
@@ -111,7 +111,8 @@
       transform: translateY(2px) rotate(-135deg);
       transition: transform 0.15s ease;
     }
-    .top-bar.is-left-expanded .collapse-chevron {
+    .top-bar.is-left-expanded .collapse-chevron,
+    .top-bar-collapse-btn.is-expanded .collapse-chevron {
       transform: translateY(-2px) rotate(45deg);
     }
     .top-bar.is-left-wrapped {
@@ -152,13 +153,13 @@
     }
     h1,
     .top-bar-title {
-      font-size: 20px;
+      font-size: 15px;
       font-weight: 700;
       margin: 0;
       line-height: 1.2;
     }
     .top-bar-subtitle {
-      display: none;
+      display: block;
       margin-top: 2px;
       font-size: 11.5px;
       color: var(--fav-muted);
@@ -184,9 +185,6 @@
       padding: 0;
       justify-content: center;
     }
-    .top-bar.is-compact-header #selectedFavTagsBadge {
-      display: none !important;
-    }
     .top-bar.is-compact-header .top-bar-center {
       position: absolute;
       left: 50%;
@@ -196,12 +194,6 @@
       max-width: calc(100% - 196px);
       min-width: 0;
       pointer-events: auto;
-    }
-    .top-bar.is-compact-header .top-bar-title {
-      font-size: 15px;
-    }
-    .top-bar.is-compact-header .top-bar-subtitle {
-      display: block;
     }
     .top-bar.is-compact-header #toggleTopBarLeftBtn {
       display: inline-flex;
@@ -546,11 +538,16 @@
     .filter-chip .tag-del-x,
     .sub-filter-chip .tag-del-x {
       font-size: 11px;
-      color: var(--fav-muted);
+      color: inherit;
       padding: 0 2px;
       border-radius: 50%;
+      cursor: pointer;
+      transition: color 0.15s ease, background-color 0.15s ease;
     }
-
+    .filter-chip .tag-del-x:hover,
+    .sub-filter-chip .tag-del-x:hover {
+      color: #707988;
+    }
     .toolbar {
       display: flex;
       align-items: center;
@@ -1065,9 +1062,17 @@
       padding: 0 2px;
       font-size: 13px;
       line-height: 1;
+      border-radius: 50%;
+      transition: color 0.15s ease, background-color 0.15s ease;
     }
-    .item-tag button:hover {
-      color: #f87171;
+    .item-tag button:hover,
+    .card-tags-row .item-tag button:hover {
+      color: #ffffff;
+    }
+    body.light-theme .item-tag button:hover,
+    body.light-theme .card-tags-row .item-tag button:hover {
+      color: #ffffff;
+      background: transparent;
     }
     .tag-assign-select {
       padding: 6px 10px;
@@ -1355,6 +1360,12 @@
     body.light-theme .filter-chip .tag-del-x,
     body.light-theme .sub-filter-chip .tag-del-x {
       color: #ffffff;
+    }
+    body.light-theme .filter-chip .tag-del-x:hover,
+    body.light-theme .sub-filter-chip .tag-del-x:hover,
+    body.light-theme .filter-chip.active .tag-del-x:hover,
+    body.light-theme .sub-filter-chip.active .tag-del-x:hover {
+      color: #6e2c00;
     }
     body.light-theme .memo-toggle-btn,
     body.light-theme .memo-toggle-btn.has-memo,
@@ -2108,6 +2119,229 @@
         padding: 5px 8px !important;
       }
     }
+    #toggleTagPanelBtn.tag-filter-btn {
+      width: 40px;
+      height: 40px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      font-size: 17px;
+      flex-shrink: 0;
+    }
+    .filter-chip.is-readonly,
+    .sub-filter-chip.is-readonly {
+      cursor: default;
+    }
+    .filter-chip.is-expandable {
+      transition: filter 0.15s ease;
+    }
+    .filter-chip.is-expandable:hover {
+      filter: brightness(0.9);
+    }
+    .filter-chip.is-expanded {
+      background: #334155;
+    }
+    body.light-theme .filter-chip.is-expanded {
+      background: #8f8885;
+    }
+    #favTagModalBackdrop.sheet-backdrop {
+      z-index: 1100;
+    }
+    #favTagModalBackdrop .settings-sheet {
+      height: auto;
+      max-height: 88dvh;
+    }
+    body.light-theme #favTagModalBackdrop .settings-sheet {
+      background: #c2bdbc;
+      color: #453936;
+    }
+    #favTagModalBackdrop .sheet-body {
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      padding-bottom: 16px;
+    }
+    #favTagModalBackdrop .sheet-section {
+      flex: 1;
+      min-height: 0;
+      gap: 10px;
+      background: var(--fav-card-alt);
+    }
+    body.light-theme #favTagModalBackdrop .sheet-section {
+      background: #dfd8d3;
+    }
+    #favTagModalBackdrop .tag-check-item {
+      background: var(--fav-card-bg);
+    }
+    body.light-theme #favTagModalBackdrop .tag-check-item {
+      background: rgba(163, 157, 154, 0.45);
+    }
+    .mini-btn-group {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-left: auto;
+      justify-content: flex-end;
+    }
+    .mini-btn {
+      padding: 8px 13px;
+      border-radius: 8px;
+      background: var(--fav-card-alt);
+      color: var(--fav-text);
+      font-size: 13px;
+      font-weight: 700;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      cursor: pointer;
+    }
+    body.light-theme .mini-btn:not(.is-primary) {
+      background: #bab2af;
+      color: #453936;
+    }
+    .mini-btn.is-primary {
+      padding: 10px 18px;
+      font-size: 14px;
+      min-height: 40px;
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .mini-btn.is-primary:hover {
+      background: #1d4ed8;
+    }
+    body.light-theme .mini-btn.is-primary {
+      background: #e5833d;
+    }
+    body.light-theme .mini-btn.is-primary:hover {
+      background: #d4722c;
+    }
+    .tag-parent-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tag-parent-row .tag-check-item {
+      flex: 1;
+      min-width: 0;
+    }
+    .tag-expand-btn {
+      width: 36px;
+      height: 36px;
+      flex: 0 0 36px;
+      padding: 0;
+      border: none;
+      border-radius: 10px;
+      background: var(--fav-card-bg);
+      color: var(--fav-text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .tag-expand-btn:hover {
+      opacity: 0.9;
+    }
+    body.light-theme .tag-expand-btn {
+      background: rgba(163, 157, 154, 0.45);
+      color: var(--fav-text);
+    }
+    .tag-expand-btn .collapse-chevron {
+      width: 8px;
+      height: 8px;
+      border-right: 2.2px solid currentColor;
+      border-bottom: 2.2px solid currentColor;
+      display: block;
+      transform: translateY(2px) rotate(-135deg);
+      transition: transform 0.15s ease;
+    }
+    .tag-expand-btn.is-expanded .collapse-chevron {
+      transform: translateY(-2px) rotate(45deg);
+    }
+    .tag-children-group {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .tag-children-group.is-expanded {
+      display: flex;
+    }
+    .tag-validation-msg {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #f87171;
+      min-height: 18px;
+    }
+    body.light-theme .tag-validation-msg {
+      color: #b91c1c;
+    }
+    .tag-checklist {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: min(56dvh, 460px);
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .tag-check-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--fav-card-alt);
+      color: var(--fav-text);
+      font-size: 13px;
+      cursor: pointer;
+    }
+    body.light-theme .tag-check-item {
+      background: rgba(163, 157, 154, 0.45);
+      color: #453936;
+    }
+    .tag-check-item.is-child {
+      margin-left: 18px;
+      font-size: 12.5px;
+    }
+    .tag-check-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .tag-check-left input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: #2563eb;
+      cursor: pointer;
+    }
+    body.light-theme .tag-check-left input[type="checkbox"] {
+      accent-color: #e5833d;
+    }
+    .tag-check-count {
+      font-size: 11.5px;
+      color: var(--fav-muted);
+      flex-shrink: 0;
+    }
+    .tag-apply-row {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 4px;
+    }
+    .tag-match-summary {
+      font-size: 12px;
+      color: var(--fav-muted);
+    }
   </style>
 </head>
 <body>
@@ -2143,30 +2377,27 @@
       </div>
       <div class="top-bar-center">
         <h1 class="top-bar-title">⭐️ お気に入り</h1>
-        <div id="activeFavScopeLabel" class="top-bar-subtitle"></div>
+        <div id="activeFavScopeLabel" class="top-bar-subtitle">すべて</div>
       </div>
       <div class="top-bar-right-group">
         <button
-          id="toggleTagPanelBtn"
-          class="tag-filter-btn"
+          id="toggleTopBarLeftBtn"
+          class="top-bar-collapse-btn"
           type="button"
           title="タグパネルを開閉"
           aria-label="タグパネルを開閉"
           aria-expanded="false"
           aria-controls="tagPanel"
-        >
-          <span>🏷️</span>
-          <span id="selectedFavTagsBadge" class="tag-filter-badge">すべて</span>
-        </button>
-        <button
-          id="toggleTopBarLeftBtn"
-          class="top-bar-collapse-btn"
-          type="button"
-          title="操作ボタンを開閉"
-          aria-label="操作ボタンを開閉"
-          aria-expanded="false"
-          aria-controls="topBarLeftGroup"
         ><span class="collapse-chevron" aria-hidden="true"></span></button>
+        <button
+          id="toggleTagPanelBtn"
+          class="tag-filter-btn"
+          type="button"
+          title="タグを選択"
+          aria-label="タグを選択"
+          aria-haspopup="dialog"
+          aria-controls="favTagModalBackdrop"
+        >🏷️</button>
         <button
           id="openReviewMenuBtn"
           class="menu-trigger-btn"
@@ -2506,6 +2737,33 @@
           <div class="shortcut-nav-grid">
             <button id="openListeningFromListBtn" class="nav-shortcut-btn" type="button">🎧 リスニング</button>
             <button id="openReviewFromListBtn" class="nav-shortcut-btn" type="button">🧠 復習モード</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div id="favTagModalBackdrop" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="favTagModalTitle">
+    <div class="settings-sheet">
+      <div class="sheet-header">
+        <h2 id="favTagModalTitle" class="sheet-title">タグ選択</h2>
+        <button id="closeFavTagModalBtn" class="sheet-close-btn" type="button" aria-label="閉じる">✕</button>
+      </div>
+
+      <div class="sheet-body">
+        <section class="sheet-section">
+          <div class="sheet-section-header">
+            <h3 class="sheet-section-title">表示するタグ</h3>
+            <div class="mini-btn-group">
+              <button id="selectAllFavTagsBtn" class="mini-btn" type="button">全選択</button>
+              <button id="clearFavTagsBtn" class="mini-btn" type="button">クリア</button>
+            </div>
+          </div>
+          <div id="favTagModalList" class="tag-checklist"></div>
+          <p id="favTagValidationMsg" class="tag-validation-msg" role="alert" aria-live="polite"></p>
+          <div class="tag-apply-row">
+            <span id="favTagMatchSummary" class="tag-match-summary">0件</span>
+            <button id="applyFavTagModalBtn" class="mini-btn is-primary" type="button">選択タグで絞り込み</button>
           </div>
         </section>
       </div>
