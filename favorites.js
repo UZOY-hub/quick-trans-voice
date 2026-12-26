@@ -1475,7 +1475,24 @@ if (document.getElementById("favoritesList")) {
       if (hasMemo) {
         memoDisplayEl = document.createElement("div");
         memoDisplayEl.className = "memo-display-text memo-preview-badge";
+        memoDisplayEl.setAttribute("role", "button");
+        memoDisplayEl.tabIndex = 0;
+        memoDisplayEl.title = "クリックしてメモを読み上げ";
         appendHighlightedMemo(memoDisplayEl, "📝 ", item.memo);
+        const playMemo = (event) => {
+          event.stopPropagation();
+          speakFavoriteMemo(item.memo).catch((error) => {
+            console.error("Failed to speak favorite memo.", error);
+            showToast("メモ音声の再生に失敗しました。");
+          });
+        };
+        memoDisplayEl.addEventListener("click", playMemo);
+        memoDisplayEl.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            playMemo(event);
+          }
+        });
       }
 
       let memoEditorEl = null;

@@ -404,12 +404,43 @@
       padding: 7px 10px;
       border-radius: 8px;
       background: var(--listen-memo-bg);
+      border: 1.5px solid transparent;
       border-left: 3px solid #f59e0b;
       color: var(--listen-memo-text);
       font-size: 12.5px;
       line-height: 1.45;
       white-space: pre-wrap;
       word-break: break-word;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease, filter 0.15s ease;
+    }
+
+    .card-memo:hover {
+      background: rgba(245, 158, 11, 0.24);
+    }
+
+    .card-memo.is-speaking {
+      border-color: var(--listen-accent);
+      border-left-color: var(--listen-accent);
+      background: var(--listen-accent-soft);
+      box-shadow: 0 0 0 2px var(--listen-accent-soft);
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      color: var(--rev-text-secondary, inherit);
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .checkbox-label input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      cursor: pointer;
+      accent-color: #3b82f6;
     }
 
     .card-source {
@@ -1195,6 +1226,14 @@
               <span id="pauseIntervalValue" class="field-val">700ms</span>
             </label>
             <input id="pauseIntervalRange" type="range" min="0" max="3000" step="100" value="700" />
+          </div>
+
+          <div class="field-group">
+            <span class="field-label-row">自動再生</span>
+            <label class="checkbox-label">
+              <input id="autoSpeakMemoCheckbox" type="checkbox" checked />
+              メモが表示された時に自動再生
+            </label>
           </div>
         </section>
 

@@ -470,6 +470,11 @@
       line-height: 1.5;
       white-space: pre-wrap;
       word-break: break-word;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+    .memo-back-box:hover {
+      background: rgba(245, 158, 11, 0.24);
     }
     .speak-mini-btn {
       padding: 7px 14px;
@@ -1382,8 +1387,12 @@
                 英語が表示された時に自動再生
               </label>
               <label class="checkbox-label">
-                <input id="autoSpeakJaCheckbox" type="checkbox" />
+                <input id="autoSpeakJaCheckbox" type="checkbox" checked />
                 日本語が表示された時に自動再生
+              </label>
+              <label class="checkbox-label">
+                <input id="autoSpeakMemoCheckbox" type="checkbox" checked />
+                メモが表示された時に自動再生
               </label>
             </div>
           </section>
@@ -1419,6 +1428,14 @@
                 <span id="jaRateValue" class="field-val">0.98x</span>
               </label>
               <input id="jaRateRange" type="range" min="0.5" max="2.0" step="0.02" value="0.98" />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label-row" for="pauseIntervalRange">
+                <span>ポーズ間隔</span>
+                <span id="pauseIntervalValue" class="field-val">700ms</span>
+              </label>
+              <input id="pauseIntervalRange" type="range" min="0" max="3000" step="100" value="700" />
             </div>
           </section>
 

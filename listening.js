@@ -79,6 +79,7 @@
     jaRateValue: document.getElementById("jaRateValue"),
     pauseIntervalRange: document.getElementById("pauseIntervalRange"),
     pauseIntervalValue: document.getElementById("pauseIntervalValue"),
+    autoSpeakMemoCheckbox: document.getElementById("autoSpeakMemoCheckbox"),
     navFavoritesBtn: document.getElementById("navFavoritesBtn"),
     navReviewBtn: document.getElementById("navReviewBtn"),
     navShortcutsSection: document.getElementById("navShortcutsSection"),
@@ -112,6 +113,7 @@
     jaRate: 1.0,
     pauseMs: 700
   };
+  let autoSpeakMemo = true;
   let sharedVoicePrefsSaveCount = 0;
   let isSavingSharedVoicePrefs = false;
 
@@ -197,7 +199,8 @@
       jaVoice: extDefaults.customVoiceJa,
       enRate: extDefaults.speechRate,
       jaRate: 1.0,
-      pauseMs: 700
+      pauseMs: 700,
+      autoSpeakMemo: true
     };
     const res = await storageGetLocal({ [LISTENING_PREFS_KEY]: null });
     const saved = res && res[LISTENING_PREFS_KEY];
@@ -217,7 +220,8 @@
       jaVoice: typeof saved.jaVoice === "string" ? saved.jaVoice : extDefaults.customVoiceJa,
       enRate: clampSpeechRate(saved.enRate, extDefaults.speechRate),
       jaRate: clampSpeechRate(saved.jaRate, 1.0),
-      pauseMs: clampPauseMs(saved.pauseMs)
+      pauseMs: clampPauseMs(saved.pauseMs),
+      autoSpeakMemo: saved.autoSpeakMemo !== false
     };
   }
 
@@ -232,7 +236,8 @@
         jaVoice: voicePrefs.jaVoice,
         enRate: voicePrefs.enRate,
         jaRate: voicePrefs.jaRate,
-        pauseMs: voicePrefs.pauseMs
+        pauseMs: voicePrefs.pauseMs,
+        autoSpeakMemo
       }
     }).catch(() => {});
   }
@@ -257,6 +262,7 @@
           jaVoice: voicePrefs.jaVoice,
           enRate: voicePrefs.enRate,
           jaRate: voicePrefs.jaRate,
+          pauseMs: voicePrefs.pauseMs,
           updatedAt: Date.now()
         }
       });
@@ -291,6 +297,7 @@
     if (dom.jaRateValue) dom.jaRateValue.textContent = `${voicePrefs.jaRate.toFixed(2)}x`;
     if (dom.pauseIntervalRange) dom.pauseIntervalRange.value = String(voicePrefs.pauseMs);
     if (dom.pauseIntervalValue) dom.pauseIntervalValue.textContent = `${voicePrefs.pauseMs}ms`;
+    if (dom.autoSpeakMemoCheckbox) dom.autoSpeakMemoCheckbox.checked = autoSpeakMemo;
   }
 
   // --- Tag Hierarchy & Filtering ---
@@ -539,9 +546,16 @@
     const sides = PLAYBACK_BLOCK_SIDES[playbackMode] || [];
     const steps = [];
     sides.forEach((side) => {
-      if (side === "en" && enText) steps.push({ side: "en", lang: "en-US", text: enText });
-      if (side === "ja" && jaText) steps.push({ side: "ja", lang: "ja-JP", text: jaText });
+      if (side === "en" && enText) steps.push({ side: "en", lang: "en-US", text: enText, isMemo: false });
+      if (side === "ja" && jaText) steps.push({ side: "ja", lang: "ja-JP", text: jaText, isMemo: false });
     });
+    const memoText = item && item.memo ? String(item.memo).trim() : "";
+    if (autoSpeakMemo && memoText && typeof QtvCommon.buildMemoSpeechSteps === "function") {
+      const memoSteps = QtvCommon.buildMemoSpeechSteps(memoText);
+      memoSteps.forEach((s) => {
+        steps.push({ side: s.side, lang: s.lang, text: s.text, isMemo: true });
+      });
+    }
     return steps;
   }
 
@@ -561,8 +575,10 @@
   function updateSpeakingHighlight() {
     const enBlock = document.getElementById("enLangBlock");
     const jaBlock = document.getElementById("jaLangBlock");
+    const memoBlock = document.getElementById("cardMemoBlock");
     if (enBlock) enBlock.classList.toggle("is-speaking", activeSpeakingSide === "en");
     if (jaBlock) jaBlock.classList.toggle("is-speaking", activeSpeakingSide === "ja");
+    if (memoBlock) memoBlock.classList.toggle("is-speaking", activeSpeakingSide === "memo");
 
     const statusPill = document.getElementById("playerStatusPill");
     if (!statusPill) return;
@@ -572,6 +588,8 @@
       statusPill.textContent = "英語再生中";
     } else if (activeSpeakingSide === "ja") {
       statusPill.textContent = "日本語再生中";
+    } else if (activeSpeakingSide === "memo") {
+      statusPill.textContent = "メモ再生中";
     } else {
       statusPill.textContent = STATUS_TEXT_BY_PLAYER_STATE[playerState] || "準備完了";
     }
@@ -757,8 +775,23 @@
 
     if (memoText) {
       const memoEl = document.createElement("div");
+      memoEl.id = "cardMemoBlock";
       memoEl.className = "card-memo";
+      memoEl.setAttribute("role", "button");
+      memoEl.tabIndex = 0;
+      memoEl.title = "クリックしてメモを読み上げ";
       appendHighlightedMemo(memoEl, "📝 ", memoText);
+      memoEl.addEventListener("click", (e) => {
+        e.stopPropagation();
+        speakMemo(memoText);
+      });
+      memoEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          e.stopPropagation();
+          speakMemo(memoText);
+        }
+      });
       extra.appendChild(memoEl);
     }
 
@@ -874,7 +907,7 @@
 
   // --- Playback Engine ---
 
-  function speakUtteranceStep(side, lang, text, token, onDone) {
+  function speakUtteranceStep(side, lang, text, token, onDone, isMemo = false) {
     if (typeof window === "undefined" || !window.speechSynthesis || !text) {
       onDone(false);
       return;
@@ -905,7 +938,7 @@
       finish(false);
     };
 
-    activeSpeakingSide = side;
+    activeSpeakingSide = isMemo ? "memo" : side;
     updateSpeakingHighlight();
 
     try {
@@ -947,6 +980,28 @@
       if (token !== playbackToken) return;
       activeSpeakingSide = null;
       updateSpeakingHighlight();
+    });
+  }
+
+  function speakMemo(memoText) {
+    const text = String(memoText || "").trim();
+    if (!text || typeof QtvCommon.speakMixedText !== "function") return;
+    clearPlaybackTimersAndSpeech();
+    if (playerState === "playing") playerState = "paused";
+    activeSpeakingSide = "memo";
+    updateSpeakingHighlight();
+    syncTransportUI();
+
+    const token = playbackToken;
+    QtvCommon.speakMixedText(text, voicePrefs, {
+      cancel: true,
+      voiceMode: "listening",
+      isCanceled: () => token !== playbackToken,
+      onDone: () => {
+        if (token !== playbackToken) return;
+        activeSpeakingSide = null;
+        updateSpeakingHighlight();
+      }
     });
   }
 
@@ -1032,12 +1087,17 @@
       }
 
       if (currentStepIndex + 1 < steps.length) {
+        const nextStep = steps[currentStepIndex + 1];
         currentStepIndex += 1;
-        scheduleNextAction(token, () => runPlaybackStep(token));
+        if (step.isMemo && nextStep && nextStep.isMemo) {
+          runPlaybackStep(token);
+        } else {
+          scheduleNextAction(token, () => runPlaybackStep(token));
+        }
       } else {
         scheduleNextAction(token, () => advanceAfterTrackCompleted(token));
       }
-    });
+    }, Boolean(step.isMemo));
   }
 
   function startContinuousPlayback({ fromStepZero = false } = {}) {
@@ -1648,9 +1708,25 @@
     bindVoiceRateControl(dom.jaRateRange, dom.jaRateValue, "ja", 1.0);
 
     if (dom.pauseIntervalRange) {
+      if (typeof QtvCommon.enableTouchThumbOnlyRange === "function") {
+        QtvCommon.enableTouchThumbOnlyRange(dom.pauseIntervalRange);
+      }
       dom.pauseIntervalRange.addEventListener("input", () => {
         voicePrefs.pauseMs = clampPauseMs(dom.pauseIntervalRange.value);
         if (dom.pauseIntervalValue) dom.pauseIntervalValue.textContent = `${voicePrefs.pauseMs}ms`;
+        saveListeningPrefs();
+      });
+      dom.pauseIntervalRange.addEventListener("change", () => {
+        voicePrefs.pauseMs = clampPauseMs(dom.pauseIntervalRange.value);
+        if (dom.pauseIntervalValue) dom.pauseIntervalValue.textContent = `${voicePrefs.pauseMs}ms`;
+        saveListeningPrefs();
+        saveSharedVoicePrefs();
+      });
+    }
+
+    if (dom.autoSpeakMemoCheckbox) {
+      dom.autoSpeakMemoCheckbox.addEventListener("change", () => {
+        autoSpeakMemo = dom.autoSpeakMemoCheckbox.checked;
         saveListeningPrefs();
       });
     }
@@ -1707,7 +1783,10 @@
         enVoice: typeof sharedPrefs.enVoice === "string" ? sharedPrefs.enVoice : voicePrefs.enVoice,
         jaVoice: typeof sharedPrefs.jaVoice === "string" ? sharedPrefs.jaVoice : voicePrefs.jaVoice,
         enRate: clampSpeechRate(sharedPrefs.enRate, voicePrefs.enRate),
-        jaRate: clampSpeechRate(sharedPrefs.jaRate, voicePrefs.jaRate)
+        jaRate: clampSpeechRate(sharedPrefs.jaRate, voicePrefs.jaRate),
+        pauseMs: Number.isFinite(Number(sharedPrefs.pauseMs))
+          ? clampPauseMs(sharedPrefs.pauseMs)
+          : voicePrefs.pauseMs
       };
       syncVoiceSettingsUI();
     }
@@ -1777,8 +1856,11 @@
       jaRate: sharedVoicePrefs
         ? clampSpeechRate(sharedVoicePrefs.jaRate, savedPrefs.jaRate)
         : savedPrefs.jaRate,
-      pauseMs: savedPrefs.pauseMs
+      pauseMs: sharedVoicePrefs && Number.isFinite(Number(sharedVoicePrefs.pauseMs))
+        ? clampPauseMs(sharedVoicePrefs.pauseMs)
+        : savedPrefs.pauseMs
     };
+    autoSpeakMemo = savedPrefs.autoSpeakMemo !== false;
 
     const validTagKeys = new Set([...getAllAvailableTagKeys(), UNTAGGED_KEY]);
     selectedTagKeys = new Set(savedPrefs.selectedTags.filter((k) => validTagKeys.has(k)));

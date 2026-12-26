@@ -712,6 +712,153 @@
     rangeEl.addEventListener("change", blockIfLocked, { capture: true });
   }
 
+  function splitMemoTextByLanguage(rawText) {
+    const stripped = String(rawText || "")
+      .replace(/==([^\r\n]+?)==/g, "$1")
+      .trim();
+    if (!stripped) return [];
+
+    const segments = [];
+    const hasLetterEn = (s) => /[A-Za-z]/.test(s);
+    const hasCharJa = (s) => JAPANESE_CHAR_REGEX.test(s);
+    const isJaChar = (ch) => /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\u3000-\u303F\uFF01-\uFF60\uFFE0-\uFFE6]/.test(ch);
+    const isEnChar = (ch) => /[A-Za-z]/.test(ch);
+
+    const pushSegment = (lang, text) => {
+      const cleaned = String(text || "").trim();
+      if (!cleaned) return;
+      if (!hasLetterEn(cleaned) && !hasCharJa(cleaned)) return;
+      if (segments.length > 0 && segments[segments.length - 1].lang === lang) {
+        segments[segments.length - 1].text += (lang === "en-US" ? " " : "") + cleaned;
+      } else {
+        segments.push({ lang, text: cleaned });
+      }
+    };
+
+    const lines = stripped.split(/\r?\n+/);
+    lines.forEach((line) => {
+      const trimmedLine = line.trim();
+      if (!trimmedLine) return;
+
+      let currentLang = null;
+      let buffer = "";
+      let pendingNeutral = "";
+
+      for (let i = 0; i < trimmedLine.length; i += 1) {
+        const ch = trimmedLine[i];
+        let charLang = null;
+        if (isJaChar(ch)) charLang = "ja-JP";
+        else if (isEnChar(ch)) charLang = "en-US";
+
+        if (!charLang) {
+          if (currentLang) {
+            pendingNeutral += ch;
+          } else {
+            buffer += ch;
+          }
+          continue;
+        }
+
+        if (!currentLang) {
+          currentLang = charLang;
+          buffer += ch;
+          pendingNeutral = "";
+        } else if (charLang === currentLang) {
+          buffer += pendingNeutral + ch;
+          pendingNeutral = "";
+        } else {
+          pushSegment(currentLang, buffer + pendingNeutral.replace(/[\s、。,.]+$/g, ""));
+          currentLang = charLang;
+          buffer = ch;
+          pendingNeutral = "";
+        }
+      }
+
+      if (currentLang) {
+        pushSegment(currentLang, buffer + pendingNeutral);
+      }
+    });
+
+    return segments;
+  }
+
+  function buildMemoSpeechSteps(rawText) {
+    return splitMemoTextByLanguage(rawText).map((seg) => ({
+      side: seg.lang === "en-US" ? "en" : "ja",
+      lang: seg.lang,
+      text: seg.text
+    }));
+  }
+
+  function speakMixedText(
+    rawText,
+    voicePrefs,
+    { cancel = true, voiceMode = "google-first", isCanceled = null, onDone = null } = {}
+  ) {
+    if (typeof window === "undefined" || !window.speechSynthesis) {
+      if (typeof onDone === "function") onDone(false);
+      return;
+    }
+    const steps = buildMemoSpeechSteps(rawText);
+    if (steps.length === 0) {
+      if (typeof onDone === "function") onDone(false);
+      return;
+    }
+    if (cancel) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_) {}
+    }
+
+    const safePrefs = voicePrefs && typeof voicePrefs === "object" ? voicePrefs : {};
+    let idx = 0;
+
+    const speakNext = () => {
+      if (typeof isCanceled === "function" && isCanceled()) {
+        return;
+      }
+      if (idx >= steps.length) {
+        if (typeof onDone === "function") onDone(true);
+        return;
+      }
+      const step = steps[idx];
+      idx += 1;
+
+      const isEn = step.side === "en";
+      const utterance = new SpeechSynthesisUtterance(step.text);
+      utterance.lang = step.lang;
+      utterance.rate = isEn
+        ? clampRate(safePrefs.enRate, 0.98)
+        : clampRate(safePrefs.jaRate, 0.98);
+      const customName = isEn ? safePrefs.enVoice : safePrefs.jaVoice;
+      const voice = pickVoice(step.lang, customName, { mode: voiceMode });
+      if (voice) utterance.voice = voice;
+
+      let settled = false;
+      const finishStep = () => {
+        if (settled) return;
+        settled = true;
+        if (typeof isCanceled === "function" && isCanceled()) return;
+        speakNext();
+      };
+
+      utterance.onend = finishStep;
+      utterance.onerror = (event) => {
+        const err = event && event.error;
+        if (err === "interrupted" || err === "canceled") return;
+        finishStep();
+      };
+
+      try {
+        window.speechSynthesis.speak(utterance);
+      } catch (_) {
+        finishStep();
+      }
+    };
+
+    speakNext();
+  }
+
   window.QtvCommon = {
     SHARED_VOICE_PREFS_KEY,
     THEME_STORAGE_KEY,
@@ -743,6 +890,9 @@
     resolveSharedVoicePrefs,
     buildSharedVoicePrefsStoragePayload,
     speakPreviewSample,
+    splitMemoTextByLanguage,
+    buildMemoSpeechSteps,
+    speakMixedText,
     applyTheme,
     initThemeSync,
     initSharedSettingsModal,

@@ -1,5 +1,6 @@
 const REVIEW_AUTO_SPEAK_EN_KEY = "qtvReviewAutoSpeakEn";
 const REVIEW_AUTO_SPEAK_JA_KEY = "qtvReviewAutoSpeakJa";
+const REVIEW_AUTO_SPEAK_MEMO_KEY = "qtvReviewAutoSpeakMemo";
 const REVIEW_DAILY_LEARNED_KEY = "qtvReviewDailyLearned";
 const REVIEW_DAILY_GOAL_KEY = "qtvReviewDailyGoal";
 const REVIEW_FORMAT_KEY = "qtvReviewFormat";
@@ -36,6 +37,7 @@ const modeQuizBtn = document.getElementById("modeQuizBtn");
 const directionSelect = document.getElementById("directionSelect");
 const autoSpeakEnCheckbox = document.getElementById("autoSpeakEnCheckbox");
 const autoSpeakJaCheckbox = document.getElementById("autoSpeakJaCheckbox");
+const autoSpeakMemoCheckbox = document.getElementById("autoSpeakMemoCheckbox");
 const openReviewMenuBtn = document.getElementById("openReviewMenuBtn");
 const reviewSettingsBackdrop = document.getElementById("reviewSettingsBackdrop");
 const closeReviewMenuBtn = document.getElementById("closeReviewMenuBtn");
@@ -45,6 +47,8 @@ const enRateRange = document.getElementById("enRateRange");
 const enRateValue = document.getElementById("enRateValue");
 const jaRateRange = document.getElementById("jaRateRange");
 const jaRateValue = document.getElementById("jaRateValue");
+const pauseIntervalRange = document.getElementById("pauseIntervalRange");
+const pauseIntervalValue = document.getElementById("pauseIntervalValue");
 const progressText = document.getElementById("progressText");
 const dueSummaryText = document.getElementById("dueSummaryText");
 const cardStage = document.getElementById("cardStage");
@@ -77,6 +81,21 @@ let childTagOrder = {};
 let sessionQueue = [];
 let currentIndex = 0;
 let isAnswerRevealed = false;
+let reviewSpeakToken = 0;
+let reviewPauseTimerId = null;
+
+function clearReviewPauseTimer() {
+  if (reviewPauseTimerId !== null) {
+    clearTimeout(reviewPauseTimerId);
+    reviewPauseTimerId = null;
+  }
+}
+
+function clampReviewPauseMs(ms) {
+  const num = Number(ms);
+  if (!Number.isFinite(num)) return 700;
+  return Math.min(3000, Math.max(0, Math.round(num / 100) * 100));
+}
 let completedCount = 0;
 let todayLearnedCount = 0;
 let todayLearnedDateKey = "";
@@ -96,7 +115,8 @@ let reviewVoicePrefs = {
   enVoice: "",
   jaVoice: "",
   enRate: 0.98,
-  jaRate: 0.98
+  jaRate: 0.98,
+  pauseMs: 700
 };
 let isSavingSharedVoicePrefs = false;
 let sharedVoicePrefsSaveCount = 0;
@@ -236,6 +256,7 @@ async function saveSharedVoicePrefs() {
         jaVoice: reviewVoicePrefs.jaVoice,
         enRate: reviewVoicePrefs.enRate,
         jaRate: reviewVoicePrefs.jaRate,
+        pauseMs: reviewVoicePrefs.pauseMs,
         updatedAt: Date.now()
       }
     });
@@ -388,19 +409,21 @@ function loadVoices() {
 
 async function loadAutoSpeakPrefs() {
   if (!hasReviewLocalStorage()) {
-    return { en: true, ja: false };
+    return { en: true, ja: true, memo: true };
   }
   try {
     const prefs = await getReviewStorage({
       [REVIEW_AUTO_SPEAK_EN_KEY]: true,
-      [REVIEW_AUTO_SPEAK_JA_KEY]: false
+      [REVIEW_AUTO_SPEAK_JA_KEY]: true,
+      [REVIEW_AUTO_SPEAK_MEMO_KEY]: true
     });
     return {
       en: Boolean(prefs[REVIEW_AUTO_SPEAK_EN_KEY]),
-      ja: Boolean(prefs[REVIEW_AUTO_SPEAK_JA_KEY])
+      ja: Boolean(prefs[REVIEW_AUTO_SPEAK_JA_KEY]),
+      memo: Boolean(prefs[REVIEW_AUTO_SPEAK_MEMO_KEY])
     };
   } catch (_) {
-    return { en: true, ja: false };
+    return { en: true, ja: true, memo: true };
   }
 }
 
@@ -485,13 +508,25 @@ async function loadReviewShuffleAndVoicePrefs() {
       qtvReviewJaVoice: "",
       qtvReviewEnRate: null,
       qtvReviewJaRate: null,
+      qtvListeningPrefs: null,
       [SHARED_VOICE_PREFS_KEY]: null
     });
     reviewShuffleMode = normalizeReviewShuffleMode(prefs[REVIEW_SHUFFLE_KEY]);
-    reviewVoicePrefs = QtvCommon.resolveSharedVoicePrefs(prefs, {
-      defaultEnRate: 0.98,
-      defaultJaRate: 0.98
-    });
+    const shared = prefs[SHARED_VOICE_PREFS_KEY];
+    const listeningPrefs = prefs.qtvListeningPrefs;
+    const resolvedPauseMs =
+      shared && Number.isFinite(Number(shared.pauseMs))
+        ? clampReviewPauseMs(shared.pauseMs)
+        : listeningPrefs && Number.isFinite(Number(listeningPrefs.pauseMs))
+          ? clampReviewPauseMs(listeningPrefs.pauseMs)
+          : 700;
+    reviewVoicePrefs = {
+      ...QtvCommon.resolveSharedVoicePrefs(prefs, {
+        defaultEnRate: 0.98,
+        defaultJaRate: 0.98
+      }),
+      pauseMs: resolvedPauseMs
+    };
   } catch (error) {
     console.error("Failed to load review shuffle/voice settings.", error);
   }
@@ -535,6 +570,8 @@ function syncReviewVoiceSettingsUI() {
   if (enRateValue) enRateValue.textContent = `${reviewVoicePrefs.enRate.toFixed(2)}x`;
   if (jaRateRange) jaRateRange.value = String(reviewVoicePrefs.jaRate);
   if (jaRateValue) jaRateValue.textContent = `${reviewVoicePrefs.jaRate.toFixed(2)}x`;
+  if (pauseIntervalRange) pauseIntervalRange.value = String(reviewVoicePrefs.pauseMs);
+  if (pauseIntervalValue) pauseIntervalValue.textContent = `${reviewVoicePrefs.pauseMs}ms`;
   if (shuffleSelect) shuffleSelect.value = reviewShuffleMode;
 }
 
@@ -548,8 +585,14 @@ function pickVoice(targetLang) {
   return QtvCommon.pickVoice(targetLang, customName, { mode: "google-first" });
 }
 
-function speakText(text, lang) {
-  if (!window.speechSynthesis || !text) return;
+function speakText(text, lang, onDone) {
+  clearReviewPauseTimer();
+  if (!window.speechSynthesis || !text) {
+    if (typeof onDone === "function") onDone(false);
+    return;
+  }
+  reviewSpeakToken += 1;
+  const token = reviewSpeakToken;
   try {
     window.speechSynthesis.cancel();
   } catch (_) { }
@@ -560,7 +603,55 @@ function speakText(text, lang) {
   utter.rate = isEn ? reviewVoicePrefs.enRate : reviewVoicePrefs.jaRate;
   const voice = pickVoice(lang);
   if (voice) utter.voice = voice;
+
+  let settled = false;
+  const finish = (ok) => {
+    if (settled) return;
+    settled = true;
+    if (token !== reviewSpeakToken) return;
+    if (typeof onDone === "function") onDone(ok);
+  };
+  utter.onend = () => finish(true);
+  utter.onerror = (event) => {
+    const err = event && event.error;
+    if (err === "interrupted" || err === "canceled") return;
+    finish(false);
+  };
   window.speechSynthesis.speak(utter);
+}
+
+function speakMemoText(memoText, { cancel = true } = {}) {
+  if (cancel) {
+    clearReviewPauseTimer();
+  }
+  const text = String(memoText || "").trim();
+  if (!text || !QtvCommon || typeof QtvCommon.speakMixedText !== "function") return;
+  if (cancel) {
+    reviewSpeakToken += 1;
+  }
+  const token = reviewSpeakToken;
+  QtvCommon.speakMixedText(text, reviewVoicePrefs, {
+    cancel,
+    voiceMode: "google-first",
+    isCanceled: () => token !== reviewSpeakToken
+  });
+}
+
+function attachMemoSpeakHandler(memoBox, memoText) {
+  memoBox.setAttribute("role", "button");
+  memoBox.tabIndex = 0;
+  memoBox.title = "クリックしてメモを読み上げ";
+  memoBox.addEventListener("click", (e) => {
+    e.stopPropagation();
+    speakMemoText(memoText, { cancel: true });
+  });
+  memoBox.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      e.stopPropagation();
+      speakMemoText(memoText, { cancel: true });
+    }
+  });
 }
 
 function canSpeakLanguage(langKey) {
@@ -598,6 +689,40 @@ function autoSpeakByLanguage(isEnglish, text) {
     speakText(text, "en-US");
   } else if (!isEnglish && autoSpeakJaCheckbox && autoSpeakJaCheckbox.checked) {
     speakText(text, "ja-JP");
+  }
+}
+
+function autoSpeakAnswerAndMemo(isEnglish, text, memoText) {
+  if (document.hidden) return;
+  const shouldSpeakAnswer = Boolean(
+    text &&
+      ((isEnglish && autoSpeakEnCheckbox && autoSpeakEnCheckbox.checked) ||
+        (!isEnglish && autoSpeakJaCheckbox && autoSpeakJaCheckbox.checked))
+  );
+  const cleanMemo = String(memoText || "").trim();
+  const shouldSpeakMemo = Boolean(
+    cleanMemo && autoSpeakMemoCheckbox && autoSpeakMemoCheckbox.checked
+  );
+
+  if (shouldSpeakAnswer && shouldSpeakMemo) {
+    speakText(text, isEnglish ? "en-US" : "ja-JP", () => {
+      const token = reviewSpeakToken;
+      const delayMs = clampReviewPauseMs(reviewVoicePrefs.pauseMs);
+      if (delayMs <= 0) {
+        speakMemoText(cleanMemo, { cancel: false });
+        return;
+      }
+      clearReviewPauseTimer();
+      reviewPauseTimerId = setTimeout(() => {
+        reviewPauseTimerId = null;
+        if (token !== reviewSpeakToken || document.hidden) return;
+        speakMemoText(cleanMemo, { cancel: false });
+      }, delayMs);
+    });
+  } else if (shouldSpeakAnswer) {
+    speakText(text, isEnglish ? "en-US" : "ja-JP");
+  } else if (shouldSpeakMemo) {
+    speakMemoText(cleanMemo, { cancel: true });
   }
 }
 
@@ -1842,7 +1967,7 @@ function renderQuizQuestionCard(options = {}) {
       "display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:12px;";
     const pair = document.createElement("div");
     pair.className = "sub-text";
-    pair.textContent = `答え: ${isEnToJa ? japaneseText : englishText}`;
+    pair.textContent = `${isEnToJa ? japaneseText : englishText}`;
     const answerSpeakButton = document.createElement("button");
     answerSpeakButton.type = "button";
     answerSpeakButton.className = "btn-accent speak-mini-btn";
@@ -1858,6 +1983,7 @@ function renderQuizQuestionCard(options = {}) {
       const memoBox = document.createElement("div");
       memoBox.className = "memo-back-box";
       appendHighlightedMemo(memoBox, "📝 ", memo);
+      attachMemoSpeakHandler(memoBox, memo);
       feedback.appendChild(memoBox);
     }
     if (currentQuizOutcome.updateFailed) {
@@ -1886,10 +2012,11 @@ function renderQuizQuestionCard(options = {}) {
       ? "時間切れ（回答済）"
       : `残り ${quizRemainingSec}秒（回答済）`;
     if (shouldAutoSpeak) {
+      const memo = String(item.memo || "").trim();
       if (isEnToJa) {
-        autoSpeakByLanguage(false, japaneseText);
+        autoSpeakAnswerAndMemo(false, japaneseText, memo);
       } else {
-        autoSpeakByLanguage(true, englishText);
+        autoSpeakAnswerAndMemo(true, englishText, memo);
       }
     }
   } else {
@@ -2159,6 +2286,7 @@ function renderCurrentCard(options = {}) {
       const memoBox = document.createElement("div");
       memoBox.className = "memo-back-box";
       appendHighlightedMemo(memoBox, "📝 ", memoText);
+      attachMemoSpeakHandler(memoBox, memoText);
       backSection.appendChild(memoBox);
     }
     bodyWrap.appendChild(backSection);
@@ -2232,10 +2360,11 @@ function renderCurrentCard(options = {}) {
         autoSpeakByLanguage(false, japaneseText);
       }
     } else {
+      const memoText = String((item && item.memo) || "").trim();
       if (isEnToJa) {
-        autoSpeakByLanguage(false, japaneseText);
+        autoSpeakAnswerAndMemo(false, japaneseText, memoText);
       } else {
-        autoSpeakByLanguage(true, englishText);
+        autoSpeakAnswerAndMemo(true, englishText, memoText);
       }
     }
   }
@@ -2373,6 +2502,12 @@ autoSpeakJaCheckbox.addEventListener("change", () => {
   saveAutoSpeakPref(REVIEW_AUTO_SPEAK_JA_KEY, autoSpeakJaCheckbox.checked);
 });
 
+if (autoSpeakMemoCheckbox) {
+  autoSpeakMemoCheckbox.addEventListener("change", () => {
+    saveAutoSpeakPref(REVIEW_AUTO_SPEAK_MEMO_KEY, autoSpeakMemoCheckbox.checked);
+  });
+}
+
 function openReviewSettingsModal() {
   syncReviewVoiceSettingsUI();
   if (reviewSettingsBackdrop) {
@@ -2417,6 +2552,7 @@ jaVoiceSelect?.addEventListener("change", () => {
 if (typeof QtvCommon.enableTouchThumbOnlyRange === "function") {
   QtvCommon.enableTouchThumbOnlyRange(enRateRange);
   QtvCommon.enableTouchThumbOnlyRange(jaRateRange);
+  QtvCommon.enableTouchThumbOnlyRange(pauseIntervalRange);
 }
 
 enRateRange?.addEventListener("input", () => {
@@ -2437,6 +2573,17 @@ enRateRange?.addEventListener("change", () => {
 
 jaRateRange?.addEventListener("change", () => {
   void saveReviewVoicePrefs();
+});
+
+pauseIntervalRange?.addEventListener("input", () => {
+  reviewVoicePrefs.pauseMs = clampReviewPauseMs(pauseIntervalRange.value);
+  if (pauseIntervalValue) pauseIntervalValue.textContent = `${reviewVoicePrefs.pauseMs}ms`;
+});
+
+pauseIntervalRange?.addEventListener("change", () => {
+  reviewVoicePrefs.pauseMs = clampReviewPauseMs(pauseIntervalRange.value);
+  if (pauseIntervalValue) pauseIntervalValue.textContent = `${reviewVoicePrefs.pauseMs}ms`;
+  void saveSharedVoicePrefs();
 });
 
 const openListeningFromReviewBtn = document.getElementById("openListeningFromReviewBtn");
@@ -2553,6 +2700,7 @@ async function initReviewPage() {
   ]);
   autoSpeakEnCheckbox.checked = autoSpeakPrefs.en;
   autoSpeakJaCheckbox.checked = autoSpeakPrefs.ja;
+  if (autoSpeakMemoCheckbox) autoSpeakMemoCheckbox.checked = autoSpeakPrefs.memo;
   syncReviewVoiceSettingsUI();
 
   [allItems, customTags, parentTagOrder, childTagOrder] = await Promise.all([
@@ -2612,7 +2760,10 @@ async function initReviewPage() {
             ? sharedPrefs.jaVoice
             : reviewVoicePrefs.jaVoice,
           enRate: clampReviewRate(sharedPrefs.enRate, reviewVoicePrefs.enRate),
-          jaRate: clampReviewRate(sharedPrefs.jaRate, reviewVoicePrefs.jaRate)
+          jaRate: clampReviewRate(sharedPrefs.jaRate, reviewVoicePrefs.jaRate),
+          pauseMs: Number.isFinite(Number(sharedPrefs.pauseMs))
+            ? clampReviewPauseMs(sharedPrefs.pauseMs)
+            : reviewVoicePrefs.pauseMs
         };
         syncReviewVoiceSettingsUI();
       }

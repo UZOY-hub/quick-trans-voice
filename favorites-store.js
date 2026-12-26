@@ -128,6 +128,35 @@ async function speakFavoriteEnglish(enText) {
   window.speechSynthesis.speak(utterance);
 }
 
+async function speakFavoriteMemo(rawText) {
+  const cleanText = String(rawText || "").trim();
+  if (!cleanText) return;
+  if (typeof window === "undefined" || !window.speechSynthesis) {
+    throw new Error("Speech synthesis is unavailable.");
+  }
+
+  const defaults = {
+    customVoiceEn: "",
+    customVoiceJa: "",
+    speechRate: 0.98,
+    qtvReviewEnVoice: "",
+    qtvReviewJaVoice: "",
+    qtvReviewEnRate: null,
+    qtvReviewJaRate: null,
+    [QtvCommon.SHARED_VOICE_PREFS_KEY]: null
+  };
+  const prefs = await QtvCommon.getStorage(defaults);
+  const voicePrefs = QtvCommon.resolveSharedVoicePrefs(prefs, {
+    defaultEnRate: 0.98,
+    defaultJaRate: 0.98
+  });
+
+  QtvCommon.speakMixedText(cleanText, voicePrefs, {
+    cancel: true,
+    voiceMode: "scored"
+  });
+}
+
 function appendHighlightedMemo(container, prefix, rawText) {
   const text = `${prefix}${String(rawText || "").trim()}`;
   const pattern = /==([^\r\n]+?)==/g;
