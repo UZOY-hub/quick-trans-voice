@@ -620,6 +620,17 @@ function speakText(text, lang, onDone) {
   window.speechSynthesis.speak(utter);
 }
 
+function createReviewSpeakButton(text, lang, isEn) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "speak-en-btn";
+  btn.textContent = "🔊";
+  btn.title = isEn ? "英語を発音" : "日本語を発音";
+  btn.setAttribute("aria-label", isEn ? `${text} を英語で発音` : `${text} を日本語で発音`);
+  btn.addEventListener("click", () => speakText(text, lang));
+  return btn;
+}
+
 function speakMemoText(memoText, { cancel = true } = {}) {
   if (cancel) {
     clearReviewPauseTimer();
@@ -1893,18 +1904,16 @@ function renderQuizQuestionCard(options = {}) {
   questionLabel.className = "side-label";
   const questionTitle = document.createElement("span");
   questionTitle.textContent = isEnToJa ? "問題（ENGLISH）" : "問題（JAPANESE）";
-  const questionSpeakButton = document.createElement("button");
-  questionSpeakButton.type = "button";
-  questionSpeakButton.className = "btn-primary speak-mini-btn";
-  if (isEnToJa) questionSpeakButton.classList.add("speak-en-action");
-  else questionSpeakButton.classList.add("speak-ja-action");
-  questionSpeakButton.textContent = isEnToJa ? "🔊 発音（EN）" : "🔊 発音（JA）";
-  questionSpeakButton.addEventListener("click", () => speakText(questionText, questionLang));
-  questionLabel.append(questionTitle, questionSpeakButton);
+  questionLabel.appendChild(questionTitle);
+
+  const questionSpeakRow = document.createElement("div");
+  questionSpeakRow.className = "review-speak-row";
+  const questionSpeakButton = createReviewSpeakButton(questionText, questionLang, isEnToJa);
   const question = document.createElement("div");
   question.className = "main-text";
   question.textContent = questionText;
-  questionSection.append(questionLabel, question);
+  questionSpeakRow.append(questionSpeakButton, question);
+  questionSection.append(questionLabel, questionSpeakRow);
   card.appendChild(questionSection);
 
   const optionsGrid = document.createElement("div");
@@ -1963,19 +1972,13 @@ function renderQuizQuestionCard(options = {}) {
     feedback.appendChild(status);
 
     const answerRow = document.createElement("div");
-    answerRow.style.cssText =
-      "display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:12px;";
+    answerRow.className = "review-speak-row is-answer-row";
+    const answerText = isEnToJa ? japaneseText : englishText;
+    const answerSpeakButton = createReviewSpeakButton(answerText, answerLang, !isEnToJa);
     const pair = document.createElement("div");
     pair.className = "sub-text";
-    pair.textContent = `${isEnToJa ? japaneseText : englishText}`;
-    const answerSpeakButton = document.createElement("button");
-    answerSpeakButton.type = "button";
-    answerSpeakButton.className = "btn-accent speak-mini-btn";
-    answerSpeakButton.textContent = isEnToJa ? "🔊 発音（JA）" : "🔊 発音（EN）";
-    answerSpeakButton.addEventListener("click", () =>
-      speakText(isEnToJa ? japaneseText : englishText, answerLang)
-    );
-    answerRow.append(pair, answerSpeakButton);
+    pair.textContent = `${answerText}`;
+    answerRow.append(answerSpeakButton, pair);
     feedback.appendChild(answerRow);
 
     const memo = String(item.memo || "").trim();
@@ -2233,22 +2236,18 @@ function renderCurrentCard(options = {}) {
   frontLabelRow.className = "side-label";
   const frontTitle = document.createElement("span");
   frontTitle.textContent = frontLabel;
-  const frontSpeakBtn = document.createElement("button");
-  frontSpeakBtn.type = "button";
-  frontSpeakBtn.className = "btn-primary speak-mini-btn";
-  if (isEnToJa) frontSpeakBtn.classList.add("speak-en-action");
-  else frontSpeakBtn.classList.add("speak-ja-action");
-  frontSpeakBtn.textContent = isEnToJa ? "🔊 発音（EN）" : "🔊 発音（JA）";
-  frontSpeakBtn.addEventListener("click", () => speakText(frontText, frontLang));
   frontLabelRow.appendChild(frontTitle);
-  frontLabelRow.appendChild(frontSpeakBtn);
 
+  const frontSpeakRow = document.createElement("div");
+  frontSpeakRow.className = "review-speak-row";
+  const frontSpeakBtn = createReviewSpeakButton(frontText, frontLang, isEnToJa);
   const frontTextDiv = document.createElement("div");
   frontTextDiv.className = "main-text";
   frontTextDiv.textContent = frontText;
+  frontSpeakRow.append(frontSpeakBtn, frontTextDiv);
 
   frontSection.appendChild(frontLabelRow);
-  frontSection.appendChild(frontTextDiv);
+  frontSection.appendChild(frontSpeakRow);
 
   const bodyWrap = document.createElement("div");
   bodyWrap.appendChild(header);
@@ -2267,20 +2266,18 @@ function renderCurrentCard(options = {}) {
     backLabelRow.className = "side-label";
     const backTitle = document.createElement("span");
     backTitle.textContent = backLabel;
-    const backSpeakBtn = document.createElement("button");
-    backSpeakBtn.type = "button";
-    backSpeakBtn.className = "btn-accent speak-mini-btn";
-    backSpeakBtn.textContent = isEnToJa ? "🔊 発音（JA）" : "🔊 発音（EN）";
-    backSpeakBtn.addEventListener("click", () => speakText(backText, backLang));
     backLabelRow.appendChild(backTitle);
-    backLabelRow.appendChild(backSpeakBtn);
 
+    const backSpeakRow = document.createElement("div");
+    backSpeakRow.className = "review-speak-row";
+    const backSpeakBtn = createReviewSpeakButton(backText, backLang, !isEnToJa);
     const backTextDiv = document.createElement("div");
     backTextDiv.className = "sub-text";
     backTextDiv.textContent = backText;
+    backSpeakRow.append(backSpeakBtn, backTextDiv);
 
     backSection.appendChild(backLabelRow);
-    backSection.appendChild(backTextDiv);
+    backSection.appendChild(backSpeakRow);
     const memoText = String((item && item.memo) || "").trim();
     if (memoText) {
       const memoBox = document.createElement("div");
