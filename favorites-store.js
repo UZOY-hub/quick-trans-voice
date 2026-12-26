@@ -449,33 +449,23 @@ async function deleteCustomTag(tagName) {
     );
   }
 
-  return new Promise((resolve) => {
-    if (!isFavoritesContextValid()) {
-      resolve(false);
-      return;
-    }
-    try {
-      chrome.storage.local.set(
-        {
-          [CUSTOM_TAGS_STORAGE_KEY]: nextTags,
-          [FAVORITES_STORAGE_KEY]: nextItems,
-          [PARENT_TAG_ORDER_STORAGE_KEY]: nextParentOrder,
-          [CHILD_TAG_ORDER_STORAGE_KEY]: nextOrder
-        },
-        () => {
-          if (!isFavoritesContextValid() || (chrome.runtime && chrome.runtime.lastError)) {
-            resolve(false);
-            return;
-          }
-          favoritesParentTagOrder = normalizeParentTagOrder(nextParentOrder);
-          favoritesChildTagOrder = normalizeChildTagOrder(nextOrder);
-          resolve(true);
-        }
-      );
-    } catch (_) {
-      resolve(false);
-    }
-  });
+  if (!QtvCommon.hasChromeStorageLocal() && !QtvCommon.hasLocalStorage()) {
+    return false;
+  }
+  try {
+    await QtvCommon.setStorage({
+      [CUSTOM_TAGS_STORAGE_KEY]: nextTags,
+      [FAVORITES_STORAGE_KEY]: nextItems,
+      [PARENT_TAG_ORDER_STORAGE_KEY]: nextParentOrder,
+      [CHILD_TAG_ORDER_STORAGE_KEY]: nextOrder
+    });
+    favoritesParentTagOrder = normalizeParentTagOrder(nextParentOrder);
+    favoritesChildTagOrder = normalizeChildTagOrder(nextOrder);
+    return true;
+  } catch (error) {
+    console.error("Failed to delete custom tag:", error);
+    return false;
+  }
 }
 
 async function renameCustomTag(oldTagName, nextRawName) {
