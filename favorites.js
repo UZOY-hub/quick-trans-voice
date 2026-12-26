@@ -518,6 +518,9 @@ if (document.getElementById("favoritesList")) {
         }
       }
       selectedFavTags = nextSelected.size > 0 ? nextSelected : new Set([FAV_ALL_TAGS_TOKEN]);
+      if (!res.oldTag.includes("/") && expandedTagPanelParent === res.oldTag) {
+        expandedTagPanelParent = res.newTag;
+      }
       saveSelectedFavTags();
       await refreshAndRender();
       showToast(
@@ -607,22 +610,6 @@ if (document.getElementById("favoritesList")) {
 
     parentTagSelect.value = parentTags.includes(selectedParentTag) ? selectedParentTag : "";
     updateNewTagPlaceholder();
-  }
-
-  function itemMatchesParentAndSubTag(item, parentTag, subTagFilter) {
-    const itemTags = Array.isArray(item.tags) ? item.tags : [];
-    const belongsToParent = itemTags.some(
-      (tag) => tag === parentTag || tag.startsWith(`${parentTag}/`)
-    );
-    if (!belongsToParent) return false;
-
-    if (subTagFilter === "__ALL__") {
-      return true;
-    }
-    if (subTagFilter === "__UNASSIGNED__") {
-      return !itemTags.some((tag) => tag.startsWith(`${parentTag}/`));
-    }
-    return itemTags.includes(subTagFilter);
   }
 
   function reorderArrayByDrag(list, sourceItem, targetItem, placeAfter) {
@@ -1003,11 +990,6 @@ if (document.getElementById("favoritesList")) {
     return false;
   }
 
-  function isFavChildTokenActive(childKey, parentName) {
-    if (selectedFavTags.has(FAV_ALL_TAGS_TOKEN)) return false;
-    return selectedFavTags.has(childKey) || selectedFavTags.has(parentName);
-  }
-
   function formatFavScopeLabel(count) {
     const safeCount = Number.isFinite(count) ? count : getFilteredItems().length;
     if (selectedFavTags.has(FAV_ALL_TAGS_TOKEN) || selectedFavTags.size === 0) {
@@ -1123,7 +1105,9 @@ if (document.getElementById("favoritesList")) {
   // --- Favorites Tag Selection Modal ---
   function isFavDraftTokenChecked(token) {
     if (draftSelectedFavTags.has(FAV_ALL_TAGS_TOKEN)) return true;
-    return draftSelectedFavTags.has(token);
+    if (draftSelectedFavTags.has(token)) return true;
+    const parentName = parseFavNoChildTagKey(token) || getFavTokenParentName(token);
+    return Boolean(parentName && draftSelectedFavTags.has(parentName));
   }
 
   function expandFavParentsForDraftKeys() {
@@ -1343,6 +1327,7 @@ if (document.getElementById("favoritesList")) {
       (allKeys.length > 0 && allKeys.every((key) => draftSelectedFavTags.has(key)));
 
     selectedFavTags = hasAll ? new Set([FAV_ALL_TAGS_TOKEN]) : new Set(draftSelectedFavTags);
+    expandedTagPanelParent = "";
     selectedItemIds.clear();
     currentPage = 1;
     saveSelectedFavTags();
@@ -1400,30 +1385,47 @@ if (document.getElementById("favoritesList")) {
       ? getChildTagNames(activeParentForSub, availableTags)
       : [];
 
+    const isAllSelected = selectedFavTags.has(FAV_ALL_TAGS_TOKEN);
+
     const createFilterChip = (
       label,
       filterKey,
-      { isSubTag = false, removableTagName = null, isActive = false, isParentExpandable = false, isExpanded = false } = {}
+      { isSubTag = false, removableTagName = null, isActive = false, hasChildren = false } = {}
     ) => {
       const chip = document.createElement("span");
       chip.className =
         (isSubTag ? "sub-filter-chip" : "filter-chip") +
-        (isActive ? " active" : "") +
-        (isParentExpandable ? " is-expandable" : "") +
-        (isExpanded ? " is-expanded" : "") +
-        (!isTagEditMode && !isParentExpandable ? " is-readonly" : "");
+        (isActive ? " active" : "");
       chip.textContent = label;
       chip.addEventListener("click", () => {
-        if (!isTagEditMode) {
-          if (isParentExpandable) {
-            expandedTagPanelParent = expandedTagPanelParent === filterKey ? "" : filterKey;
-            renderTagFilters();
+        if (isTagEditMode) {
+          if (removableTagName) {
+            openTagRenameModal(removableTagName, chip.querySelector(".tag-edit-btn"));
           }
           return;
         }
-        if (removableTagName) {
-          openTagRenameModal(removableTagName, chip.querySelector(".tag-edit-btn"));
+        if (
+          !isSubTag &&
+          isActive &&
+          hasChildren &&
+          expandedTagPanelParent !== filterKey
+        ) {
+          expandedTagPanelParent = filterKey;
+          renderTagFilters();
+          return;
         }
+        selectedItemIds.clear();
+        currentPage = 1;
+        selectedFavTags = new Set([filterKey]);
+        if (!isSubTag) {
+          expandedTagPanelParent =
+            filterKey !== FAV_ALL_TAGS_TOKEN && filterKey !== FAV_UNTAGGED_TOKEN
+              ? filterKey
+              : "";
+        }
+        saveSelectedFavTags();
+        renderTagFilters();
+        renderList();
       });
 
       if (removableTagName) {
@@ -1470,11 +1472,15 @@ if (document.getElementById("favoritesList")) {
             for (const key of Array.from(selectedFavTags)) {
               if (key.startsWith(prefix)) selectedFavTags.delete(key);
             }
+            if (expandedTagPanelParent === removableTagName) {
+              expandedTagPanelParent = "";
+            }
           } else {
             selectedFavTags.delete(removableTagName);
           }
           if (selectedFavTags.size === 0) {
             selectedFavTags = new Set([FAV_ALL_TAGS_TOKEN]);
+            expandedTagPanelParent = "";
           }
           saveSelectedFavTags();
           await refreshAndRender();
@@ -1486,24 +1492,21 @@ if (document.getElementById("favoritesList")) {
       return chip;
     };
 
-    const isAllSelected = selectedFavTags.has(FAV_ALL_TAGS_TOKEN);
     tagFilterList.appendChild(
-      createFilterChip("すべて", FAV_ALL_TAGS_TOKEN, { isActive: isAllSelected })
+      createFilterChip("すべて", FAV_ALL_TAGS_TOKEN)
     );
     tagFilterList.appendChild(
       createFilterChip("未設定", FAV_UNTAGGED_TOKEN, {
-        isActive: !isAllSelected && selectedFavTags.has(FAV_UNTAGGED_TOKEN)
+        isActive: isAllSelected || selectedFavTags.has(FAV_UNTAGGED_TOKEN)
       })
     );
 
     parentTags.forEach((tag) => {
-      const hasChildren = getChildTagNames(tag, availableTags).length > 0;
       tagFilterList.appendChild(
         createFilterChip(`#${tag}`, tag, {
           removableTagName: tag,
-          isActive: isFavParentTagActive(tag),
-          isParentExpandable: hasChildren,
-          isExpanded: hasChildren && activeParentForSub === tag
+          isActive: isAllSelected || isFavParentTagActive(tag),
+          hasChildren: getChildTagNames(tag, availableTags).length > 0
         })
       );
     });
@@ -1519,13 +1522,16 @@ if (document.getElementById("favoritesList")) {
       });
 
       subTagFilterList.style.display = "flex";
+      subTagFilterList.appendChild(
+        createFilterChip("すべて", activeParentForSub, {
+          isSubTag: true
+        })
+      );
       if (hasUnassignedSubTagItem) {
         subTagFilterList.appendChild(
           createFilterChip("未設定", noChildKey, {
             isSubTag: true,
-            isActive:
-              !isAllSelected &&
-              (selectedFavTags.has(noChildKey) || selectedFavTags.has(activeParentForSub))
+            isActive: isAllSelected || selectedFavTags.has(noChildKey)
           })
         );
       }
@@ -1535,7 +1541,7 @@ if (document.getElementById("favoritesList")) {
           createFilterChip(`#${childName}`, tag, {
             isSubTag: true,
             removableTagName: tag,
-            isActive: isFavChildTokenActive(tag, activeParentForSub)
+            isActive: isAllSelected || selectedFavTags.has(tag)
           })
         );
       });
@@ -1973,6 +1979,9 @@ if (document.getElementById("favoritesList")) {
         tagLabel.addEventListener("click", () => {
           selectedItemIds.clear();
           selectedFavTags = new Set([normalizedTag]);
+          expandedTagPanelParent = isSubTag
+            ? normalizedTag.slice(0, separatorIndex)
+            : normalizedTag;
           saveSelectedFavTags();
           renderTagFilters();
           const nextFiltered = getFilteredItems();
