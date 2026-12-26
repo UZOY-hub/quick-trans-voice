@@ -99,12 +99,9 @@ function initDataTransfer() {
       link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
 
-      const favCount = Array.isArray(exportPayload.data[FAVORITES_STORAGE_KEY])
-        ? exportPayload.data[FAVORITES_STORAGE_KEY].length
-        : 0;
-      setStatus(`JSONを書き出しました（お気に入り ${favCount}件）`);
+      setStatus("書き出しました");
     } catch (_) {
-      setStatus("JSONの書き出しに失敗しました。", true);
+      setStatus("書き出しに失敗しました", true);
     }
   }
 
@@ -151,13 +148,13 @@ function initDataTransfer() {
       }
 
       if (Object.keys(updates).length === 0) {
-        setStatus("読み込めるお気に入りデータが見つかりませんでした。", true);
+        setStatus("読み込みに失敗しました", true);
         return;
       }
 
       const saved = await writeBackupUpdates(updates);
       if (!saved) {
-        setStatus("データの保存に失敗しました。", true);
+        setStatus("保存に失敗しました", true);
         return;
       }
 
@@ -165,12 +162,9 @@ function initDataTransfer() {
         applyTheme(updates.themeMode);
       }
 
-      const importedCount = Array.isArray(updates[FAVORITES_STORAGE_KEY])
-        ? updates[FAVORITES_STORAGE_KEY].length
-        : 0;
-      setStatus(`読み込み完了（お気に入り ${importedCount}件）`);
+      setStatus("読み込みました");
     } catch (_) {
-      setStatus("JSONの読み込みに失敗しました。ファイル形式を確認してください。", true);
+      setStatus("読み込みに失敗しました", true);
     }
   }
 
