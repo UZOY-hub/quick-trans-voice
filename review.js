@@ -897,7 +897,7 @@ function updateSelectedReviewTagsBadge() {
   if (!activeReviewScopeLabel) return;
   const matchedCount = getTagFilteredItems().length;
   if (selectedReviewTags.size === 0 || isAllReviewTagsSelected(selectedReviewTags)) {
-    activeReviewScopeLabel.textContent = `すべてのお気に入り（${matchedCount}件）`;
+    activeReviewScopeLabel.textContent = `すべて（${matchedCount}件）`;
   } else {
     const singleParent = getSelectedSingleParentTagName(selectedReviewTags);
     if (singleParent) {
@@ -1857,7 +1857,7 @@ function renderQuizQuestionCard(options = {}) {
     if (memo) {
       const memoBox = document.createElement("div");
       memoBox.className = "memo-back-box";
-      appendHighlightedMemo(memoBox, "📝 メモ: ", memo);
+      appendHighlightedMemo(memoBox, "📝 ", memo);
       feedback.appendChild(memoBox);
     }
     if (currentQuizOutcome.updateFailed) {
@@ -2158,7 +2158,7 @@ function renderCurrentCard(options = {}) {
     if (memoText) {
       const memoBox = document.createElement("div");
       memoBox.className = "memo-back-box";
-      appendHighlightedMemo(memoBox, "📝 メモ: ", memoText);
+      appendHighlightedMemo(memoBox, "📝 ", memoText);
       backSection.appendChild(memoBox);
     }
     bodyWrap.appendChild(backSection);

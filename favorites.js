@@ -882,7 +882,7 @@ if (document.getElementById("favoritesList")) {
   function formatFavScopeLabel(count) {
     const safeCount = Number.isFinite(count) ? count : getFilteredItems().length;
     if (selectedTagFilter === "__ALL__") {
-      return `すべてのお気に入り（${safeCount}件）`;
+      return `すべて（${safeCount}件）`;
     }
     if (selectedTagFilter === "__UNTAGGED__") {
       return `タグ未設定（${safeCount}件）`;
@@ -2375,9 +2375,9 @@ function initHallOfFameUI() {
   };
 
   const openHallOfFameModal = () => {
-    const bulkImportSection = document.getElementById("bulkImportSection");
-    if (bulkImportSection) {
-      bulkImportSection.style.display = "none";
+    const bulkImportBackdrop = document.getElementById("bulkImportBackdrop");
+    if (bulkImportBackdrop) {
+      bulkImportBackdrop.classList.remove("is-open");
     }
     sectionEl.style.display = "";
     backdropEl.classList.add("is-open");
@@ -2705,14 +2705,32 @@ async function registerBulkFavoriteEntries(entries) {
 function initBulkImportUI() {
   const toggleBtn = document.getElementById("toggleBulkImportBtn");
   const copyPromptBtn = document.getElementById("copyBulkPromptBtn");
+  const backdropEl = document.getElementById("bulkImportBackdrop");
   const sectionEl = document.getElementById("bulkImportSection");
+  const closeBtn = document.getElementById("closeBulkImportBtn");
   const textarea = document.getElementById("bulkImportTextarea");
   const commonTagSelect = document.getElementById("bulkImportCommonTagSelect");
   const commonSubTagSelect = document.getElementById("bulkImportCommonSubTagSelect");
   const submitBtn = document.getElementById("bulkImportSubmitBtn");
   const clearBtn = document.getElementById("bulkImportClearBtn");
 
-  if (!toggleBtn || !sectionEl || !textarea || !submitBtn || !clearBtn) return;
+  if (!toggleBtn || !backdropEl || !sectionEl || !textarea || !submitBtn || !clearBtn) return;
+
+  const closeBulkImportModal = () => {
+    backdropEl.classList.remove("is-open");
+    document.body.style.overflow = "";
+  };
+
+  const openBulkImportModal = async () => {
+    const hofBackdrop = document.getElementById("hallOfFameBackdrop");
+    if (hofBackdrop) {
+      hofBackdrop.classList.remove("is-open");
+    }
+    backdropEl.classList.add("is-open");
+    document.body.style.overflow = "hidden";
+    await syncBulkImportCommonTagOptions(await getCustomTags());
+    textarea.focus();
+  };
 
   const notify = (msg) => {
     if (typeof window.__qtvShowToast === "function") {
@@ -2742,17 +2760,25 @@ function initBulkImportUI() {
     });
   }
 
-  toggleBtn.addEventListener("click", async () => {
-    const isHidden = sectionEl.style.display === "none" || !sectionEl.style.display;
-    sectionEl.style.display = isHidden ? "block" : "none";
-    if (isHidden) {
-      await syncBulkImportCommonTagOptions(await getCustomTags());
-      const hofBackdrop = document.getElementById("hallOfFameBackdrop");
-      if (hofBackdrop) {
-        hofBackdrop.classList.remove("is-open");
-        document.body.style.overflow = "";
-      }
-      textarea.focus();
+  toggleBtn.addEventListener("click", () => {
+    if (backdropEl.classList.contains("is-open")) {
+      closeBulkImportModal();
+    } else {
+      void openBulkImportModal();
+    }
+  });
+
+  if (closeBtn) {
+    closeBtn.addEventListener("click", closeBulkImportModal);
+  }
+  backdropEl.addEventListener("click", (event) => {
+    if (event.target === backdropEl) {
+      closeBulkImportModal();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && backdropEl.classList.contains("is-open")) {
+      closeBulkImportModal();
     }
   });
 
@@ -2810,7 +2836,7 @@ function initBulkImportUI() {
       }
 
       textarea.value = "";
-      sectionEl.style.display = "none";
+      closeBulkImportModal();
       notify(`${totalCount}件を登録しました（新規${addedCount}件 / 更新${updatedCount}件）`);
     } finally {
       submitBtn.disabled = false;

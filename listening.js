@@ -467,7 +467,7 @@
   function updateScopeSummaryLabel() {
     if (!dom.activeScopeLabel) return;
     if (selectedTagKeys.size === 0 || isAllTagKeysSelected(selectedTagKeys)) {
-      dom.activeScopeLabel.textContent = `すべてのお気に入り（${baseQueue.length}件）`;
+      dom.activeScopeLabel.textContent = `すべて（${baseQueue.length}件）`;
       return;
     }
     const singleParent = getSelectedSingleParentTagName(selectedTagKeys);

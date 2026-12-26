@@ -1164,12 +1164,20 @@
       font-size: 13px;
       font-weight: 700;
     }
+    .bulk-import-modal-backdrop.sheet-backdrop {
+      z-index: 1200;
+    }
     .bulk-import-section {
-      margin-bottom: 18px;
+      width: 100%;
+      max-width: 760px;
+      max-height: 88dvh;
+      overflow-y: auto;
+      margin-bottom: 0;
       padding: 16px;
       border-radius: 12px;
       background: var(--fav-card-bg);
       border: 2px solid #a3a3a3;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.4);
     }
     .bulk-import-header {
       display: flex;
@@ -1178,6 +1186,12 @@
       flex-wrap: wrap;
       gap: 10px;
       margin-bottom: 10px;
+    }
+    .bulk-import-header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: nowrap;
     }
     .hof-title,
     .bulk-import-title {
@@ -1189,8 +1203,8 @@
     .hof-modal-backdrop.sheet-backdrop {
       z-index: 1200;
     }
-    .hof-modal-sheet {
-      max-width: 680px;
+    .settings-sheet.hof-modal-sheet {
+      max-width: 760px;
       max-height: 82dvh;
       background: #666054;
       border: 1.5px solid rgba(234, 179, 8, 0.55);
@@ -1907,7 +1921,7 @@
 
     @media (max-width: 539px) {
       body {
-        padding: 14px 12px max(24px, env(safe-area-inset-bottom));
+        padding: 14px 12px max(88px, calc(74px + env(safe-area-inset-bottom)));
       }
       .top-bar {
         gap: 8px;
@@ -2211,53 +2225,68 @@
     </div>
 
     <div
-      id="bulkImportSection"
-      class="bulk-import-section"
-      style="display: none;"
+      id="bulkImportBackdrop"
+      class="sheet-backdrop bulk-import-modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="bulkImportModalTitle"
     >
-      <div class="bulk-import-header">
-        <div class="bulk-import-heading-group">
-          <strong class="bulk-import-title">📋 テキスト登録</strong>
+      <div
+        id="bulkImportSection"
+        class="bulk-import-section"
+      >
+        <div class="bulk-import-header">
+          <div class="bulk-import-heading-group">
+            <strong id="bulkImportModalTitle" class="bulk-import-title">📋 テキスト登録</strong>
+          </div>
+          <div class="bulk-import-header-actions">
+            <button
+              id="copyBulkPromptBtn"
+              class="btn-sub bulk-import-prompt-btn"
+              type="button"
+            >
+              コピー用プロンプト
+            </button>
+            <button
+              id="closeBulkImportBtn"
+              class="sheet-close-btn"
+              type="button"
+              aria-label="閉じる"
+            >✕</button>
+          </div>
         </div>
-        <button
-          id="copyBulkPromptBtn"
-          class="btn-sub bulk-import-prompt-btn"
-          type="button"
-        >
-          コピー用プロンプト
-        </button>
-      </div>
-      <textarea
-        id="bulkImportTextarea"
-        class="bulk-import-textarea"
-        rows="10"
-        placeholder=" **英文**: world&#10; **日本文**: 世界&#10; **タグ**: ビジネス, ビジネス/メール&#10; **メモ**: Hello World&#10;&#10; **英文**: break a leg&#10; **日本文**: 頑張って"
-      ></textarea>
-      <div class="bulk-import-tag-row">
-        <label for="bulkImportCommonTagSelect" class="bulk-import-tag-label">
-          共通親タグ
-        </label>
-        <select id="bulkImportCommonTagSelect" class="tag-assign-select">
-          <option value="">選択しない</option>
-        </select>
-        <label
-          for="bulkImportCommonSubTagSelect"
-          class="bulk-import-tag-label bulk-import-subtag-label"
-          style="display: none;"
-        >
-          共通子タグ
-        </label>
-        <select
-          id="bulkImportCommonSubTagSelect"
-          class="tag-assign-select"
-          style="display: none;"
-        >
-          <option value="">選択しない</option>
-        </select>
-      </div>
-      <div class="bulk-import-submit-row">
-        <button id="bulkImportClearBtn" class="btn-sub" type="button">クリア</button>
-        <button id="bulkImportSubmitBtn" class="btn-md" type="button">登録する</button>
+        <textarea
+          id="bulkImportTextarea"
+          class="bulk-import-textarea"
+          rows="10"
+          placeholder=" **英文**: world&#10; **日本文**: 世界&#10; **タグ**: ビジネス, ビジネス/メール&#10; **メモ**: Hello World&#10;&#10; **英文**: break a leg&#10; **日本文**: 頑張って"
+        ></textarea>
+        <div class="bulk-import-tag-row">
+          <label for="bulkImportCommonTagSelect" class="bulk-import-tag-label">
+            共通親タグ
+          </label>
+          <select id="bulkImportCommonTagSelect" class="tag-assign-select">
+            <option value="">選択しない</option>
+          </select>
+          <label
+            for="bulkImportCommonSubTagSelect"
+            class="bulk-import-tag-label bulk-import-subtag-label"
+            style="display: none;"
+          >
+            共通子タグ
+          </label>
+          <select
+            id="bulkImportCommonSubTagSelect"
+            class="tag-assign-select"
+            style="display: none;"
+          >
+            <option value="">選択しない</option>
+          </select>
+        </div>
+        <div class="bulk-import-submit-row">
+          <button id="bulkImportClearBtn" class="btn-sub" type="button">クリア</button>
+          <button id="bulkImportSubmitBtn" class="btn-md" type="button">登録する</button>
+        </div>
       </div>
     </div>
 
