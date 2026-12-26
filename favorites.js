@@ -13,6 +13,7 @@ if (document.getElementById("favoritesList")) {
   const topBarRightGroup = topBarEl ? topBarEl.querySelector(".top-bar-right-group") : null;
   const topBarCenter = topBarEl ? topBarEl.querySelector(".top-bar-center") : null;
   const FAV_SELECTED_TAGS_KEY = "qtvFavoritesSelectedTags";
+  const FAV_ALL_TAGS_HIGHLIGHT_MODE_KEY = "qtvFavoritesAllTagsHighlightMode";
   const FAV_ALL_TAGS_TOKEN = "__ALL__";
   const FAV_UNTAGGED_TOKEN = "__UNTAGGED__";
   const activeFavScopeLabel = document.getElementById("activeFavScopeLabel");
@@ -75,6 +76,7 @@ if (document.getElementById("favoritesList")) {
   let currentPage = 1;
   let toastTimerId = null;
   let pendingScrollItemId = null;
+  let isModalAllTagSelection = true;
   let selectedFavTags = new Set([FAV_ALL_TAGS_TOKEN]);
   let draftSelectedFavTags = new Set([FAV_ALL_TAGS_TOKEN]);
   let expandedFavParentTags = new Set();
@@ -126,18 +128,26 @@ if (document.getElementById("favoritesList")) {
   }
 
   async function loadSelectedFavTags() {
-    const val = await readFavStorageKey(FAV_SELECTED_TAGS_KEY, null);
+    const [val, savedHighlightMode] = await Promise.all([
+      readFavStorageKey(FAV_SELECTED_TAGS_KEY, null),
+      readFavStorageKey(FAV_ALL_TAGS_HIGHLIGHT_MODE_KEY, null)
+    ]);
     if (Array.isArray(val) && val.length > 0) {
       const cleaned = val.map((k) => String(k || "").trim()).filter(Boolean);
       selectedFavTags = cleaned.length > 0 ? new Set(cleaned) : new Set([FAV_ALL_TAGS_TOKEN]);
     } else {
       selectedFavTags = new Set([FAV_ALL_TAGS_TOKEN]);
     }
+    isModalAllTagSelection =
+      typeof savedHighlightMode === "boolean"
+        ? savedHighlightMode
+        : selectedFavTags.has(FAV_ALL_TAGS_TOKEN);
     return selectedFavTags;
   }
 
   function saveSelectedFavTags() {
     void writeFavStorageKey(FAV_SELECTED_TAGS_KEY, Array.from(selectedFavTags));
+    void writeFavStorageKey(FAV_ALL_TAGS_HIGHLIGHT_MODE_KEY, isModalAllTagSelection);
   }
 
   function syncTagEditModeButton() {
@@ -1327,6 +1337,7 @@ if (document.getElementById("favoritesList")) {
       (allKeys.length > 0 && allKeys.every((key) => draftSelectedFavTags.has(key)));
 
     selectedFavTags = hasAll ? new Set([FAV_ALL_TAGS_TOKEN]) : new Set(draftSelectedFavTags);
+    isModalAllTagSelection = hasAll;
     expandedTagPanelParent = "";
     selectedItemIds.clear();
     currentPage = 1;
@@ -1390,7 +1401,7 @@ if (document.getElementById("favoritesList")) {
     const createFilterChip = (
       label,
       filterKey,
-      { isSubTag = false, removableTagName = null, isActive = false, hasChildren = false } = {}
+      { isSubTag = false, removableTagName = null, isActive = false } = {}
     ) => {
       const chip = document.createElement("span");
       chip.className =
@@ -1407,7 +1418,8 @@ if (document.getElementById("favoritesList")) {
         if (
           !isSubTag &&
           isActive &&
-          hasChildren &&
+          filterKey !== FAV_ALL_TAGS_TOKEN &&
+          filterKey !== FAV_UNTAGGED_TOKEN &&
           expandedTagPanelParent !== filterKey
         ) {
           expandedTagPanelParent = filterKey;
@@ -1416,6 +1428,7 @@ if (document.getElementById("favoritesList")) {
         }
         selectedItemIds.clear();
         currentPage = 1;
+        isModalAllTagSelection = false;
         selectedFavTags = new Set([filterKey]);
         if (!isSubTag) {
           expandedTagPanelParent =
@@ -1480,6 +1493,7 @@ if (document.getElementById("favoritesList")) {
           }
           if (selectedFavTags.size === 0) {
             selectedFavTags = new Set([FAV_ALL_TAGS_TOKEN]);
+            isModalAllTagSelection = false;
             expandedTagPanelParent = "";
           }
           saveSelectedFavTags();
@@ -1493,11 +1507,15 @@ if (document.getElementById("favoritesList")) {
     };
 
     tagFilterList.appendChild(
-      createFilterChip("すべて", FAV_ALL_TAGS_TOKEN)
+      createFilterChip("すべて", FAV_ALL_TAGS_TOKEN, {
+        isActive: isAllSelected && !isModalAllTagSelection
+      })
     );
     tagFilterList.appendChild(
       createFilterChip("未設定", FAV_UNTAGGED_TOKEN, {
-        isActive: isAllSelected || selectedFavTags.has(FAV_UNTAGGED_TOKEN)
+        isActive:
+          (isAllSelected && isModalAllTagSelection) ||
+          selectedFavTags.has(FAV_UNTAGGED_TOKEN)
       })
     );
 
@@ -1505,14 +1523,24 @@ if (document.getElementById("favoritesList")) {
       tagFilterList.appendChild(
         createFilterChip(`#${tag}`, tag, {
           removableTagName: tag,
-          isActive: isAllSelected || isFavParentTagActive(tag),
-          hasChildren: getChildTagNames(tag, availableTags).length > 0
+          isActive: (isAllSelected && isModalAllTagSelection) || isFavParentTagActive(tag)
         })
       );
     });
 
     if (subTagFilterList && activeParentForSub && childTags.length > 0) {
       const noChildKey = getFavNoChildTagKey(activeParentForSub);
+      const subTagSelectionKeys = getFavChildSelectionTokens(activeParentForSub, availableTags);
+      const isParentSelectedWithoutChildren =
+        selectedFavTags.has(activeParentForSub) &&
+        !subTagSelectionKeys.some((key) => selectedFavTags.has(key));
+      const isSubTagAllSelected =
+        !isAllSelected &&
+        (isParentSelectedWithoutChildren ||
+          (!selectedFavTags.has(activeParentForSub) &&
+            subTagSelectionKeys.length > 0 &&
+            subTagSelectionKeys.every((key) => selectedFavTags.has(key))));
+      const isAllTagsFromModal = isAllSelected && isModalAllTagSelection;
       const hasUnassignedSubTagItem = allItems.some((item) => {
         const itemTags = Array.isArray(item.tags) ? item.tags : [];
         const belongsToParent = itemTags.some(
@@ -1524,14 +1552,15 @@ if (document.getElementById("favoritesList")) {
       subTagFilterList.style.display = "flex";
       subTagFilterList.appendChild(
         createFilterChip("すべて", activeParentForSub, {
-          isSubTag: true
+          isSubTag: true,
+          isActive: isSubTagAllSelected
         })
       );
       if (hasUnassignedSubTagItem) {
         subTagFilterList.appendChild(
           createFilterChip("未設定", noChildKey, {
             isSubTag: true,
-            isActive: isAllSelected || selectedFavTags.has(noChildKey)
+            isActive: isAllTagsFromModal || selectedFavTags.has(noChildKey)
           })
         );
       }
@@ -1541,7 +1570,7 @@ if (document.getElementById("favoritesList")) {
           createFilterChip(`#${childName}`, tag, {
             isSubTag: true,
             removableTagName: tag,
-            isActive: isAllSelected || selectedFavTags.has(tag)
+            isActive: isAllTagsFromModal || selectedFavTags.has(tag)
           })
         );
       });
