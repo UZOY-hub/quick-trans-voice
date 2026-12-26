@@ -419,7 +419,9 @@ async function createCustomTag(rawName) {
 
 async function deleteCustomTag(tagName) {
   const normalizedTagName = normalizeTagName(tagName);
-  if (!normalizedTagName) return false;
+  if (!normalizedTagName) {
+    return { ok: false, partial: false, favoritesSaved: false, failedKeys: [], reason: "invalid" };
+  }
 
   const isParentTag = !normalizedTagName.includes("/");
   const currentTags = await getCustomTags();
@@ -450,22 +452,68 @@ async function deleteCustomTag(tagName) {
   }
 
   if (!QtvCommon.hasChromeStorageLocal() && !QtvCommon.hasLocalStorage()) {
-    return false;
+    return {
+      ok: false,
+      partial: false,
+      favoritesSaved: false,
+      failedKeys: [
+        CUSTOM_TAGS_STORAGE_KEY,
+        PARENT_TAG_ORDER_STORAGE_KEY,
+        CHILD_TAG_ORDER_STORAGE_KEY,
+        FAVORITES_STORAGE_KEY
+      ],
+      reason: "storage_unavailable"
+    };
   }
+
+  const failedKeys = [];
+  let tagsSaved = false;
+  let parentOrderSaved = false;
+  let childOrderSaved = false;
+  let favoritesSaved = false;
+
   try {
-    await QtvCommon.setStorage({
-      [CUSTOM_TAGS_STORAGE_KEY]: nextTags,
-      [FAVORITES_STORAGE_KEY]: nextItems,
-      [PARENT_TAG_ORDER_STORAGE_KEY]: nextParentOrder,
-      [CHILD_TAG_ORDER_STORAGE_KEY]: nextOrder
-    });
-    favoritesParentTagOrder = normalizeParentTagOrder(nextParentOrder);
-    favoritesChildTagOrder = normalizeChildTagOrder(nextOrder);
-    return true;
+    tagsSaved = await saveCustomTags(nextTags);
+    if (!tagsSaved) failedKeys.push(CUSTOM_TAGS_STORAGE_KEY);
   } catch (error) {
-    console.error("Failed to delete custom tag:", error);
-    return false;
+    console.error("Failed to delete custom tags list:", error);
+    failedKeys.push(CUSTOM_TAGS_STORAGE_KEY);
   }
+
+  try {
+    parentOrderSaved = await saveParentTagOrder(nextParentOrder);
+    if (!parentOrderSaved) failedKeys.push(PARENT_TAG_ORDER_STORAGE_KEY);
+  } catch (error) {
+    console.error("Failed to update parent tag order on delete:", error);
+    failedKeys.push(PARENT_TAG_ORDER_STORAGE_KEY);
+  }
+
+  try {
+    childOrderSaved = await saveChildTagOrder(nextOrder);
+    if (!childOrderSaved) failedKeys.push(CHILD_TAG_ORDER_STORAGE_KEY);
+  } catch (error) {
+    console.error("Failed to update child tag order on delete:", error);
+    failedKeys.push(CHILD_TAG_ORDER_STORAGE_KEY);
+  }
+
+  try {
+    favoritesSaved = await saveFavoritesList(nextItems);
+    if (!favoritesSaved) failedKeys.push(FAVORITES_STORAGE_KEY);
+  } catch (error) {
+    console.error("Failed to strip deleted tag from favorites:", error);
+    failedKeys.push(FAVORITES_STORAGE_KEY);
+  }
+
+  const anySaved = tagsSaved || parentOrderSaved || childOrderSaved || favoritesSaved;
+  const allSaved = tagsSaved && parentOrderSaved && childOrderSaved && favoritesSaved;
+
+  return {
+    ok: allSaved,
+    partial: anySaved && !allSaved,
+    favoritesSaved,
+    failedKeys,
+    reason: allSaved ? "ok" : (anySaved ? "partial_storage" : "storage")
+  };
 }
 
 async function renameCustomTag(oldTagName, nextRawName) {

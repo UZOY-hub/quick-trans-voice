@@ -1473,8 +1473,10 @@ if (document.getElementById("favoritesList")) {
           if (!confirmed) return;
 
           selectedItemIds.clear();
-          const deleted = await deleteCustomTag(removableTagName);
-          if (!deleted) {
+          const result = await deleteCustomTag(removableTagName);
+          const deleted = typeof result === "boolean" ? result : Boolean(result && result.ok);
+          const partial = Boolean(result && result.partial);
+          if (!deleted && !partial) {
             showToast(`タグ「#${removableTagName}」を削除できませんでした。`);
             return;
           }
@@ -1498,7 +1500,11 @@ if (document.getElementById("favoritesList")) {
           }
           saveSelectedFavTags();
           await refreshAndRender();
-          showToast(`タグ「#${removableTagName}」を削除しました。`);
+          if (partial && result && !result.favoritesSaved) {
+            showToast(`タグ「#${removableTagName}」は削除しましたが、お気に入り側の反映に失敗しました。`);
+          } else {
+            showToast(`タグ「#${removableTagName}」を削除しました。`);
+          }
         });
         chip.appendChild(delX);
       }
